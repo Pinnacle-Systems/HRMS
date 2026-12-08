@@ -1,12 +1,11 @@
-from fastapi import FastAPI, Query, HTTPException
+from fastapi import FastAPI, Query, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime, timedelta
 from sqlalchemy import func
-from database import SessionLocal
-from config import settings
+from sqlalchemy.orm import Session
+from database import get_db
 from models import BiometricDevices, PunchData, Employee
 from zk import ZK
-import socket
 import platform
 import subprocess
 import time
@@ -35,22 +34,21 @@ def check_ping(host, timeout=2000):
     except Exception:
         return False
 
-def connect_with_retry(MACHINE_IP,port, retries=3, delay=5):
+def connect_with_retry(MACHINE_IP, port, retries=3, delay=5, log_callback=print):
     for attempt in range(1, retries + 1):
         try:
-            print(f"🔁 Attempt {attempt}/{retries} connecting to {MACHINE_IP}...")
-            socket.setdefaulttimeout(10)
-            zk = ZK(MACHINE_IP, port, timeout=10)
+            log_callback(f"🔁 Attempt {attempt}/{retries} connecting to {MACHINE_IP}:{port}...")
+            zk = ZK(MACHINE_IP, port=port, timeout=20, ommit_ping=True)
             conn = zk.connect()
-            print(f"✅ Connection successful on attempt {attempt}")
+            log_callback(f"✅ Connection successful on attempt {attempt} ({MACHINE_IP}:{port})")
             return zk, conn
         except Exception as e:
-            print(f"⚠️ Attempt {attempt} failed for {MACHINE_IP}: {e}")
+            log_callback(f"⚠️ Attempt {attempt} failed for {MACHINE_IP}:{port}: {e}")
             if attempt < retries:
-                print(f"⏳ Retrying in {delay} seconds...")
+                log_callback(f"⏳ Retrying in {delay} seconds...")
                 time.sleep(delay)
             else:
-                print(f"❌ All {retries} attempts failed for {MACHINE_IP}")
+                log_callback(f"❌ All {retries} attempts failed for {MACHINE_IP}:{port}")
     return None, None
 
 #added
@@ -64,27 +62,26 @@ def ensure_naive(dt):
 
 @app.get("/fetch-logs")
 async def fetch_logs(
-    from_date: str = Query(...), 
-    to_date: str = Query(...), 
+    from_date: str = Query(...),
+    to_date: str = Query(...),
     device_ips: str = Query(...),
-    # db_name: str = Query(..., description="Tenant database name, for example payroll_app_techno")
+    network_type: str = Query("lan"),
+    db: Session = Depends(get_db),
 ):
-    print("🚀 API called with multiple devices")
-    # if not db_name.startswith(settings.DATABASE_NAME_PREFIX):
-    #     raise HTTPException(status_code=400, detail="Invalid tenant database name")
+    messages = []
 
-    # try:
-    #     tenant_database_name = settings.database_name_for_subdomain(
-    #         db_name[len(settings.DATABASE_NAME_PREFIX):]
-    #     )
-    # except ValueError as exc:
-    #     raise HTTPException(status_code=400, detail=str(exc)) from exc
+    def emit_log(message):
+        print(message)
+        messages.append(message)
 
-    # db = get_tenant_session_factory(tenant_database_name)()
-    db = SessionLocal()
-    
+    network_type = network_type.strip().lower()
+    if network_type not in {"lan", "other"}:
+        raise HTTPException(status_code=400, detail="network_type must be 'lan' or 'other'")
+
+    emit_log(f"🚀 API called with multiple devices over {network_type} network")
+
     device_strings = [d.strip() for d in device_ips.split(',') if d.strip()]
-    
+
     # Create device configurations
     DEVICES = []
     for device_str in device_strings:
@@ -94,14 +91,14 @@ async def fetch_logs(
         else:
             # If no port specified, use default
             DEVICES.append({"ip": device_str.strip(), "port": 4370})
-    
-    print(f"📱 Processing {len(DEVICES)} devices: {DEVICES}")
-    
+
+    emit_log(f"📱 Processing {len(DEVICES)} devices: {DEVICES}")
+
     try:
         # Parse dates and ensure they're naive
         from_dt = datetime.strptime(from_date, "%Y-%m-%d")
         to_dt = datetime.strptime(to_date, "%Y-%m-%d") + timedelta(days=1)
-        
+
         # Ensure they are naive
         from_dt = ensure_naive(from_dt)
         to_dt = ensure_naive(to_dt)
@@ -114,7 +111,7 @@ async def fetch_logs(
         for device in DEVICES:
             MACHINE_IP = device["ip"]
             port = device["port"]
-            print(f"\n🔹 Processing device {MACHINE_IP}:{port}")
+            emit_log(f"\n🔹 Processing device {MACHINE_IP}:{port}")
 
             # Check if device exists in database
             machine_info = (
@@ -126,36 +123,46 @@ async def fetch_logs(
             machineInOutGridId = machine_info.id if machine_info else None
             machineType = machine_info.machine_type if machine_info else None
 
-            # Try to connect to the device
+            zk = None
+            conn = None
+            all_logs = []
             reachable = check_ping(MACHINE_IP)
             if not reachable:
-                print(f"⚠️ Device {MACHINE_IP} ping failed — continuing with connection attempts anyway.")
+                emit_log(f"⚠️ Device {MACHINE_IP} ping failed — continuing with connection attempts anyway.")
             else:
-                print(f"✅ Device {MACHINE_IP} reachable (ping OK).")
+                emit_log(f"✅ Device {MACHINE_IP} reachable (ping OK).")
 
-            zk, conn = connect_with_retry(MACHINE_IP, port, retries=3, delay=5)
+            zk, conn = connect_with_retry(
+                MACHINE_IP, port, retries=3, delay=5, log_callback=emit_log
+            )
+            if conn:
+                try:
+                    all_logs = conn.get_attendance()
+                    emit_log(f"✅ Retrieved {len(all_logs)} logs from {MACHINE_IP}:{port}")
+                except Exception as e:
+                    emit_log(f"⚠️ Failed to fetch logs from {MACHINE_IP}:{port}: {e}")
+                    try:
+                        conn.disconnect()
+                    except Exception:
+                        pass
+                    conn = None
+                    all_logs = []
+
             if not conn:
-                print(f"⚠️ Skipping device {MACHINE_IP} after 3 failed connection attempts.")
+                emit_log(f"⚠️ Skipping device {MACHINE_IP} after failed connection attempts.")
                 continue
-
-            try:
-                all_logs = conn.get_attendance()
-                print(f"✅ Retrieved {len(all_logs)} logs from {MACHINE_IP}")
-            except Exception as e:
-                print(f"⚠️ Failed to fetch logs from {MACHINE_IP}: {e}")
-                all_logs = []
 
             # Process logs and ensure all timestamps are naive
             filtered_logs = []
             for log in all_logs:
                 # Ensure timestamp is naive
                 log.timestamp = ensure_naive(log.timestamp)
-                
+
                 # Only include logs within date range
                 if from_dt <= log.timestamp < to_dt:
                     filtered_logs.append(log)
 
-            print(f"📊 Found {len(filtered_logs)} logs in date range for device {MACHINE_IP}")
+            emit_log(f"📊 Found {len(filtered_logs)} logs in date range for device {MACHINE_IP}")
 
             if filtered_logs:
                 # Process logs by day
@@ -163,16 +170,16 @@ async def fetch_logs(
                 while current < to_dt:
                     start_dt = current.replace(hour=0, minute=0, second=0, microsecond=0)
                     end_dt = current.replace(hour=23, minute=59, second=59, microsecond=999999)
-                    
+
                     # Ensure start and end are naive
                     start_dt = ensure_naive(start_dt)
                     end_dt = ensure_naive(end_dt)
-                    
+
                     logs_for_day = [
                         log for log in filtered_logs
                         if start_dt <= log.timestamp <= end_dt
                     ]
-                    
+
                     if logs_for_day:
                         # Check existing logs in database for this specific device
                         existing_logs = (
@@ -203,7 +210,7 @@ async def fetch_logs(
                                 db.bulk_save_objects(log_objects)
                                 db.commit()
                                 total_new += len(log_objects)
-                                print(f"✅ Saved {len(log_objects)} new logs for {start_dt.date()} on device {MACHINE_IP}")
+                                emit_log(f"✅ Saved {len(log_objects)} new logs for {start_dt.date()} on device {MACHINE_IP}")
                         else:
                             # Get the latest timestamp from database for this device
                             last_saved_ts = (
@@ -215,7 +222,7 @@ async def fetch_logs(
                                 .scalar()
                             )
                             last_saved_ts = ensure_naive(last_saved_ts)
-                            
+
                             # If no timestamp found, use start_dt
                             if last_saved_ts is None:
                                 last_saved_ts = start_dt
@@ -225,9 +232,9 @@ async def fetch_logs(
                                 log for log in logs_for_day
                                 if log.timestamp > last_saved_ts
                             ]
-                            
-                            print(f"📝 Found {len(new_logs)} new logs after {last_saved_ts} on device {MACHINE_IP}")
-                            
+
+                            emit_log(f"📝 Found {len(new_logs)} new logs after {last_saved_ts} on device {MACHINE_IP}")
+
                             for log in new_logs:
                                 # Check if log already exists (duplicate check)
                                 exists = (
@@ -251,22 +258,21 @@ async def fetch_logs(
                                             employee_id=employeeId,
                                         )
                                     )
-                            
+
                             if log_objects:
                                 db.bulk_save_objects(log_objects)
                                 db.commit()
                                 total_new += len(log_objects)
-                                print(f"✅ Saved {len(log_objects)} new logs for {start_dt.date()} on device {MACHINE_IP}")
+                                emit_log(f"✅ Saved {len(log_objects)} new logs for {start_dt.date()} on device {MACHINE_IP}")
 
                     current += timedelta(days=1)
 
             if conn:
                 try:
                     conn.disconnect()
-                    zk.disable_device()
-                    print(f"🔌 Disconnected from {MACHINE_IP}")
+                    emit_log(f"🔌 Disconnected from {MACHINE_IP}")
                 except Exception as e:
-                    print(f"⚠️ Error disconnecting: {e}")
+                    emit_log(f"⚠️ Error disconnecting: {e}")
 
         # Query all logs from database for the date range
         all_logs_db = (
@@ -284,6 +290,7 @@ async def fetch_logs(
             "devices_processed": len(DEVICES),
             "count": len(all_logs_db),
             "message": f"Synced logs from {from_date} to {to_date} across {len(DEVICES)} device(s). Total {len(all_logs_db)} records.",
+            "logs": messages,
             "data": [
                 {
                     "mid_no": log.m_id_card,
@@ -300,33 +307,33 @@ async def fetch_logs(
 
     except Exception as e:
         db.rollback()
-        print(f"❌ Error: {e}")
+        emit_log(f"❌ Error: {e}")
         import traceback
-        traceback.print_exc()
-        return {"success": False, "error": str(e)}
+        emit_log(traceback.format_exc())
+        return {"success": False, "error": str(e), "logs": messages}
 
-    finally:
-        db.close()
 
-        
 @app.get("/api/punches")
-async def get_punches(from_date: str = Query(...), to_date: str = Query(...)):
-    db = SessionLocal()
+async def get_punches(
+    from_date: str = Query(...),
+    to_date: str = Query(...),
+    db: Session = Depends(get_db),
+):
     try:
         from_dt = datetime.strptime(from_date, "%Y-%m-%d")
         to_dt = datetime.strptime(to_date, "%Y-%m-%d") + timedelta(days=1)
-        
+
         # Ensure dates are naive
         from_dt = ensure_naive(from_dt)
         to_dt = ensure_naive(to_dt)
-        
+
         punches = (
             db.query(PunchData)
             .filter(PunchData.punch_timestamp.between(from_dt, to_dt))
             .order_by(PunchData.punch_timestamp.asc())
             .all()
         )
-        
+
         return {
             "success": True,
             "from_date": from_date,
@@ -349,5 +356,3 @@ async def get_punches(from_date: str = Query(...), to_date: str = Query(...)):
         import traceback
         traceback.print_exc()
         return {"success": False, "error": str(e)}
-    finally:
-        db.close()

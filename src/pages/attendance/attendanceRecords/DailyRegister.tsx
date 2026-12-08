@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Table,
   TableBody,
@@ -98,7 +98,7 @@ import { permissionRequestService } from "../../../services/modules/permissionRe
 import { apiService } from "../../../services";
 
 // ── Module-scope helpers ─────────────────────────────────────────────────
-type ShiftOption = { code: string; start: string; end: string; color?: string };
+type ShiftOption = { name: string;code: string; start: string; end: string; color?: string };
 const SHIFT_MASTER_ROUTE = "/attendance/shifts";
 
 const buildStatusParam = (statusFilter: string): string[] | undefined => {
@@ -282,7 +282,7 @@ export function DailyRegister() {
     fromDate: string;
     toDate: string;
     deviceIps: string[];
-    selectedDevicesData: BiometricDevice[];
+    networkType: "lan" | "other";
   } | null>(null);
 
   // Staged punches state
@@ -361,6 +361,7 @@ export function DailyRegister() {
           map[s.shiftCode] = s.color || "#3b82f6";
           opts.push({
             code: s.shiftCode,
+            name: s.shiftName,
             start: toHHmm(s.startTime ?? s.shiftStart ?? ""),
             end: toHHmm(s.endTime ?? s.shiftEnd ?? ""),
             color: s.color,
@@ -876,6 +877,8 @@ export function DailyRegister() {
   const [punchImportFromDate, setPunchImportFromDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [punchImportToDate, setPunchImportToDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [deviceImportLoading, setDeviceImportLoading] = useState(false);
+  const [deviceFetchMessages, setDeviceFetchMessages] = useState<string[]>([]);
+  const deviceFetchMessagesRef = useRef<HTMLDivElement>(null);
   const [processStatus, setProcessStatus] = useState<any>({});
   const [isLoadingProcessStatus, setIsLoadingProcessStatus] = useState(true);
   const [lockedDatesOpen, setLockedDatesOpen] = useState(false);
@@ -893,6 +896,13 @@ export function DailyRegister() {
     !loadingStagedPunches &&
     !stagedPunchCheckFailed &&
     (hasStagedPunches || canEditProcessedPunchTimes);
+
+  useEffect(() => {
+    if (deviceImportLoading && deviceFetchMessagesRef.current) {
+      deviceFetchMessagesRef.current.scrollTop =
+        deviceFetchMessagesRef.current.scrollHeight;
+    }
+  }, [deviceFetchMessages, deviceImportLoading]);
 
   const loadAttendanceLocks = async (): Promise<AttendanceLock[] | null> => {
     setIsLoadingLocks(true);
@@ -997,9 +1007,9 @@ export function DailyRegister() {
     }
   }, [date, statusFilter, timeUnit, groupByDepartment, departmentId]);
 
-  const loadRegister = useCallback(async () => {
+  const loadRegister = useCallback(async (showGlobalSpinner = true) => {
     setLoading(true);
-    showSpinner();
+    if (showGlobalSpinner) showSpinner();
     try {
       const staged = await loadStagedPunches();
       if (staged === null) {
@@ -1065,7 +1075,7 @@ export function DailyRegister() {
       showSnackbar("Failed to load daily register", "error");
     } finally {
       setLoading(false);
-      hideSpinner();
+      if (showGlobalSpinner) hideSpinner();
     }
   }, [date, departmentId, statusFilter, loadStagedPunches, timeUnit, groupByDepartment, session?.branchId]);
 
@@ -1188,7 +1198,8 @@ export function DailyRegister() {
   } | null>(null);
 
   const [punchImportOpen, setPunchImportOpen] = useState(false);
-  const [punchSource, setPunchSource] = useState("manual");
+  const [punchSource, setPunchSource] = useState("biometric");
+  const [punchNetworkType, setPunchNetworkType] = useState<"lan" | "other">("lan");
   const [punchEntries, setPunchEntries] = useState<any[]>([]);
   const [punchImporting, _setPunchImporting] = useState(false);
   const [punchImportResult, setPunchImportResult] = useState<any>(null);
@@ -1720,9 +1731,22 @@ export function DailyRegister() {
     }
 
     const selectedDevicesData = devices.filter((d) => selectedDeviceIds.includes(d.id));
-    const deviceIpsWithPorts = selectedDevicesData.map(
-      (device) => `${device.ipAddress}:${device.port || 4370}`,
-    );
+    const deviceIpsWithPorts = selectedDevicesData.flatMap((device) => {
+      const ipAddress =
+        punchNetworkType === "lan"
+          ? device.ipAddress
+          : device.staticIpAddress?.trim();
+      return ipAddress ? [`${ipAddress}:${device.port || 4370}`] : [];
+    });
+    if (deviceIpsWithPorts.length !== selectedDevicesData.length) {
+      showSnackbar(
+        punchNetworkType === "other"
+          ? "Add a static IP address to each selected device before fetching over another network"
+          : "A selected device is missing its LAN IP address",
+        "warning",
+      );
+      return;
+    }
 
     let employeesToCheck = employeesData;
     if (session?.branchId) {
@@ -1741,29 +1765,32 @@ export function DailyRegister() {
         fromDate: punchImportFromDate,
         toDate: punchImportToDate,
         deviceIps: deviceIpsWithPorts,
-        selectedDevicesData,
+        networkType: punchNetworkType,
       });
       setMidNoWarningDialog(true);
       return;
     }
 
-    await proceedWithFetch(deviceIpsWithPorts, selectedDevicesData);
+    await proceedWithFetch(deviceIpsWithPorts, punchNetworkType);
   };
 
   const proceedWithFetch = async (
     deviceIpsWithPorts: string[],
-    _selectedDevicesData: BiometricDevice[]
+    networkType: "lan" | "other",
   ) => {
+    setDeviceFetchMessages([]);
     setDeviceImportLoading(true);
     setStagingPunches(true);
-    showSpinner();
 
     try {
-      const result: any = await biometricService.fetchLogs({
+      const payload = {
         from_date: punchImportFromDate,
         to_date: punchImportToDate,
         deviceIps: deviceIpsWithPorts,
-      });
+        network_type: networkType,
+        onMessages: setDeviceFetchMessages,
+      }
+      const result: any = await biometricService.fetchLogs(payload);
 
       const punchesData = result?.data || result || [];
 
@@ -1800,7 +1827,7 @@ export function DailyRegister() {
           from: punchImportFromDate,
           to: punchImportToDate,
         });
-        await loadRegister();
+        await loadRegister(false);
         showSnackbar(
           `Fetched ${punchesData.length} logs: ${newPunchEntries.length} matched, ${unknownCount} unknown — staged successfully`,
           "success",
@@ -1819,7 +1846,6 @@ export function DailyRegister() {
     } finally {
       setDeviceImportLoading(false);
       setStagingPunches(false);
-      hideSpinner();
       setPendingFetchParams(null);
     }
   };
@@ -2815,7 +2841,7 @@ export function DailyRegister() {
                                   size="small"
                                   autoFocus
                                   options={shiftList}
-                                  getOptionLabel={(o) => o.code}
+                                  getOptionLabel={(o) => o.name + " (" + o.code + ")"}
                                   value={
                                     shiftList.find(
                                       (s) => s.code === (draftShiftCode ?? emp.shiftCode ?? ""),
@@ -2827,7 +2853,7 @@ export function DailyRegister() {
                                   }}
                                   onBlur={closeField}
                                   sx={{
-                                    width: "90px",
+                                    width: "150px",
                                     "& .MuiOutlinedInput-root": {
                                       padding: "0 2px 0 5px !important",
                                       fontSize: 12,
@@ -3755,7 +3781,7 @@ export function DailyRegister() {
               if (pendingFetchParams) {
                 await proceedWithFetch(
                   pendingFetchParams.deviceIps,
-                  pendingFetchParams.selectedDevicesData
+                  pendingFetchParams.networkType,
                 );
               }
             }}
@@ -4068,6 +4094,8 @@ export function DailyRegister() {
                   }
                 }}
                 slotProps={{ textField: { fullWidth: true, size: "small" } }}
+                ampm={false}
+                format="DD/MM/YYYY HH:mm:ss"
               />
             </LocalizationProvider>
 
@@ -4723,8 +4751,8 @@ export function DailyRegister() {
                   }}
                   displayEmpty
                 >
-                  <MenuItem value="manual">Manual</MenuItem>
                   <MenuItem value="biometric">Biometric</MenuItem>
+                  <MenuItem value="manual">Manual</MenuItem>
                 </Select>
               </FormControl>
               {punchSource === "manual" ? (
@@ -4780,6 +4808,25 @@ export function DailyRegister() {
                     />
                   </LocalizationProvider>
 
+                    {punchSource === "biometric" && (
+                <FormControl size="small" className="!w-[140px]">
+                  <InputLabel id="punch-network-type-label">Network</InputLabel>
+                  <Select
+                    labelId="punch-network-type-label"
+                    label="Network"
+                    value={punchNetworkType}
+                    onChange={(e) =>
+                      setPunchNetworkType(e.target.value as "lan" | "other")
+                    }
+                    disabled={deviceImportLoading}
+                    className="!h-9"
+                  >
+                    <MenuItem value="lan">LAN</MenuItem>
+                    <MenuItem value="other">Other network</MenuItem>
+                  </Select>
+                </FormControl>
+              )}
+
                   <Button
                     variant="contained"
                     className="!bg-primary"
@@ -4798,6 +4845,30 @@ export function DailyRegister() {
                 </div>
               )}
             </div>
+
+            {punchSource === "biometric" &&
+              (deviceImportLoading || deviceFetchMessages.length > 0) && (
+                <div className="mt-3 overflow-hidden rounded border border-gray-200">
+                  <div className="border-b border-gray-200 bg-gray-50 px-3 py-2 text-[12px] font-medium text-gray-700">
+                    Device fetch messages
+                  </div>
+                  <div
+                    ref={deviceFetchMessagesRef}
+                    role="log"
+                    aria-live="polite"
+                    aria-relevant="additions"
+                    className="max-h-44 overflow-y-auto bg-gray-950 px-3 py-2 font-mono text-[11px] text-gray-100"
+                  >
+                    {deviceFetchMessages.length > 0 ? (
+                      <pre className="m-0 whitespace-pre-wrap">
+                        {deviceFetchMessages.join("\n")}
+                      </pre>
+                    ) : (
+                      <div>Fetching logs from selected device...</div>
+                    )}
+                  </div>
+                </div>
+              )}
 
             {punchSource === "manual" && punchEntries.length > 0 && (
               <div className="border border-gray-200 rounded overflow-hidden">
@@ -4950,7 +5021,7 @@ export function DailyRegister() {
                     Device Name
                   </div>
                   <div className="text-[12px] font-medium text-gray-600">
-                    IP Address
+                    {punchNetworkType === "lan" ? "LAN IP Address" : "Other Network IP"}
                   </div>
                   <div className="text-[12px] font-medium text-gray-600">
                     Location
@@ -4981,7 +5052,10 @@ export function DailyRegister() {
                         {device.deviceName}
                       </div>
                       <div className="text-[12px] text-gray-600">
-                        {device.ipAddress}:{device.port || 4370}
+                        {punchNetworkType === "lan"
+                          ? device.ipAddress
+                          : device.staticIpAddress?.trim() || "Static IP not configured"}
+                        :{device.port || 4370}
                       </div>
                       <div className="text-[12px] text-gray-600">
                         {device.location || "N/A"}

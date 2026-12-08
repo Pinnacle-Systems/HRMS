@@ -98,6 +98,16 @@ const distributionRows = (rows: any[] = [], labelKey = "company", valueKey = "va
     [valueKey]: analyticsNumber(row[valueKey]),
   }));
 
+const EMPLOYEE_STRENGTH_DIMENSIONS = [
+  { key: "department", label: "By department" },
+  { key: "ageBracket", label: "By age group" },
+  { key: "designation", label: "By designation" },
+  { key: "employmentType", label: "By employment type" },
+  { key: "experienceBracket", label: "By experience" },
+  { key: "state", label: "By state" },
+  { key: "bloodGroup", label: "By blood group" },
+] as const;
+
 // ============ Chart Components ============
 
 interface ChartRendererProps {
@@ -262,6 +272,59 @@ const buildBarChartOption = (
     barGap: stacked ? "0%" : "20%",
     barWidth: stacked ? "40%" : "35%",
   })),
+});
+
+const buildEmployeeStrengthChartOption = (
+  data: Array<{ name: string; value: number }>
+): echarts.EChartsOption => ({
+  color: CHART_COLORS,
+  grid: { left: 16, right: 44, top: 8, bottom: 8, containLabel: true },
+  tooltip: {
+    trigger: "axis",
+    axisPointer: { type: "shadow" },
+    backgroundColor: "#fff",
+    borderColor: "#e5e7eb",
+    textStyle: { color: "#1f2937" },
+    formatter: (params: any) =>
+      `${params[0]?.axisValue}<br/><strong>${formatCompactNumber(Number(params[0]?.value || 0))} active employees</strong>`,
+  },
+  xAxis: {
+    type: "value",
+    minInterval: 1,
+    axisLabel: { color: "#6b7280", fontSize: 11 },
+    axisLine: { show: false },
+    axisTick: { show: false },
+    splitLine: { lineStyle: { color: "#eef2f7", type: "dashed" } },
+  },
+  yAxis: {
+    type: "category",
+    data: data.map((item) => item.name),
+    axisLabel: { color: "#475569", fontSize: 11, width: 140, overflow: "truncate" },
+    axisLine: { show: false },
+    axisTick: { show: false },
+  },
+  series: [
+    {
+      type: "bar",
+      data: data.map((item, index) => ({
+        value: item.value,
+        itemStyle: {
+          color: CHART_COLORS[index % CHART_COLORS.length],
+          borderRadius: [0, 6, 6, 0],
+        },
+      })),
+      barMaxWidth: 24,
+      showBackground: true,
+      backgroundStyle: { color: "#f1f5f9", borderRadius: [0, 6, 6, 0] },
+      label: {
+        show: true,
+        position: "right",
+        color: "#334155",
+        fontWeight: 600,
+        formatter: (params: any) => formatCompactNumber(Number(params.value || 0)),
+      },
+    },
+  ],
 });
 
 const buildPieChartOption = (
@@ -504,12 +567,27 @@ export default function PayrollAnalyticsDashboard() {
       esi: analyticsNumber(row.esiTotal),
       headcount: analyticsNumber(row.employeeCount),
     }));
-    const strengthField = strengthData?.department ? "department" : "employmentType";
-    const headCountData = distributionRows(
-      strengthData?.department || strengthData?.employmentType,
-      strengthField,
-      "headcountActive",
-    );
+    const employeeStrengthBreakdowns = EMPLOYEE_STRENGTH_DIMENSIONS.flatMap(({ key, label }) => {
+      const rows = Array.isArray(strengthData?.[key]) ? strengthData[key] : [];
+      if (rows.length === 0) return [];
+
+      const data = rows.map((row: any) => ({
+        name: row[key] === null || row[key] === undefined || row[key] === ""
+          ? "Not specified"
+          : String(row[key]),
+        value: analyticsNumber(row.headcountActive),
+      }));
+
+      if (key !== "ageBracket") {
+        data.sort((a, b) => b.value - a.value);
+      }
+
+      return [{ key, label, data, option: buildEmployeeStrengthChartOption(data) }];
+    });
+    const departmentTotal = employeeStrengthBreakdowns.find(({ key }) => key === "department")
+      ?.data.reduce((sum, item) => sum + item.value, 0);
+    const activeHeadcount = departmentTotal || employeeStrengthBreakdowns[0]?.data
+      .reduce((sum, item) => sum + item.value, 0) || 0;
 
     return {
       salaryDistribution: buildLineChartOption(
@@ -532,12 +610,7 @@ export default function PayrollAnalyticsDashboard() {
         CHART_COLORS,
         true
       ),
-      employeeStrength: buildBarChartOption(
-        headCountData,
-        strengthField,
-        ["headcountActive"],
-        ["#8b5cf6", "#ec4899"]
-      ),
+      employeeStrength: { activeHeadcount, breakdowns: employeeStrengthBreakdowns },
     };
   }, [overviewData, pfEsiData, strengthData]);
 
@@ -913,6 +986,7 @@ export default function PayrollAnalyticsDashboard() {
                 <Select
                   value={filters.month ?? ""}
                   label="Month"
+                  className="!h-9"
                   onChange={(e) => setFilters({ ...filters, month: Number(e.target.value) })}
                 >
                   {Array.from({ length: 12 }, (_, i) => (
@@ -1003,13 +1077,93 @@ export default function PayrollAnalyticsDashboard() {
             </Grid>
 
             {/* Employee Strength */}
-            <Grid size={{ xs: 12}}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" sx={{ mb: 2 }} className="text-gray-800 !font-bold">
-                    Employee Strength as on date
-                  </Typography>
-                  <ChartRenderer option={overviewChartOptions.employeeStrength || {}} height={350} />
+            <Grid size={{ xs: 12 }}>
+              <Card
+                elevation={0}
+                className="bg-white border border-gray-200"
+                sx={{
+                  height: "100%",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 3,
+                }}
+              >
+                <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+                  <Box
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 2,
+                      mb: 3,
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="h6" className="text-gray-800 !font-bold">
+                        Employee strength
+                      </Typography>
+                      <Typography variant="body2" className="text-gray-500">
+                        Active employees across the selected period
+                      </Typography>
+                    </Box>
+                    <Box
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1.5,
+                        px: 2,
+                        py: 1,
+                        borderRadius: 2,
+                        color: "#fff",
+                        background: "linear-gradient(120deg, #4f46e5, #7c3aed)",
+                        boxShadow: "0 6px 18px rgba(79,70,229,0.2)",
+                      }}
+                    >
+                      <PeopleIcon />
+                      <Box>
+                        <Typography variant="h5" sx={{ fontWeight: 800, lineHeight: 1.1 }}>
+                          {formatCompactNumber(overviewChartOptions.employeeStrength.activeHeadcount)}
+                        </Typography>
+                        <Typography variant="caption" sx={{ opacity: 0.9 }}>
+                          Active employees
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </Box>
+                  {overviewChartOptions.employeeStrength.breakdowns.length > 0 ? (
+                    <Grid container spacing={2}>
+                      {overviewChartOptions.employeeStrength.breakdowns.map((breakdown) => (
+                        <Grid size={{ xs: 12, md: 6, lg: 4 }} key={breakdown.key}>
+                          <Card
+                            variant="outlined"
+                            sx={{
+                              height: "100%",
+                              borderRadius: 2.5,
+                            }}
+                            className="bg-white border border-gray-200"
+                          >
+                            <CardContent sx={{ pb: "12px !important" }}>
+                              <Typography variant="subtitle2" className="text-gray-800" sx={{ fontWeight: 700 }}>
+                                {breakdown.label}
+                              </Typography>
+                              <Typography variant="caption" className="text-gray-500">
+                                Active headcount
+                              </Typography>
+                              <ChartRenderer
+                                option={breakdown.option}
+                                height={Math.max(150, breakdown.data.length * 38 + 48)}
+                              />
+                            </CardContent>
+                          </Card>
+                        </Grid>
+                      ))}
+                    </Grid>
+                  ) : (
+                    <Box sx={{ py: 6, textAlign: "center" }}>
+                      <Typography className="text-gray-500">
+                        No employee strength data is available for this period.
+                      </Typography>
+                    </Box>
+                  )}
                 </CardContent>
               </Card>
             </Grid>

@@ -6,5 +6,6 @@ export * from './modules/leaveTypes';
 export * from './modules/notifications';
 export * from './modules/policy';
 export * from './modules/fiscalYear';
+export * from './modules/subscriptionBilling';
 
 // export { companyService } from './modules/companySettings';

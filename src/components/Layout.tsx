@@ -83,6 +83,7 @@ import {
 import { hasPermission, PAYROLL_PERMISSIONS } from "../const";
 import { PERMISSIONS } from "../auth/Permissions";
 import { PasswordExpiryAlert } from "./PasswordExpiryAlert";
+import { SubscriptionExpiryAlert } from "./SubscriptionExpiryAlert";
 import GuidedTour from "./GuidedTour";
 import { formatDate } from "../utils/dateFormatter";
 import React from "react";
@@ -777,6 +778,12 @@ export default function Layout() {
   ];
 
   const menuBottomItems: NavItem[] = [
+    {
+      text: "Subscription & Billing",
+      icon: <ReceiptOutlined />,
+      path: "/subscription-billing",
+      roles: ["ADMIN"],
+    },
     {
       text: "Settings",
       icon: <SettingsOutlinedIcon />,
@@ -2292,6 +2299,7 @@ export default function Layout() {
         }}
       >
         <PasswordExpiryAlert />
+        {user?.roles.includes("ADMIN") && <SubscriptionExpiryAlert />}
         <Outlet />
       </Box>
     </Box>

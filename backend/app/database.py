@@ -49,14 +49,14 @@
 
 from functools import lru_cache
 
+from fastapi import HTTPException, Query
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.engine import make_url
 from config import settings
 
-SQLALCHEMY_DATABASE_URL = "postgresql+psycopg2://avfaapp:avfaapp%24123@122.166.169.82:4555/payroll_app_pinnaclesystem"
-# SQLALCHEMY_DATABASE_URL = settings.DATABASE_URL
+SQLALCHEMY_DATABASE_URL = settings.DATABASE_URL
 
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
@@ -68,24 +68,33 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
-# @lru_cache(maxsize=100)
-# def get_tenant_session_factory(database_name: str):
-#     """Create one pooled session factory for each validated tenant database."""
-#     tenant_url = make_url(settings.DATABASE_URL).set(database=database_name)
-#     tenant_engine = create_engine(
-#         tenant_url,
-#         pool_pre_ping=True,
-#         pool_recycle=3600,
-#     )
-#     return sessionmaker(autocommit=False, autoflush=False, bind=tenant_engine)
+@lru_cache(maxsize=100)
+def _get_tenant_session_factory(database_name: str):
+    tenant_url = make_url(settings.DATABASE_URL).set(database=database_name)
+    tenant_engine = create_engine(
+        tenant_url,
+        pool_pre_ping=True,
+        pool_recycle=3600,
+    )
+    return sessionmaker(autocommit=False, autoflush=False, bind=tenant_engine)
 
 
-# def get_tenant_db(database_name: str):
-#     session = get_tenant_session_factory(database_name)()
-#     try:
-#         yield session
-#     finally:
-#         session.close()
+def get_tenant_session_factory(database_name: str):
+    normalized_database_name = settings.database_name_from_client(database_name)
+    return _get_tenant_session_factory(normalized_database_name)
+
+
+def get_db(database_name: str = Query(..., alias="db_name")):
+    try:
+        session_factory = get_tenant_session_factory(database_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    db: Session = session_factory()
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 def test_connection():

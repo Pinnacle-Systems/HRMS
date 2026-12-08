@@ -182,6 +182,10 @@ export const DeviceManagement: React.FC = () => {
   const [toDate, setToDate] = useState("");
   const [selectedDevices, setSelectedDevices] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
+  const [networkType, setNetworkType] = useState<"lan" | "other">("lan");
+  const [fetchLogsLoading, setFetchLogsLoading] = useState(false);
+  const [stagingPunches, setStagingPunches] = useState(false);
+  const [fetchLogMessages, setFetchLogMessages] = useState<string[]>([]);
 
   useEffect(() => {
     const syncIds = Object.keys(activeSyncs);
@@ -785,29 +789,73 @@ export const DeviceManagement: React.FC = () => {
       return;
     }
 
+    if (dayjs(toDate).isBefore(dayjs(fromDate))) {
+      showSnackbar("End date must be after start date", "warning");
+      return;
+    }
+
     if (selectedDevices.length === 0) {
       showSnackbar("Please select at least one device", "warning");
       return;
     }
 
-    try {
-      const selectedDevicesData = devices.filter(d => selectedDevices.includes(d.id));
-      const deviceIpsWithPorts = selectedDevicesData.map(device =>
-        `${device.ipAddress}:${device.port || 4370}`
+    const selectedDevicesData = devices.filter(d => selectedDevices.includes(d.id));
+    const deviceIpsWithPorts = selectedDevicesData.flatMap((device) => {
+      const ipAddress =
+        networkType === "lan"
+          ? device.ipAddress
+          : device.staticIpAddress?.trim();
+      return ipAddress ? [`${ipAddress}:${device.port || 4370}`] : [];
+    });
+
+    if (deviceIpsWithPorts.length !== selectedDevicesData.length) {
+      showSnackbar(
+        networkType === "other"
+          ? "Add a static IP address to each selected device before fetching over another network"
+          : "A selected device is missing its LAN IP address",
+        "warning",
       );
+      return;
+    }
+
+    setFetchLogMessages([]);
+    setFetchLogsLoading(true);
+    try {
       const params: FetchLogQuery = {
         from_date: fromDate,
         to_date: toDate,
         deviceIps: deviceIpsWithPorts,
+        network_type: networkType,
+        onMessages: setFetchLogMessages,
       };
       const result: any = await biometricService.fetchLogs(params);
-      const punchesData = result || [];
-      showSnackbar(
-        `Successfully fetched ${punchesData.length} logs from ${selectedDevices.length} device(s)`,
-        "success"
-      );
+      const punchesData = Array.isArray(result) ? result : result?.data || [];
+
+      if (punchesData.length === 0) {
+        showSnackbar("No punch logs found for the selected devices and date range", "info");
+        return;
+      }
+
+      setStagingPunches(true);
+      try {
+        await biometricService.stagePunches({ from: fromDate, to: toDate });
+        showSnackbar(
+          `Fetched ${punchesData.length} logs and staged them successfully`,
+          "success",
+        );
+      } catch (stageErr: any) {
+        showSnackbar(
+          `Fetched ${punchesData.length} logs but staging failed: ${stageErr?.message ?? "Unknown error"}`,
+          "warning",
+        );
+      } finally {
+        setStagingPunches(false);
+      }
+
     } catch (err: any) {
       showSnackbar(err?.message || "Failed to fetch logs from devices", "error");
+    } finally {
+      setFetchLogsLoading(false);
     }
   };
 
@@ -1082,7 +1130,7 @@ export const DeviceManagement: React.FC = () => {
         </IconButton>
       </DialogTitle>
       <DialogContent className="!p-4" onKeyDown={handleEnterAsTab}>
-        <Grid container spacing={2} sx={{ mt: 1 }}>
+        <Grid container spacing={3} sx={{ mt: 1 }}>
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
@@ -1208,7 +1256,7 @@ export const DeviceManagement: React.FC = () => {
           <Grid size={{ xs: 12, md: 4 }}>
             <TextField
               fullWidth
-              label="Port"
+              label="Port (Use Different Port for each Device)"
               value={formData.port}
               onChange={handleFormChange("port")}
               error={!!formErrors.port}
@@ -1996,7 +2044,10 @@ export const DeviceManagement: React.FC = () => {
               label="From Date"
               format="DD/MM/YYYY"
               value={fromDate ? dayjs(fromDate) : null}
-              onChange={(newValue) => setFromDate(newValue ? dayjs(newValue).format("YYYY-MM-DD") : "")}
+              onChange={(newValue) => {
+                setFromDate(newValue ? dayjs(newValue).format("YYYY-MM-DD") : "")
+                setToDate(newValue ? dayjs(newValue).format("YYYY-MM-DD") : "")
+              }}
               slotProps={{
                 textField: { fullWidth: true },
               }}
@@ -2011,20 +2062,70 @@ export const DeviceManagement: React.FC = () => {
               slotProps={{
                 textField: { fullWidth: true },
               }}
+              maxDate={dayjs()}
+              minDate={
+                fromDate ? dayjs(fromDate) : undefined
+              }
             />
           </Grid>
-          <Grid size={{ xs: 6, sm: 6, md: 6 }} className="flex items-center whitespace-nowrap justify-end gap-2">
+          <Grid size={{ xs: 6, sm: 3, md: 2 }}>
+            <FormControl fullWidth size="small">
+              <InputLabel id="device-fetch-network-type-label">Network</InputLabel>
+              <Select
+                labelId="device-fetch-network-type-label"
+                label="Network"
+                value={networkType}
+                onChange={(event) =>
+                  setNetworkType(event.target.value as "lan" | "other")
+                }
+                disabled={fetchLogsLoading}
+                className="!h-9"
+              >
+                <MenuItem value="lan">LAN</MenuItem>
+                <MenuItem value="other">Other network</MenuItem>
+              </Select>
+            </FormControl>
+          </Grid>
+          <Grid size={{ xs: 6, sm: 3, md: 4 }} className="flex items-center whitespace-nowrap justify-end gap-2">
             <Button
               variant="contained"
               color="success"
               onClick={() => fetchLogs()}
-              disabled={selectedDevices.length === 0 || !fromDate || !toDate}
+              disabled={fetchLogsLoading || selectedDevices.length === 0 || !fromDate || !toDate}
+              startIcon={fetchLogsLoading ? <CircularProgress size={18} /> : undefined}
             >
-              Fetch Logs ({selectedDevices.length} device{selectedDevices.length !== 1 ? 's' : ''} selected)
+              {stagingPunches
+                ? "Staging..."
+                : fetchLogsLoading
+                ? "Fetching..."
+                : `Fetch Logs (${selectedDevices.length} device${selectedDevices.length !== 1 ? "s" : ""} selected)`}
             </Button>
           </Grid>
         </Grid>
       </LocalizationProvider>
+
+      {(fetchLogsLoading || fetchLogMessages.length > 0) && (
+        <div className="mb-3 overflow-hidden rounded border border-gray-200">
+          <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-3 py-2 text-[12px] font-medium text-gray-700">
+            <span>Device fetch messages</span>
+            {stagingPunches && <span>Staging punches...</span>}
+          </div>
+          <div
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
+            className="max-h-44 overflow-y-auto bg-gray-950 px-3 py-2 font-mono text-[11px] text-gray-100"
+          >
+            {fetchLogMessages.length > 0 ? (
+              <pre className="m-0 whitespace-pre-wrap">
+                {fetchLogMessages.join("\n")}
+              </pre>
+            ) : (
+              <div>Fetching logs from selected device...</div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Devices Table */}
       <TableContainer className="border border-gray-200 rounded-md">
@@ -2042,6 +2143,7 @@ export const DeviceManagement: React.FC = () => {
               <TableCell className="!font-bold">Serial Number</TableCell>
               <TableCell className="!font-bold">Model</TableCell>
               <TableCell className="!font-bold">IP Address</TableCell>
+               <TableCell className="!font-bold">Static IP Address</TableCell>
               <TableCell className="!font-bold">Port</TableCell>
               <TableCell className="!font-bold">Machine Type</TableCell>
               <TableCell className="!font-bold">Machine Setup</TableCell>
@@ -2094,6 +2196,12 @@ export const DeviceManagement: React.FC = () => {
                     <Box sx={{ display: "flex", alignItems: "center" }}>
                       <WifiIcon sx={{ mr: 1, fontSize: 16 }} />
                       {device.ipAddress}
+                    </Box>
+                  </TableCell>
+                  <TableCell>
+                    <Box sx={{ display: "flex", alignItems: "center" }}>
+                      <WifiIcon sx={{ mr: 1, fontSize: 16 }} />
+                      {device.staticIpAddress || "-"}
                     </Box>
                   </TableCell>
                   <TableCell>{device.port}</TableCell>

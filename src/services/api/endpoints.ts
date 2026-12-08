@@ -78,6 +78,22 @@ export const API_ENDPOINTS = {
     APPROVALS_COUNT: "/notifications/approvals/count",
   },
 
+  SUBSCRIPTION: {
+    STATUS: "/subscription/status",
+    ENTITLEMENTS: "/subscription/entitlements",
+    USAGE: "/subscription/usage",
+  },
+
+  BILLING: {
+    PROFILE: "/billing/profile",
+    DUE: "/billing/due",
+    PAY: "/billing/pay",
+    VERIFY_PAYMENT: "/billing/payments/verify",
+    PAYMENT_STATUS: (id: string | number) => `/billing/payments/${id}/status`,
+    DOCUMENTS: "/billing/documents",
+    DOCUMENT_PDF: (id: string | number) => `/billing/documents/${id}/pdf`,
+  },
+
   BRANCH: {
     BASE: "/org/branches",
     GET_BY_ID: (id: string) => `/org/branches/${id}`,
@@ -102,6 +118,19 @@ export const API_ENDPOINTS = {
     PATCH: (id: string) => `/org/departments/${id}/toggle-active`,
     CREATE: "/org/departments",
     UPDATE: (id: string) => `/org/departments/${id}`,
+  },
+
+  SUB_DEPARTMENT: {
+    DELETE: (id: string) => `/org/sub-departments/${id}`,
+    GET_BY_ID: (id: string) => `/org/sub-departments/${id}`,
+    BASE: "/org/sub-departments",
+    GET_BY_DEPARTMENT_ID: (departmentId: string) =>
+      `/org/departments/${departmentId}/sub-departments`,
+    TOGGLE_ACTIVE: (id: string) =>
+      `/org/sub-departments/${id}/toggle-active`,
+    CREATE_BY_DEPARTMENT_ID: (departmentId: string) =>
+      `/org/departments/${departmentId}/sub-departments`,
+    UPDATE: (id: string) => `/org/sub-departments/${id}`,
   },
 
   CATEGORY: {

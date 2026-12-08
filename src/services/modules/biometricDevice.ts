@@ -1,6 +1,6 @@
 import { apiService } from "../api/api.config";
 import { API_ENDPOINTS } from "../api/endpoints";
-// import { loadSession } from "../../auth/authSession";
+import { loadSession } from "../../auth/authSession";
 import axios from "axios";
 
 // const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -167,6 +167,7 @@ export interface BiometricDevice {
   deviceName: string;
   deviceModel: string;
   ipAddress: string;
+  staticIpAddress?: string | null;
   location: string;
   syncFrequency: number;
   machineType: string;
@@ -270,6 +271,15 @@ export interface FetchLogQuery {
   to_date: string;
   // port?: number;
   deviceIps: string[];
+  network_type?: "lan" | "other";
+  onMessages?: (messages: string[]) => void;
+}
+
+interface FetchLogsApiResponse {
+  success?: boolean;
+  error?: string;
+  logs?: string[];
+  data?: unknown;
 }
 
 // export interface StagedPunch {
@@ -328,15 +338,16 @@ export type MovementRow =
   };
 
 
-// function getTenantDatabaseName(): string {
-//   const subdomain = loadSession()?.user.subdomain?.trim().toLowerCase();
+function getTenantDatabaseName(): string {
+  const subdomain = loadSession()?.user.subdomain?.trim().toLowerCase();
+  // const subdomain = "pinnaclesystem";
 
-//   if (!subdomain || !/^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?$/.test(subdomain)) {
-//     throw new Error("Your tenant subdomain is missing. Please sign in again.");
-//   }
+  if (!subdomain || !/^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?$/.test(subdomain)) {
+    throw new Error("Your tenant subdomain is missing. Please sign in again.");
+  }
 
-//   return `payroll_app_${subdomain}`;
-// }
+  return `payroll_app_${subdomain}`;
+}
 
 // const baseUrl = "http://localhost:3000/api/";
 
@@ -424,19 +435,26 @@ export const biometricService = {
   async fetchLogs(params: FetchLogQuery) {
     try {
       const deviceIpsString = params.deviceIps.join(",");
-      // const dbName = getTenantDatabaseName();
+      const dbName = getTenantDatabaseName();
 
-      const response = await apiService.get(
+      const response = await apiService.get<FetchLogsApiResponse>(
         "http://localhost:8000/fetch-logs",
         {
           params: {
             from_date: params.from_date,
             to_date: params.to_date,
             device_ips: deviceIpsString,
-            // db_name: dbName,
+            network_type: params.network_type,
+            db_name: dbName,
           },
         },
       );
+      if (Array.isArray(response.logs)) {
+        params.onMessages?.(response.logs);
+      }
+      if (response.success === false) {
+        throw new Error(response.error || "Failed to fetch logs from devices");
+      }
       return unwrapApiData<DeviceHealth>(response);
     } catch (error) {
       console.error("Error fetching logs:", error);
@@ -489,6 +507,7 @@ export const biometricService = {
         "http://localhost:3000/api/attendance/fetch-logs",
         {
           params: {
+            db_name: getTenantDatabaseName(),
             // from_date: moment(params.fromDate).format('YYYY-MM-DD'),
             // to_date: moment(params.toDate).format('YYYY-MM-DD'),
             device_ip: params.deviceIp || undefined,
@@ -519,6 +538,7 @@ export const biometricService = {
         "http://localhost:3000/api/attendance/logs",
         {
           params: {
+            db_name: getTenantDatabaseName(),
             // from_date: moment(params.fromDate).format('YYYY-MM-DD'),
             // to_date: moment(params.toDate).format('YYYY-MM-DD'),
             employee_id: params.employeeId,
@@ -563,6 +583,7 @@ export const biometricService = {
         summary: LogsSummary;
       }>("http://localhost:3000/api/attendance/summary", {
         params: {
+          db_name: getTenantDatabaseName(),
           // from_date: moment(params.fromDate).format('YYYY-MM-DD'),
           // to_date: moment(params.toDate).format('YYYY-MM-DD'),
           device_ip: params.deviceIp || undefined,

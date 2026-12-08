@@ -20,7 +20,6 @@ import {
   useTheme,
   alpha,
   Grid,
-  Avatar,
   Tooltip,
 } from "@mui/material";
 import {
@@ -62,8 +61,17 @@ export default function EmployeePayslips() {
         const response: any = await periodsService.getPeriods();
         const periods = response?.data.items || response || [];
         setAvailablePeriods(periods);
-        if (periods.length > 0) {
-          setSelectedPeriod(periods[0]);
+        const monthlyPeriods = periods.filter(
+          (period: Period) => period.periodType === "monthly"
+        );
+        if (monthlyPeriods.length > 0) {
+          const currentDate = new Date();
+          const currentPeriod = monthlyPeriods.find(
+            (period: Period) =>
+              period.month === currentDate.getMonth() + 1 &&
+              period.year === currentDate.getFullYear()
+          );
+          setSelectedPeriod(currentPeriod || monthlyPeriods[0]);
         }
       } catch (error) {
         showSnackbar("Failed to load periods", "error");
@@ -400,7 +408,7 @@ export default function EmployeePayslips() {
                       <TableCell className="sticky left-0 !z-20 bg-inherit">{serialNumber}</TableCell>
                       <TableCell className="sticky left-[60px] !z-20 bg-inherit">
                         <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                          <Avatar
+                          {/* <Avatar
                             sx={{
                               width: 32,
                               height: 32,
@@ -411,13 +419,10 @@ export default function EmployeePayslips() {
                             }}
                           >
                             {emp.employeeName?.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
-                          </Avatar>
+                          </Avatar> */}
                           <Box>
                             <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                              {emp.employeeName}
-                            </Typography>
-                            <Typography variant="caption" className="text-primary !text-[10px]">
-                              {emp.employeeCode || emp.employeeId}
+                              {emp.employeeName} <span className="text-primary !text-[10px]">({emp.employeeCode || emp.employeeId})</span>
                             </Typography>
                           </Box>
                         </Box>

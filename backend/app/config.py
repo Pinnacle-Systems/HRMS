@@ -43,26 +43,31 @@
 # settings = Settings()
 
 import os
-# import re
+import re
 from dotenv import load_dotenv
 
 load_dotenv()
 
+
 class Settings:
-    # Database
+    DATABASE_NAME_PREFIX = "payroll_app_"
     DATABASE_URL: str = os.getenv(
-        "DATABASE_URL", 
+        "DATABASE_URL",
         "postgresql+psycopg2://avfaapp:avfaapp%24123@122.166.169.82:4555/payroll_app_pinnaclesystem"
     )
-    # DATABASE_NAME_PREFIX: str = "payroll_app_"
 
-    # @classmethod
-    # def database_name_for_subdomain(cls, subdomain: str) -> str:
-    #     normalized = subdomain.strip().lower()
-    #     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?", normalized):
-    #         raise ValueError("Invalid tenant subdomain")
-    #     return f"{cls.DATABASE_NAME_PREFIX}{normalized}"
-    
-    # ... other settings
-    
+    def database_name_for_subdomain(self, subdomain: str) -> str:
+        normalized = subdomain.strip().lower()
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?", normalized):
+            raise ValueError("Invalid tenant subdomain")
+        return f"{self.DATABASE_NAME_PREFIX}{normalized}"
+
+    def database_name_from_client(self, database_name: str) -> str:
+        if not database_name.startswith(self.DATABASE_NAME_PREFIX):
+            raise ValueError("Invalid tenant database name")
+        return self.database_name_for_subdomain(
+            database_name[len(self.DATABASE_NAME_PREFIX):]
+        )
+
+
 settings = Settings()

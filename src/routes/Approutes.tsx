@@ -102,6 +102,7 @@ const PayrollSettings = lazy(() => import("../pages/settings/payroll/payrollSett
 const PayrollReports = lazy(() => import("../pages/payroll/AdvancedFeature/PayrollReports.tsx"));
 const PayrollAudit = lazy(() => import("../pages/payroll/AdvancedFeature/PayrolAudit.tsx"));
 const EmployeePortal = lazy(() => import("../pages/payroll/AdvancedFeature/EmployeePortal"));
+const SubscriptionBillingPage = lazy(() => import("../pages/subscription/SubscriptionBillingPage"));
 const UserManagement = lazy(() => import("../pages/userManagement/userMangement"));
 const MusterSettings = lazy(() => import("../pages/settings/attendance/musterSettings.tsx"));
 const SalaryRevisionList = lazy(() => import("../pages/payroll/Operations/SalaryRevisionList"));
@@ -130,6 +131,12 @@ interface RouteConfig {
 }
 
 const routeConfigs: RouteConfig[] = [
+  {
+    path: "subscription-billing",
+    element: <SubscriptionBillingPage />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
   // ===================== BASIC ACCESS ROUTES =====================
   // Routes accessible to all authenticated users with basic permissions
   {

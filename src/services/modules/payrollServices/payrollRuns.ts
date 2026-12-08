@@ -54,6 +54,10 @@ export interface PayrollRunReverseApiResponse {
   timestamp: string;
 }
 
+export interface PayrollRunReversePayload {
+  reason: string;
+}
+
 export interface PayrollRunItem {
   id: string;
   employeeId: string;
@@ -166,9 +170,10 @@ export const payrollRunsService = {
     return apiService.post(API_ENDPOINTS.PAYROLL.PAYROLLRUNS.CANCEL(id));
   },
 
-  async reversePayrollRun(id: string) {
+  async reversePayrollRun(id: string, payload: PayrollRunReversePayload) {
     return apiService.post<PayrollRunReverseApiResponse>(
       API_ENDPOINTS.PAYROLL.PAYROLLRUNS.REVERSE(id),
+      payload,
     );
   },
 

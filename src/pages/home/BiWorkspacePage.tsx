@@ -2664,7 +2664,7 @@ ORDER BY headcount DESC`}
             <Typography variant="h4" sx={{ fontWeight: 700 }}>BI Workspace</Typography>
             <Typography color="text.secondary">Manage reports, query datasets, and export jobs from one place.</Typography>
           </Box>
-          <Button variant="contained" className="!bg-primary" startIcon={<Dashboard />} onClick={() => window.history.back()}>Back to Dashboard</Button>
+          <Button variant="contained" className="!bg-primary" startIcon={<Dashboard />} onClick={() => navigate('/admin/dashboard')}>Back to Dashboard</Button>
         </Box>
       </Paper>
 

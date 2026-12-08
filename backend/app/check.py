@@ -1,8 +1,9 @@
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime, timedelta
 from sqlalchemy import func
-from database import SessionLocal
+from sqlalchemy.orm import Session
+from database import get_db
 from models import BiometricDevices, PunchData, Employee
 from zk import ZK
 import socket
@@ -63,7 +64,12 @@ def connect_with_retry(MACHINE_IP,port, retries=3, delay=5):
 
 
 @app.get("/fetch-logs")
-async def fetch_logs(from_date: str = Query(...), to_date: str = Query(...),device_ips: str = Query(...)):
+async def fetch_logs(
+    from_date: str = Query(...),
+    to_date: str = Query(...),
+    device_ips: str = Query(...),
+    db: Session = Depends(get_db),
+):
     """
     ✅ Multi-Device Smart Incremental Fetch
     - Checks ping first but never skips due to high ping
@@ -71,7 +77,6 @@ async def fetch_logs(from_date: str = Query(...), to_date: str = Query(...),devi
     - Handles large date ranges safely
     """
     print("🚀 API called")
-    db = SessionLocal()
     conn = None
 
     # DEVICES = [
@@ -246,6 +251,3 @@ async def fetch_logs(from_date: str = Query(...), to_date: str = Query(...),devi
         response = {"success": False, "error": str(e)}
         print(f"📤 API response: {response}")
         return response
-
-    finally:
-        db.close()

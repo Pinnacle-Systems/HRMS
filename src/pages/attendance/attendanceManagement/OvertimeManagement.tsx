@@ -1,12 +1,13 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Dialog, DialogTitle, DialogContent, DialogActions,
   Button, TextField, IconButton, Tooltip, Chip,
   FormControl, InputLabel, Select, MenuItem,
+  CircularProgress,
 } from "@mui/material";
 import {
-  CalculateOutlined, CloseOutlined,
+  CalculateOutlined, CheckOutlined, CloseOutlined,
   VisibilityOutlined,
 } from "@mui/icons-material";
 import { useUI } from "../../../context/Snackbar";
@@ -22,17 +23,12 @@ import { useAuth } from "../../../auth/authContext";
 import { selectSx } from "../../../const";
 
 interface OvertimeRecord {
-  // recordId: string;
   employeeId: string;
   employeeName: string;
   employeeCode: string;
   attendanceDate: string;
-  // shiftCode: string;
   overtimeMinutes: number;
   overtimeHours: number;
-  // status: "pending" | "approved" | "rejected";
-  // remarks?: string;
-  // createdAt: string;
   recordId: string;
   department: string;
   otApprovalStatus: string;
@@ -49,21 +45,19 @@ export function OvertimeManagement() {
   const [limit, setLimit] = useState(20);
   const [loading, setLoading] = useState(false);
 
-  // Filters
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
   const [departmentId, setDepartmentId] = useState("");
-  // const [statusFilter, setStatusFilter] = useState("pending");
-  // const [dateRangeStart, setDateRangeStart] = useState(
-  //   dayjs().startOf("month").format("YYYY-MM-DD")
-  // );
   const [departments, setDepartments] = useState<Department[]>([]);
 
-  // Dialog states
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<OvertimeRecord | null>(null);
   const [approveRemarks, setApproveRemarks] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { session } = useAuth();
+
+  // Refs to keep latest UI helpers without adding them to useCallback deps
+  const uiRef = useRef({ showSnackbar, showSpinner, hideSpinner });
+  uiRef.current = { showSnackbar, showSpinner, hideSpinner };
 
   const {
     loading: calculating,
@@ -76,48 +70,61 @@ export function OvertimeManagement() {
     resetCalculator,
   } = useOvertimeCalculator();
 
+  // ----- Load overtime (stable identity: only re-creates when departmentId changes) -----
   const loadOvertime = useCallback(async () => {
     setLoading(true);
-    showSpinner();
+    uiRef.current.showSpinner();
     try {
       const res: any = await attendanceService.getOvertimeApprovalRequired({
-        // employeeId: selectedEmployee?.id || undefined,
         departmentId: departmentId || undefined,
-        dateRangeStart: dayjs().startOf("month").format("YYYY-MM-DD"),
+        dateRangeStart: "2026-08-01",
       });
       const data = res?.data?.items ?? res?.data;
       setRecords(Array.isArray(data) ? data : data?.content ?? []);
       setTotal(data?.totalElements ?? (Array.isArray(data) ? data.length : 0));
     } catch {
-      showSnackbar("Failed to load overtime records", "error");
+      uiRef.current.showSnackbar("Failed to load overtime records", "error");
     } finally {
       setLoading(false);
-      hideSpinner();
+      uiRef.current.hideSpinner();
     }
-  }, [selectedEmployee, departmentId]);
+  }, [departmentId]); // <-- no UI helper deps
 
-  const fetchDepartments = async () => {
+  // ----- Fetch departments ONCE on mount -----
+  const fetchDepartments = useCallback(async () => {
     try {
       const res: any = await departmentService.getActiveDepartments();
-      setDepartments(Array.isArray(res.data?.content || res.data) ? (res.data?.content || res.data) : []);
+      const data = res.data?.content || res.data;
+      setDepartments(Array.isArray(data) ? data : []);
     } catch {
-      showSnackbar("Failed to load records", "error");
+      uiRef.current.showSnackbar("Failed to load departments", "error");
     }
-  };
+  }, []);
 
+  // Guard so departments never re-fetch
+  const departmentsFetched = useRef(false);
+  useEffect(() => {
+    if (departmentsFetched.current) return;
+    departmentsFetched.current = true;
+    fetchDepartments();
+  }, [fetchDepartments]);
+
+  // Load overtime: fires on mount + whenever departmentId changes (that's desired)
   useEffect(() => {
     loadOvertime();
-    fetchDepartments();
   }, [loadOvertime]);
 
-  const handleApprove = async () => {
-    if (!selectedRecord) return;
+  // ----- Approve / Reject -----
+  const handleApprove = async (id?: string) => {
+    const recordId = id || selectedRecord?.recordId;
+    if (!recordId) return;
+
     setSubmitting(true);
     try {
-      await attendanceService.approveOvertime(selectedRecord.recordId, {
+      await attendanceService.approveOvertime(recordId, {
         status: "APPROVED",
         remarks: approveRemarks,
-        approvedBy: session?.user.userId,
+        approvedBy: session?.user?.userId,
       });
       showSnackbar("Overtime approved", "success");
       setDetailOpen(false);
@@ -129,18 +136,21 @@ export function OvertimeManagement() {
     }
   };
 
-  const handleReject = async () => {
-    if (!selectedRecord) return;
+  const handleReject = async (id?: string) => {
+    const recordId = id || selectedRecord?.recordId;
+    if (!recordId) return;
+
     if (!approveRemarks.trim()) {
       showSnackbar("Remarks required for rejection", "warning");
       return;
     }
+
     setSubmitting(true);
     try {
-      await attendanceService.approveOvertime(selectedRecord.recordId, {
+      await attendanceService.approveOvertime(recordId, {
         status: "REJECTED",
         remarks: approveRemarks,
-        approvedBy: session?.user.userId,
+        approvedBy: session?.user?.userId,
       });
       showSnackbar("Overtime rejected", "success");
       setDetailOpen(false);
@@ -158,25 +168,7 @@ export function OvertimeManagement() {
     setDetailOpen(true);
   };
 
-  // async function handleCalculateOvertime() {
-  //   setLoadingOt(true);
-  //   showSpinner();
-  //   try {
-  //     const res: any = await attendanceService.calculateOvertime(otParams);
-  //     const data = res?.data?.data ?? res?.data;
-  //     setOtCalculations(Array.isArray(data) ? data : [data]);
-  //     setOtDialogOpen(true);
-  //     showSnackbar("Overtime calculation completed", "success");
-  //   } catch (err: any) {
-  //     showSnackbar(err?.response?.data?.message ?? "Failed to calculate overtime", "error");
-  //   } finally {
-  //     setLoadingOt(false);
-  //     hideSpinner();
-  //   }
-  // }
-
   const handleOpenCalculator = () => {
-    // Optionally pre-fill with current filters
     setOtParams({
       startDate: dayjs().startOf("month").format("YYYY-MM-DD"),
       endDate: dayjs().format("YYYY-MM-DD"),
@@ -187,20 +179,12 @@ export function OvertimeManagement() {
 
   const handleCalculationComplete = async () => {
     await calculateOvertime();
-    // Optionally refresh the records after calculation
     loadOvertime();
   };
 
-  // const stats = {
-  //   pending: records.filter(r => r.otApprovalStatus === "pending").length,
-  //   approved: records.filter(r => r.otApprovalStatus === "approved").length,
-  //   rejected: records.filter(r => r.otApprovalStatus === "rejected").length,
-  //   totalHours: records.reduce((sum, r) => sum + r.overtimeHours, 0),
-  // };
-
   return (
     <div className="p-4 space-y-3">
-      {/* Header with Calculate Button */}
+      {/* Header */}
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-[12px] font-semibold text-gray-800">Overtime Management</h2>
@@ -216,7 +200,7 @@ export function OvertimeManagement() {
               sx={selectSx}
             >
               <MenuItem value="">All</MenuItem>
-              {departments.map(d => (
+              {departments.map((d) => (
                 <MenuItem key={d.id} value={d.id}>{d.departmentName}</MenuItem>
               ))}
             </Select>
@@ -231,60 +215,6 @@ export function OvertimeManagement() {
           </Button>
         </div>
       </div>
-      {/* Filters */}
-      {/* <div className="bg-white-50 border border-gray-200 rounded-lg p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <FilterListOutlined className="text-gray-500" />
-          <div className="w-[220px]">
-            <EmployeeSelector
-              value={selectedEmployee}
-              onChange={setSelectedEmployee}
-              label="Select Employee"
-              // isManager={true}
-            />
-          </div>
-          <FormControl className="!w-[220px]">
-            <InputLabel>Department</InputLabel>
-            <Select
-              value={departmentId}
-              label="Department"
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <MenuItem value="">All</MenuItem>
-              {departments.map(d => (
-                <MenuItem key={d.id} value={d.id}>{d.departmentName}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <Tooltip title="Refresh">
-            <IconButton size="small" onClick={loadOvertime}>
-              <RefreshOutlined fontSize="small" className="text-gray-800"/>
-            </IconButton>
-          </Tooltip>
-        </div>
-      </div> */}
-
-      {/* Summary Stats */}
-      {/* <div className="grid grid-cols-4 gap-3">
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-center">
-          <div className="text-2xl font-bold text-blue-600">{stats.pending}</div>
-          <div className="text-[12px] text-black">Pending Approval</div>
-        </div>
-        <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-center">
-          <div className="text-2xl font-bold text-green-600">{stats.approved}</div>
-          <div className="text-[12px] text-black">Approved</div>
-        </div>
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
-          <div className="text-2xl font-bold text-red-600">{stats.rejected}</div>
-          <div className="text-[12px] text-black">Rejected</div>
-        </div>
-        <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 text-center">
-          <div className="text-2xl font-bold text-orange-600">
-            {stats.totalHours.toFixed(1)}h
-          </div>
-          <div className="text-[12px] text-black">Total OT Hours</div>
-        </div>
-      </div> */}
 
       {/* Table */}
       <div className="bg-white border border-gray-200 rounded-sm overflow-hidden">
@@ -300,13 +230,13 @@ export function OvertimeManagement() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={10} align="center">
-                    <div className="py-6 text-gray-400"> Loading...</div>
+                  <TableCell colSpan={8} align="center">
+                    <div className="py-6 text-gray-400">Loading...</div>
                   </TableCell>
                 </TableRow>
               ) : records.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={10} align="center" >
+                  <TableCell colSpan={8} align="center">
                     <div className="py-6 text-gray-400">No overtime records found</div>
                   </TableCell>
                 </TableRow>
@@ -315,38 +245,58 @@ export function OvertimeManagement() {
                   <TableRow key={r.recordId} hover sx={getRowColor(i)}>
                     <TableCell>{i + 1}</TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <div>{r.employeeName} </div>
+                      <div>{r.employeeName}</div>
                       <span className="text-primary text-[10px]">({r.employeeCode})</span>
                     </TableCell>
-                    <TableCell>{r.department || '-'}</TableCell>
+                    <TableCell>{r.department || "-"}</TableCell>
                     <TableCell className="whitespace-nowrap">
                       {dayjs(r.attendanceDate).format("DD MMM YYYY")}
                     </TableCell>
                     <TableCell align="center">
-                      {r.overtimeMinutes.toFixed(0)} min
+                      {Number(r.overtimeMinutes ?? 0).toFixed(0)} min
                     </TableCell>
                     <TableCell align="center">
-                      {r.overtimeHours.toFixed(1)} h
+                      {Number(r.overtimeHours ?? 0).toFixed(1)} h
                     </TableCell>
-                    {/* <TableCell>{r.otApprovedBy || '-'}</TableCell>
-                    <TableCell>{r.otRemarks || '-'}</TableCell> */}
-
                     <TableCell>
                       <Chip
                         label={r.otApprovalStatus}
                         size="small"
                         color={
-                          r.otApprovalStatus === "approved" ? "success" :
-                            r.otApprovalStatus === "rejected" ? "error" : "warning"
+                          r.otApprovalStatus?.toUpperCase() === "APPROVED" ? "success"
+                          : r.otApprovalStatus?.toUpperCase() === "REJECTED" ? "error"
+                          : "warning"
                         }
                       />
                     </TableCell>
                     <TableCell>
-                      <Tooltip title="View Details">
-                        <IconButton size="small" onClick={() => openDetail(r)}>
-                          <VisibilityOutlined fontSize="small" className="text-primary" />
-                        </IconButton>
-                      </Tooltip>
+                      <div className="flex items-center justify-between">
+                        <Tooltip title="View Details">
+                          <span>
+                            <IconButton size="small" onClick={() => openDetail(r)} disabled={submitting} aria-label="View details">
+                              <VisibilityOutlined fontSize="small" className="text-primary" />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                        <Tooltip title="Approve">
+                          <span>
+                            <IconButton size="small" onClick={() => handleApprove(r.recordId)} disabled={submitting} aria-label="Approve">
+                              {submitting ? (
+                                <CircularProgress size={16} />
+                              ) : (
+                                <CheckOutlined fontSize="small" className="!w-3 !h-3 border border-green-700 rounded-full text-green-700" />
+                              )}
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                        <Tooltip title="Reject">
+                          <span>
+                            <IconButton size="small" onClick={() => handleReject(r.recordId)} disabled={submitting} aria-label="Reject">
+                              <CloseOutlined fontSize="small" className="!w-3 !h-3 border border-red-700 rounded-full text-red-700" />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -381,60 +331,44 @@ export function OvertimeManagement() {
                   ["Employee", selectedRecord.employeeName],
                   ["Code", selectedRecord.employeeCode],
                   ["Department", selectedRecord.department],
-                  ["Attendanc eDate", dayjs(selectedRecord.attendanceDate).format("DD MMM YYYY")],
-                  // ["Shift", selectedRecord.shiftCode],
-                  ["Overtime Minutes", `${selectedRecord.overtimeMinutes.toFixed(1)}h`],
-                  ["Overtime Hours", `${selectedRecord.overtimeHours.toFixed(1)}h`],
+                  ["Attendance Date", dayjs(selectedRecord.attendanceDate).format("DD MMM YYYY")],
+                  ["Overtime Minutes", `${Number(selectedRecord.overtimeMinutes ?? 0).toFixed(1)} min`],
+                  ["Overtime Hours", `${Number(selectedRecord.overtimeHours ?? 0).toFixed(1)} h`],
                   ["OT Approved By", selectedRecord.otApprovedBy],
                   ["OT Remarks", selectedRecord.otRemarks],
                   ["Status", selectedRecord.otApprovalStatus],
                 ].map(([label, value]) => (
                   <div key={label} className="bg-head rounded p-2">
                     <div className="text-gray-500 text-[12px]">{label}</div>
-                    <div className="text-gray-800 text-[12px] font-medium">{value || '-'}</div>
+                    <div className="text-gray-800 text-[12px] font-medium">{value || "-"}</div>
                   </div>
                 ))}
               </div>
 
-              {selectedRecord.otApprovalStatus !== "pending" && (
+              {selectedRecord.otApprovalStatus?.toUpperCase() === "PENDING" && (
                 <TextField
-                  label={selectedRecord.otApprovalStatus === "pending" ? "Remarks (optional)" : "Remarks"}
+                  label="Remarks (optional)"
                   fullWidth
                   multiline
                   rows={2}
                   value={approveRemarks}
                   onChange={(e) => setApproveRemarks(e.target.value)}
-                  placeholder={selectedRecord.otApprovalStatus === "pending" ? "Add remarks (optional)" : "Add remarks"}
+                  placeholder="Add remarks (optional)"
                 />
               )}
             </div>
           )}
         </DialogContent>
         <DialogActions className="!p-4 !border-t !border-gray-200">
-          <Button
-            variant="outlined"
-            className="!border-gray-200 !text-gray-800"
-            onClick={() => setDetailOpen(false)}
-            disabled={submitting}
-          >
+          <Button variant="outlined" className="!border-gray-200 !text-gray-800" onClick={() => setDetailOpen(false)} disabled={submitting}>
             Close
           </Button>
-          {selectedRecord?.otApprovalStatus !== "pending" && (
+          {selectedRecord?.otApprovalStatus?.toUpperCase() === "PENDING" && (
             <>
-              <Button
-                variant="contained"
-                className="!bg-red-600"
-                onClick={handleReject}
-                disabled={submitting}
-              >
+              <Button variant="contained" className="!bg-red-600" onClick={() => handleReject()} disabled={submitting}>
                 Reject
               </Button>
-              <Button
-                variant="contained"
-                className="!bg-green-700"
-                onClick={handleApprove}
-                disabled={submitting}
-              >
+              <Button variant="contained" className="!bg-green-700" onClick={() => handleApprove()} disabled={submitting}>
                 {submitting ? "Processing..." : "Approve"}
               </Button>
             </>
@@ -442,64 +376,9 @@ export function OvertimeManagement() {
         </DialogActions>
       </Dialog>
 
-      {/* Add OT dialog */}
-      {/* <Dialog open={otDialogOpen} onClose={() => setOtDialogOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle className="flex items-center justify-between border-b border-gray-200 !p-2">
-          <span className="!pl-4">Overtime Calculation Results</span>
-          <IconButton size="small" onClick={() => setOtDialogOpen(false)}>
-            <CloseOutlined fontSize="small" className="text-gray-800" />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent className="!p-4">
-          {loadingOt ? (
-            <div className="text-center py-8">Calculating...</div>
-          ) : otCalculations.length === 0 ? (
-            <div className="text-center py-8 text-gray-400">No overtime data found</div>
-          ) : (
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell className="!font-bold">Employee</TableCell>
-                    <TableCell className="!font-bold">Code</TableCell>
-                    <TableCell className="!font-bold">Department</TableCell>
-                    <TableCell className="!font-bold">Total OT (hrs)</TableCell>
-                    <TableCell className="!font-bold">Days</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {otCalculations.map((ot, i) => (
-                    <TableRow key={i}>
-                      <TableCell>{ot.employeeName}</TableCell>
-                      <TableCell>{ot.employeeCode}</TableCell>
-                      <TableCell>{ot.department}</TableCell>
-                      <TableCell>
-                        <span className="text-orange-600 font-bold">{ot.totalOvertimeHours?.toFixed(1)}</span>
-                      </TableCell>
-                      <TableCell>{ot.overtimeDays || 0}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-        </DialogContent>
-        <DialogActions className="!p-4 !border-t !border-gray-200">
-          <Button
-            variant="outlined"
-            className="!border-gray-200 !text-gray-800"
-            onClick={() => setOtDialogOpen(false)}
-          >
-            Close
-          </Button>
-        </DialogActions>
-      </Dialog> */}
       <OvertimeCalculatorDialog
         open={otDialogOpen}
-        onClose={() => {
-          setOtDialogOpen(false);
-          resetCalculator();
-        }}
+        onClose={() => { setOtDialogOpen(false); resetCalculator(); }}
         params={otParams}
         setParams={setOtParams}
         calculations={otCalculations}
@@ -508,7 +387,6 @@ export function OvertimeManagement() {
         selectedEmployee={selectedEmployee}
         setSelectedEmployee={setSelectedEmployee}
       />
-
     </div>
   );
 }

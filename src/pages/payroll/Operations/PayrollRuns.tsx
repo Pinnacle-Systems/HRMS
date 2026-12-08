@@ -19,6 +19,11 @@ import {
     IconButton,
     Stack,
     Grid,
+    Dialog,
+    DialogTitle,
+    DialogContent,
+    DialogContentText,
+    DialogActions,
 } from "@mui/material";
 import {
     PlayArrow as PlayIcon,
@@ -94,12 +99,14 @@ const statusConfig: Record<string, { label: string; color: string; bgColor: stri
 
 export default function PayrollRuns() {
     const navigate = useNavigate();
-    const { showSpinner, hideSpinner, showSnackbar, showConfirmDialog } = useUI();
+    const { showSpinner, hideSpinner, showSnackbar } = useUI();
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [payrollRuns, setPayrollRuns] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [reversingRunId, setReversingRunId] = useState<string | null>(null);
+    const [runToReverse, setRunToReverse] = useState<{ id: string; period: string } | null>(null);
+    const [reverseReason, setReverseReason] = useState("");
 
     // Pagination state (0-based page for API)
     const [page, setPage] = useState(0);
@@ -166,42 +173,46 @@ export default function PayrollRuns() {
     };
 
     const handleReverseRun = (run: { id: string; period: string }) => {
-        showConfirmDialog({
-            title: "Reverse Completed Payroll Run",
-            message:
-                `Reverse the completed payroll run for ${run.period}? This keeps the run for audit, voids its processed payslips, ` +
-                "reopens the period's attendance locks, and reopens its finalisation record if present. Attendance records will not be deleted.",
-            confirmText: "Reverse Run",
-            cancelText: "Cancel",
-            variant: "danger",
-            onConfirm: async () => {
-                setReversingRunId(run.id);
-                showSpinner();
-                try {
-                    const response = await payrollRunsService.reversePayrollRun(run.id);
-                    const data = response.data;
-                    const reversedItems = data?.itemsReversed;
-                    const reopenedLocks = data?.attendanceLocksReopened;
-                    const detail = [
-                        typeof reversedItems === "number" ? `${reversedItems} payslip(s) voided` : null,
-                        typeof reopenedLocks === "number" ? `${reopenedLocks} attendance lock(s) reopened` : null,
-                    ].filter(Boolean).join("; ");
-                    showSnackbar(
-                        detail ? `Payroll run reversed successfully: ${detail}.` : "Payroll run reversed successfully",
-                        "success",
-                    );
-                    await loadPayrollRuns();
-                } catch (error: any) {
-                    showSnackbar(
-                        error?.response?.data?.message ?? error?.message ?? "Failed to reverse payroll run",
-                        "error",
-                    );
-                } finally {
-                    setReversingRunId(null);
-                    hideSpinner();
-                }
-            },
-        });
+        setReverseReason("");
+        setRunToReverse(run);
+    };
+
+    const handleConfirmReverseRun = async () => {
+        if (!runToReverse) return;
+
+        const reason = reverseReason.trim();
+        if (!reason) {
+            showSnackbar("Please provide a reason for reversing this payroll run", "error");
+            return;
+        }
+
+        setReversingRunId(runToReverse.id);
+        showSpinner();
+        try {
+            const response = await payrollRunsService.reversePayrollRun(runToReverse.id, { reason });
+            const data = response.data;
+            const reversedItems = data?.itemsReversed;
+            const reopenedLocks = data?.attendanceLocksReopened;
+            const detail = [
+                typeof reversedItems === "number" ? `${reversedItems} payslip(s) voided` : null,
+                typeof reopenedLocks === "number" ? `${reopenedLocks} attendance lock(s) reopened` : null,
+            ].filter(Boolean).join("; ");
+            showSnackbar(
+                detail ? `Payroll run reversed successfully: ${detail}.` : "Payroll run reversed successfully",
+                "success",
+            );
+            setRunToReverse(null);
+            setReverseReason("");
+            await loadPayrollRuns();
+        } catch (error: any) {
+            showSnackbar(
+                error?.response?.data?.message ?? error?.message ?? "Failed to reverse payroll run",
+                "error",
+            );
+        } finally {
+            setReversingRunId(null);
+            hideSpinner();
+        }
     };
 
     // Calculate totals from all data (not just current page)
@@ -427,6 +438,55 @@ export default function PayrollRuns() {
                     showTotal={true}
                 />
             )}
+
+            <Dialog
+                open={runToReverse !== null}
+                onClose={() => {
+                    if (reversingRunId === null) setRunToReverse(null);
+                }}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle className="!p-2 !border-b !border-gray-200">
+                   <div className="ml-4">Reverse Completed Payroll Run</div>
+                </DialogTitle>
+                <DialogContent className="!p-4">
+                    <DialogContentText sx={{ mb: 4 }} className="text-gray-800">
+                        {runToReverse
+                            ? `Reverse the completed payroll run for ${runToReverse.period}? This keeps the run for audit, voids its processed payslips, reopens the period's attendance locks, and reopens its finalisation record if present. Attendance records will not be deleted.`
+                            : ""}
+                    </DialogContentText>
+                    <TextField
+                        label="Reason"
+                        value={reverseReason}
+                        onChange={(event) => setReverseReason(event.target.value)}
+                        placeholder="Explain why this payroll run is being reversed"
+                        required
+                        multiline
+                        minRows={2}
+                        fullWidth
+                        autoFocus
+                    />
+                </DialogContent>
+                <DialogActions className="!p-2 !border-t !border-gray-200">
+                    <Button
+                        onClick={() => setRunToReverse(null)}
+                        disabled={reversingRunId !== null}
+                        className="!border-gray-200 !text-gray-800 !border"
+                        variant="outlined"
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={handleConfirmReverseRun}
+                        color="error"
+                        variant="contained"
+                        disabled={reversingRunId !== null || !reverseReason.trim()}
+                    >
+                        Reverse Run
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </div>
     );
 }

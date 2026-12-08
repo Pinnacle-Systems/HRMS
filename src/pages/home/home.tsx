@@ -100,7 +100,7 @@ import { getWidgetColor, isDateString, isIdColumn } from "./const";
 import { getRowColor } from "../const";
 import { getWorkspaceLabel } from "../../auth/authMapper";
 import { useAuth } from "../../auth/authContext";
-import PayrollAnalyticsDashboard from "../payroll/PayrollAnalyticsDashboard";
+import PayrollAnalyticsDashboard from "./PayrollAnalyticsDashboard";
 
 // ============ Utility Functions ============
 

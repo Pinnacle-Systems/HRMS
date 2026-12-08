@@ -23,12 +23,16 @@ import {
 } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import ArrowUpward from "@mui/icons-material/ArrowUpward";
 import ArrowDownward from "@mui/icons-material/ArrowDownward";
 import KeyboardDoubleArrowRightIcon from "@mui/icons-material/KeyboardDoubleArrowRight";
 import { getCurrentRouteLabel } from "../const";
-import { departmentService } from "../../../services/modules/department";
+import {
+  departmentService,
+  type SubDepartment,
+} from "../../../services/modules/department";
 import { branchService } from "../../../services/modules/branch";
 import { useUI } from "../../../context/Snackbar";
 import { GlobalPagination } from "../../../components/GlobalPagination";
@@ -92,6 +96,13 @@ export default function DepartmentSettings() {
   });
   const [selectedDepartmentHead, setSelectedDepartmentHead] =
     useState<EmployeeSummaryResponse | null>(null);
+  const [subDepartmentDialog, setSubDepartmentDialog] =
+    useState<Department | null>(null);
+  const [subDepartments, setSubDepartments] = useState<SubDepartment[]>([]);
+  const [editingSubDepartment, setEditingSubDepartment] =
+    useState<SubDepartment | null>(null);
+  const [subDepartmentName, setSubDepartmentName] = useState("");
+  const [subDepartmentCode, setSubDepartmentCode] = useState("");
 
   // Fetch departments
   const getDepartments = async () => {
@@ -295,6 +306,128 @@ export default function DepartmentSettings() {
     }
   };
 
+  const loadSubDepartments = async (departmentId: string) => {
+    const response = await departmentService.getSubDepartmentsByDepartmentId(
+      departmentId,
+    );
+    if (response.success) {
+      setSubDepartments(Array.isArray(response.data) ? response.data : []);
+    }
+  };
+
+  const handleOpenSubDepartments = async (department: Department) => {
+    setSubDepartmentDialog(department);
+    setEditingSubDepartment(null);
+    setSubDepartmentName("");
+    setSubDepartmentCode("");
+    showSpinner();
+    try {
+      await loadSubDepartments(department.id);
+    } catch (error: any) {
+      showSnackbar(error.message, "error");
+    } finally {
+      hideSpinner();
+    }
+  };
+
+  const handleCloseSubDepartments = () => {
+    setSubDepartmentDialog(null);
+    setSubDepartments([]);
+    setEditingSubDepartment(null);
+    setSubDepartmentName("");
+    setSubDepartmentCode("");
+  };
+
+  const handleEditSubDepartment = (subDepartment: SubDepartment) => {
+    setEditingSubDepartment(subDepartment);
+    setSubDepartmentName(subDepartment.subDepartmentName);
+    setSubDepartmentCode(subDepartment.subDepartmentCode);
+  };
+
+  const handleSaveSubDepartment = async () => {
+    if (
+      !subDepartmentDialog ||
+      !subDepartmentName.trim() ||
+      !subDepartmentCode.trim()
+    ) {
+      showSnackbar("Please enter a sub-department name and code", "error");
+      return;
+    }
+
+    showSpinner();
+    try {
+      const payload = {
+        subDepartmentName: subDepartmentName.trim(),
+        subDepartmentCode: subDepartmentCode.trim(),
+      };
+      const response = editingSubDepartment
+        ? await departmentService.updateSubDepartment(
+          editingSubDepartment.id,
+          payload,
+        )
+        : await departmentService.createSubDepartment(
+          subDepartmentDialog.id,
+          payload,
+        );
+
+      if (response.success) {
+        showSnackbar(response.message, "success");
+        setEditingSubDepartment(null);
+        setSubDepartmentName("");
+        setSubDepartmentCode("");
+        await loadSubDepartments(subDepartmentDialog.id);
+      }
+    } catch (error: any) {
+      showSnackbar(error.message, "error");
+    } finally {
+      hideSpinner();
+    }
+  };
+
+  const handleToggleSubDepartment = async (subDepartment: SubDepartment) => {
+    showSpinner();
+    try {
+      const response = await departmentService.toggleSubDepartmentActive(
+        subDepartment.id,
+      );
+      if (response.success && subDepartmentDialog) {
+        showSnackbar(response.message, "success");
+        await loadSubDepartments(subDepartmentDialog.id);
+      }
+    } catch (error: any) {
+      showSnackbar(error.message, "error");
+    } finally {
+      hideSpinner();
+    }
+  };
+
+  const handleDeleteSubDepartment = (subDepartment: SubDepartment) => {
+    showConfirmDialog({
+      title: "Delete Sub-department",
+      message: `Are you sure you want to delete "${subDepartment.subDepartmentName}"?`,
+      confirmText: "Delete",
+      cancelText: "Cancel",
+      onConfirm: async () => {
+        showSpinner();
+        try {
+          const response = await departmentService.deleteSubDepartment(
+            subDepartment.id,
+          );
+          if (response.success) {
+            showSnackbar(response.message, "success");
+            if (subDepartmentDialog) {
+              await loadSubDepartments(subDepartmentDialog.id);
+            }
+          }
+        } catch (error: any) {
+          showSnackbar(error.message, "error");
+        } finally {
+          hideSpinner();
+        }
+      },
+    });
+  };
+
   const getSortIcon = (column: string) => {
     if (sortBy !== column) return null;
     return sortOrder === "ASC" ? (
@@ -463,6 +596,16 @@ export default function DepartmentSettings() {
                         <EditIcon className="!w-4" sx={{ color: "#0087ff" }} />
                       </IconButton>
                     </Tooltip>
+                    <Tooltip title="Manage sub-departments">
+                      <IconButton
+                        size="small"
+                        color="primary"
+                        className="!mr-2"
+                        onClick={() => handleOpenSubDepartments(department)}
+                      >
+                        <AccountTreeIcon className="!w-4" />
+                      </IconButton>
+                    </Tooltip>
                     <Tooltip title="Delete">
                       <IconButton
                         size="small"
@@ -608,6 +751,117 @@ export default function DepartmentSettings() {
             {editingDepartment ? "Update" : "Save"} Department
           </Button>
         </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(subDepartmentDialog)}
+        onClose={handleCloseSubDepartments}
+        maxWidth="md"
+        fullWidth
+      >
+        <div className="flex items-center justify-between p-2 border-b border-gray-300">
+          <div className="text-gray-800 ml-4 text-sm font-medium">
+            Sub-departments{": "}
+            {subDepartmentDialog?.departmentName}
+          </div>
+          <IconButton onClick={handleCloseSubDepartments}>
+            <CloseOutlined className="!text-gray-800" />
+          </IconButton>
+        </div>
+        <DialogContent>
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-center mb-5">
+            <TextField
+              label="Sub-department Name"
+              value={subDepartmentName}
+              onChange={(event) => setSubDepartmentName(event.target.value)}
+              required
+            />
+            <TextField
+              label="Sub-department Code"
+              value={subDepartmentCode}
+              onChange={(event) => setSubDepartmentCode(event.target.value)}
+              required
+            />
+            <Button
+              variant="contained"
+              onClick={handleSaveSubDepartment}
+              className="!bg-primary"
+            >
+              {editingSubDepartment ? "Update" : "Add"}
+            </Button>
+            {editingSubDepartment && (
+              <Button
+                onClick={() => {
+                  setEditingSubDepartment(null);
+                  setSubDepartmentName("");
+                  setSubDepartmentCode("");
+                }}
+              >
+                Cancel edit
+              </Button>
+            )}
+          </div>
+          <TableContainer className="max-h-[50vh] overflow-auto border border-gray-200 rounded-sm">
+            <Table stickyHeader size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell className="!font-semibold">Code</TableCell>
+                  <TableCell className="!font-semibold">Name</TableCell>
+                  <TableCell className="!font-semibold">Status</TableCell>
+                  <TableCell className="!font-semibold text-center">
+                    Actions
+                  </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {subDepartments.map((subDepartment, i) => (
+                  <TableRow key={subDepartment.id} sx={getRowColor(i)}>
+                    <TableCell>{subDepartment.subDepartmentCode}</TableCell>
+                    <TableCell>{subDepartment.subDepartmentName}</TableCell>
+                    <TableCell>
+                      <Chip
+                        label={subDepartment.active ? "Active" : "Inactive"}
+                        color={subDepartment.active ? "success" : "error"}
+                        size="small"
+                        onClick={() => handleToggleSubDepartment(subDepartment)}
+                        className="cursor-pointer"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Tooltip title="Edit">
+                        <IconButton
+                          size="small"
+                          color="primary"
+                          onClick={() => handleEditSubDepartment(subDepartment)}
+                        >
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Delete">
+                        <IconButton
+                          size="small"
+                          color="error"
+                          onClick={() =>
+                            handleDeleteSubDepartment(subDepartment)
+                          }
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {subDepartments.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} align="center">
+                      No sub-departments found
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DialogContent>
       </Dialog>
     </>
   );
