@@ -4,6 +4,8 @@ The same manual workflow deploys to QA or PROD. It builds the React/Vite fronten
 
 ## One-time GitHub setup
 
+See the [README deployment instructions](../README.md#deploy-hrms-to-qa-and-prod-hostinger) for the step-by-step GitHub configuration.
+
 Repository Settings → Environments: create **QA** and **PROD**. In each environment, restrict deployment branches to `main` before adding credentials. For PROD, configure a required reviewer and prevent self-review/bypass where supported. Do not put production credentials at repository scope. Protect main and review changes to workflows.
 
 Use the same names in both environments, but set the actual values independently.
@@ -44,9 +46,9 @@ If appropriate, exclude server-managed routes from the fallback. The workflow de
 
 Once reviewed and merged to main, go to Actions → Deploy HRMS static website → Run workflow.
 
-1. Select main, choose QA, and leave Upload to Hostinger unchecked. This only builds and retains the artifact for 14 days.
-2. After verifying the build, run again with QA and the upload checkbox enabled. Check the login page, refresh a deep link, and verify the backend origin using browser Network tools.
-3. Record the QA-tested commit. When that same commit is at main, select PROD and run a build-only check first, then the approved upload. If main has moved, retest QA on the new commit before deploying PROD. The workflow rebuilds for each environment and does not enforce QA promotion automatically.
+1. Select main and choose QA, then click Run workflow. A successful build automatically uploads to the QA website. There is no build-only option. The build artifact is retained for 14 days.
+2. Check the login page, refresh a deep link, and verify the backend origin using browser Network tools.
+3. Record the QA-tested commit. When that same commit is at main, select PROD and run the deployment after approval. If main has moved, retest QA on the new commit before deploying PROD. The workflow rebuilds for each environment and does not enforce QA promotion automatically.
 
 The upload uses rsync over strictly verified SSH, transfers assets before index.html, and does not use --delete. Existing server files and old hashed assets remain; arrange periodic reviewed cleanup separately. Existing public files with matching names can be replaced. Back up the existing site before first upload. There is no atomic whole-site swap, automatic rollback, or automated browser smoke test. Keep the previously deployed artifact for recovery; restoring it requires a separately authorized upload.
 
