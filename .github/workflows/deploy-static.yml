@@ -115,7 +115,8 @@ jobs:
           : "${SSH_KNOWN_HOSTS:?Missing SSH_KNOWN_HOSTS}"
           [[ "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
           [[ "$SSH_USER" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]
-          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$SSH_PORT >= 1 && 10#$SSH_PORT <= 65535 ))
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          (( 10#$SSH_PORT >= 1 && 10#$SSH_PORT <= 65535 ))
           [[ "$DEPLOY_PATH" =~ ^/home/[A-Za-z0-9_-]+/domains/[A-Za-z0-9.-]+/public_html(/[A-Za-z0-9_.-]+)*/?$ ]]
           [[ "/${DEPLOY_PATH#/}/" != */../* && "/${DEPLOY_PATH#/}/" != */./* ]]
 
