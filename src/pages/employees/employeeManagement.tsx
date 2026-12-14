@@ -20,6 +20,7 @@ import {
   type Department,
   type Designation,
   type Employee,
+  type SubDepartment,
 } from "./type";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -172,6 +173,7 @@ function buildRehirePutPayload(
     gradeId: pick("gradeId"),
     empTypeId: pick("empTypeId"),
     departmentId: formData.departmentId ?? pick("departmentId"),
+    subDepartmentId: formData.subDepartmentId ?? pick("subDepartmentId"),
     assignedHrId: pick("assignedHrId"),
     branchId: formData.branchId ?? pick("branchId"),
     employeeGroupId: formData.employeeGroupId ?? pick("employeeGroupId"),
@@ -274,6 +276,7 @@ type FormErrorField =
   | "emailAddress"
   | "joiningDate"
   | "departmentId"
+  | "subDepartmentId"
   | "designationId"
   | "employeeGroupId"
   | "templateId"
@@ -433,6 +436,7 @@ export default function EmployeeManagement() {
       "joiningDate",
       "branchId",
       "departmentId",
+      "subDepartmentId",
       "designationId",
       "mobileNumber",
       "previousEmployeeId",
@@ -924,6 +928,8 @@ export default function EmployeeManagement() {
       employeeId: "",
       departmentId: "",
       designationId: "",
+      subDepartment: null,
+      subDepartmentId: "",
       mobileNumber: "",
       branchId: session?.branchId || "",
       employeeGroupId: "",
@@ -958,44 +964,62 @@ export default function EmployeeManagement() {
     setIsEditing(true);
     setFormErrors({});
     const response: any = await employeeService.getEmployeeById(employee.id);
-    setSelectedEmployee(response.data);
+    const detail = response?.data ?? response;
+    setSelectedEmployee(detail);
 
-    const resolvedDepartment = departments.find(
-      (d) => d.id === employee.departmentId || d.departmentName === employee.department,
-    );
+    const resolvedDepartment =
+      departments.find(
+        (d) =>
+          String(d.id) === String(detail.departmentId) ||
+          d.departmentName === detail.department ||
+          d.departmentName === employee.department,
+      ) ?? null;
+
+    const subDeptId = detail.subDepartmentId ?? detail.subDepartmentID ?? null;
+    const subDeptName = detail.subDepartment ?? detail.subDepartmentName ?? null;
+
+    const resolvedSubDepartment =
+      resolvedDepartment?.subDepartments?.find(
+        (s) =>
+          (subDeptId != null && String(s.id) === String(subDeptId)) ||
+          (subDeptName != null && s.subDepartmentName === subDeptName),
+      ) ?? null;
+
     const resolvedDesignation = designations.find(
-      (d) => d.id === employee.designationId || d.name === employee.designation,
+      (d) => String(d.id) === String(detail.designationId) || d.name === detail.designation,
     );
     const resolvedBranchId =
-      employee.branchId || branches.find((b) => b.branchName === employee.branch)?.id;
+      detail.branchId || branches.find((b) => b.branchName === detail.branch)?.id;
     const resolvedEmployeeStatus = empStatus.find(
-      (s) => s.id === employee.employeeStatusId || s.name === employee.employeeStatus,
+      (s) => String(s.id) === String(detail.employeeStatusId) || s.name === detail.employeeStatus,
     );
     const resolvedEmployeeGroup = employeeGroups.find(
-      (s) => s.id === employee.employeeGroupId || s.name === employee.employeeGroup,
+      (s) => String(s.id) === String(detail.employeeGroupId) || s.name === detail.employeeGroup,
     );
     const resolvedTemplate = shiftCommonTemplates.find(
-      (s) => s.id === employee.templateId || s.name === employee.template,
+      (s) => String(s.id) === String(detail.templateId) || s.name === detail.template,
     );
 
     setFormData({
-      name: employee.name,
-      emailAddress: employee.emailAddress,
-      joiningDate: employee.joiningDate?.split("T")[0] || "",
-      branch: employee.branch || "",
-      branchId: session?.branchId || resolvedBranchId,
-      employeeId: employee.employeeId,
-      mobileNumber: employee.mobileNumber || "",
-      department: resolvedDepartment || null,
-      departmentId: resolvedDepartment?.id || employee.departmentId || "",
+      name: detail.name ?? employee.name,
+      emailAddress: detail.emailAddress ?? employee.emailAddress,
+      joiningDate: (detail.joiningDate ?? employee.joiningDate)?.split("T")[0] || "",
+      branch: detail.branch ?? employee.branch ?? "",
+      branchId: session?.branchId || resolvedBranchId || "",
+      employeeId: detail.employeeId ?? employee.employeeId,
+      mobileNumber: detail.mobileNumber ?? employee.mobileNumber ?? "",
+      department: resolvedDepartment,
+      departmentId: resolvedDepartment?.id || detail.departmentId || employee.departmentId || "",
       designation: resolvedDesignation || null,
-      designationId: resolvedDesignation?.id || employee.designationId || "",
+      designationId: resolvedDesignation?.id || detail.designationId || employee.designationId || "",
       employeeStatus: resolvedEmployeeStatus || null,
-      employeeStatusId: resolvedEmployeeStatus?.id || employee.employeeStatusId || "",
+      employeeStatusId: resolvedEmployeeStatus?.id || detail.employeeStatusId || employee.employeeStatusId || "",
       employeeGroup: resolvedEmployeeGroup || null,
-      employeeGroupId: resolvedEmployeeGroup?.id || employee.employeeGroupId || "",
+      employeeGroupId: resolvedEmployeeGroup?.id || detail.employeeGroupId || employee.employeeGroupId || "",
       template: resolvedTemplate || null,
-      templateId: resolvedTemplate?.id || employee.templateId || "",
+      templateId: resolvedTemplate?.id || detail.templateId || employee.templateId || "",
+      subDepartment: resolvedSubDepartment,
+      subDepartmentId: resolvedSubDepartment?.id || (subDeptId != null ? String(subDeptId) : ""),
     });
     setEmployeeDialogOpen(true);
   };
@@ -1088,6 +1112,7 @@ export default function EmployeeManagement() {
           joiningDate: formData.joiningDate,
           branchId: formData.branchId || selectedEmployee?.branchId,
           departmentId: formData.departmentId || selectedEmployee?.departmentId,
+          subDepartmentId: formData.subDepartmentId || selectedEmployee?.subDepartmentId,
           designationId: formData.designationId || selectedEmployee?.designationId,
           employeeStatusId: formData.employeeStatusId || selectedEmployee?.employeeStatusId,
           employeeGroupId: formData.employeeGroupId || selectedEmployee?.employeeGroupId,
@@ -1135,6 +1160,7 @@ export default function EmployeeManagement() {
         joiningDate: formData.joiningDate,
         designationId: formData.designationId,
         departmentId: formData.departmentId,
+        subDepartmentId: formData.subDepartmentId,
         branchId: formData.branchId,
         employeeGroupId: formData.employeeGroupId,
         employeeStatusId: formData.employeeStatusId || null,
@@ -1144,6 +1170,7 @@ export default function EmployeeManagement() {
         previousEmployeeId: previouslyWorked ? previousEmployeeId : null,
         aadhaarLockedFields: [],
       };
+      console.log(createPayload);
 
       const createRes: any = await employeeService.createEmployee(createPayload);
       const newEmployee = createRes?.data?.data ?? createRes?.data ?? createRes;
@@ -2058,8 +2085,8 @@ export default function EmployeeManagement() {
         component={Paper}
         elevation={0}
         className={`${activeFilters && activeFilters.rules.length > 0
-            ? "h-[calc(100vh-385px)]"
-            : "h-[calc(100vh-330px)]"
+          ? "h-[calc(100vh-385px)]"
+          : "h-[calc(100vh-330px)]"
           } overflow-auto border border-gray-200 !bg-white-50`}
       >
         <Table stickyHeader>
@@ -2151,6 +2178,15 @@ export default function EmployeeManagement() {
                 <div className="flex items-center gap-1">
                   Department
                   {getSortIcon("department")}
+                </div>
+              </TableCell>
+              <TableCell
+                className="!font-semibold text-gray-800 cursor-pointer"
+              // onClick={() => toggleSort("subDepartment")}
+              >
+                <div className="flex items-center gap-1">
+                  Sub Department
+                  {/* {getSortIcon("subDepartment")} */}
                 </div>
               </TableCell>
               <TableCell
@@ -2266,7 +2302,10 @@ export default function EmployeeManagement() {
                 >
                   {employee.name}
                 </TableCell>
-                <TableCell>{employee.department || "-"}</TableCell>
+                <TableCell>
+                  {employee.department || "-"}
+                </TableCell>
+                <TableCell>{employee.subDepartment || "-"}</TableCell>
                 <TableCell>{employee.designation || "-"}</TableCell>
                 <TableCell>
                   {employee.joiningDate ? formatDate(employee.joiningDate) : "-"}
@@ -2495,7 +2534,7 @@ export default function EmployeeManagement() {
                 {formErrors.branchId && <FormHelperText>{formErrors.branchId}</FormHelperText>}
               </FormControl>
             )}
-            <Autocomplete
+            {/* <Autocomplete
               fullWidth
               options={
                 formData.branch
@@ -2528,7 +2567,93 @@ export default function EmployeeManagement() {
                 />
               )}
               sx={masterSx}
+            /> */}
+            {/* Department */}
+            <Autocomplete
+              fullWidth
+              options={
+                formData.branch
+                  ? departments.filter((item) => item.branchName === formData.branch)
+                  : departments
+              }
+              getOptionLabel={(option) => option.departmentName || ""}
+              isOptionEqualToValue={(option, value) => String(option.id) === String(value.id)}
+              value={formData.department || null}
+              onChange={(_, newValue) => {
+                setFormData({
+                  ...formData,
+                  department: newValue,
+                  departmentId: newValue?.id || "",
+                  // reset sub-department when parent changes
+                  subDepartment: null,
+                  subDepartmentId: "",
+                });
+                clearFieldError("departmentId");
+                clearFieldError("subDepartmentId");
+              }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Department"
+                  required
+                  variant="outlined"
+                  className="!text-[12px]"
+                  error={!!formErrors.departmentId}
+                  helperText={formErrors.departmentId}
+                  inputRef={(el) => {
+                    fieldRefs.current.departmentId = el;
+                  }}
+                />
+              )}
+              sx={masterSx}
             />
+
+            {/* Sub Department */}
+            {(() => {
+              const subDepartmentOptions: SubDepartment[] =
+                (formData.department as Department | null)?.subDepartments ?? [];
+              const hasOptions = subDepartmentOptions.length > 0;
+
+              return (
+                <Autocomplete
+                  fullWidth
+                  disabled={!formData.departmentId || !hasOptions}
+                  options={subDepartmentOptions}
+                  getOptionLabel={(option) => option.subDepartmentName || ""}
+                  isOptionEqualToValue={(option, value) => String(option.id) === String(value.id)}
+                  value={formData.subDepartment || null}
+                  onChange={(_, newValue) => {
+                    setFormData({
+                      ...formData,
+                      subDepartment: newValue,
+                      subDepartmentId: newValue?.id || "",
+                    });
+                    clearFieldError("subDepartmentId");
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label="Sub Department"
+                      variant="outlined"
+                      className="!text-[12px]"
+                      error={!!formErrors.subDepartmentId}
+                      helperText={
+                        formErrors.subDepartmentId ||
+                        (!formData.departmentId
+                          ? "Select a department first"
+                          : !hasOptions
+                            ? "No sub-departments for this department"
+                            : undefined)
+                      }
+                      inputRef={(el) => {
+                        fieldRefs.current.subDepartmentId = el;
+                      }}
+                    />
+                  )}
+                  sx={masterSx}
+                />
+              );
+            })()}
             <Autocomplete
               fullWidth
               options={designations}
@@ -3410,8 +3535,8 @@ export default function EmployeeManagement() {
             <div className="mt-4 space-y-4">
               <div
                 className={`border rounded-lg p-4 ${uploadResult?.failureCount && uploadResult?.failureCount > 0
-                    ? "border-orange-200 bg-orange-50/40"
-                    : "border-green-200 bg-green-50"
+                  ? "border-orange-200 bg-orange-50/40"
+                  : "border-green-200 bg-green-50"
                   }`}
               >
                 <div className="flex items-center justify-between mb-4">

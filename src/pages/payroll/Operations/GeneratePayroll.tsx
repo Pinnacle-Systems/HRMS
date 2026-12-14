@@ -90,7 +90,7 @@ const COLUMN_GROUPS = {
     deductions: {
         label: "Deductions",
         icon: TrendingDownIcon,
-        color: "#dc2626",
+        color: "#eb2592",
         columns: [
             { key: "pf", label: "PF", align: "right" as const },
             { key: "esi", label: "ESI", align: "right" as const },
@@ -114,7 +114,7 @@ const COLUMN_GROUPS = {
 export default function GeneratePayroll() {
     const navigate = useNavigate();
     const theme = useTheme();
-    const {showSnackbar } = useUI();
+    const { showSnackbar } = useUI();
     const { session } = useAuth();
 
     // Core state
@@ -206,7 +206,7 @@ export default function GeneratePayroll() {
 
     const fetchPeriodDetails = async (periodId: string) => {
         try {
-            const res: any = await periodsService.getPeriodById(periodId);            
+            const res: any = await periodsService.getPeriodById(periodId);
             setPeriodDetails(res.data);
         } catch {
             showSnackbar("Failed to load period details", "error");
@@ -282,6 +282,7 @@ export default function GeneratePayroll() {
             name: emp.employeeName,
             code: emp.employeeCode,
             department: emp.department,
+            designation: emp.designation,
             status: emp.status,
             present: emp.attendance?.present || 0,
             absent: emp.attendance?.absent || 0,
@@ -398,50 +399,50 @@ export default function GeneratePayroll() {
         if (col.key === "totalDeductions") {
             const total = (val || 0) + (row.dabsentDeduction || 0);
             return (
-                <span style={{ fontWeight: col.bold ? 700 : 400, color: "#dc2626" }}>
-                    {isFailed ? "—" : formatCurrency(total)}
+                <span style={{ fontWeight: col.bold ? 700 : 400, color: "#eb2592" }}>
+                    {isFailed ? "-" : formatCurrency(total)}
                 </span>
             );
         }
         if (col.key === "netPay") {
             return (
                 <span style={{ fontWeight: 700, color: "#2563eb", fontSize: "13px" }}>
-                    {isFailed ? "—" : formatCurrency(val || 0)}
+                    {isFailed ? "-" : formatCurrency(val || 0)}
                 </span>
             );
         }
         if (col.key === "gross") {
             return (
                 <span style={{ fontWeight: 600, color: "#16a34a" }}>
-                    {isFailed ? "—" : formatCurrency(val || 0)}
+                    {isFailed ? "-" : formatCurrency(val || 0)}
                 </span>
             );
         }
         if (col.key === "overtimePay" || col.key === "otPay") {
             return (
                 <span style={{ color: "#16a34a" }}>
-                    {isFailed ? "—" : formatCurrency(val || 0)}
+                    {isFailed ? "-" : formatCurrency(val || 0)}
                 </span>
             );
         }
         if (["bonusAmount", "arrearsAmount", "otherDeductions"].includes(col.key)) {
             return (
                 <span style={{ color: col.key === "bonusAmount" ? "#2563eb" : "#9333ea" }}>
-                    {isFailed ? "—" : val > 0 ? formatCurrency(val) : "—"}
+                    {isFailed ? "-" : val > 0 ? formatCurrency(val) : "-"}
                 </span>
             );
         }
         if (["loanEMI", "advanceDeduction"].includes(col.key)) {
             return (
-                <span style={{ color: "#ea580c" }}>
-                    {isFailed ? "—" : val > 0 ? formatCurrency(val) : "—"}
+                <span style={{ color: "#eb2592" }}>
+                    {isFailed ? "-" : val > 0 ? formatCurrency(val) : "-"}
                 </span>
             );
         }
         if (["dleaveDeduction", "dabsentDeduction", "tds"].includes(col.key)) {
             return (
-                <span style={{ color: "#dc2626" }}>
-                    {isFailed ? "—" : formatCurrency(val || 0)}
+                <span style={{ color: "#eb2592" }}>
+                    {isFailed ? "-" : formatCurrency(val || 0)}
                 </span>
             );
         }
@@ -472,7 +473,7 @@ export default function GeneratePayroll() {
 
         return (
             <span className="text-gray-800 text-[12px]">
-                {isFailed ? "—" : formatCurrency(val || 0)}
+                {isFailed ? "-" : formatCurrency(val || 0)}
             </span>
         );
     };
@@ -508,7 +509,7 @@ export default function GeneratePayroll() {
                 <Box sx={{ flex: 1 }}>
                     <div className="text-gray-800 text-[12px] font-bold">Generate Payroll</div>
                     <div className="text-gray-500 text-[12px] mt-0.5">
-                        Attendance, earnings & deductions — all in one view
+                        Attendance, earnings & deductions - all in one view
                     </div>
                 </Box>
                 {done && (
@@ -631,8 +632,8 @@ export default function GeneratePayroll() {
                                 ["Cutoff", periodDetails.cutoffDate ? formatDate(periodDetails.cutoffDate) : "-"],
                             ].map(([k, v]) => (
                                 <Box key={k} className="bg-gray-100" sx={{ display: "flex", gap: 1, alignItems: "center", px: 1.5, py: 0.5, borderRadius: 1 }}>
-                                    <span className="text-gray-500 text-[11px]">{k}:</span>
-                                    <span className="text-gray-800 text-[11px] font-semibold">{v}</span>
+                                    <span className="text-gray-500 text-[12px]">{k}:</span>
+                                    <span className="text-gray-800 text-[12px] font-semibold">{v}</span>
                                 </Box>
                             ))}
                         </Box>
@@ -645,7 +646,7 @@ export default function GeneratePayroll() {
                 {[
                     { label: "Employees", value: successfulEmployees.length, color: theme.palette.primary.main, sub: failedSelected.length > 0 ? `${failedSelected.length} failed` : "All ready" },
                     { label: "Total Gross", value: formatCurrency(totalGross), color: theme.palette.success.main, sub: "Incl. bonuses & arrears" },
-                    { label: "Total Deductions", value: formatCurrency(totalDeductions), color: theme.palette.error.main, sub: "Taxes, loans & advances" },
+                    { label: "Total Deductions", value: formatCurrency(totalDeductions), color: "#eb2592", sub: "Taxes, loans & advances" },
                     { label: "Net Payable", value: formatCurrency(totalNet), color: "#2563eb", sub: "After all deductions" },
                 ].map((s, i) => (
                     <Grid key={i} size={{ xs: 6, md: 3 }}>
@@ -659,8 +660,8 @@ export default function GeneratePayroll() {
                             }}
                             className="bg-white"
                         >
-                            <div className="text-gray-500 text-[11px] font-semibold uppercase tracking-wide">{s.label}</div>
-                            <div style={{ color: s.color, fontWeight: 700, fontSize: 18 }}>{s.value}</div>
+                            <div className="text-gray-600 text-[12px] font-semibold">{s.label}</div>
+                            <div style={{ color: s.color, fontWeight: 700, fontSize: 16 }}>{s.value}</div>
                             <div className="text-gray-400 text-[10px]">{s.sub}</div>
                         </Box>
                     </Grid>
@@ -686,7 +687,10 @@ export default function GeneratePayroll() {
             <Card sx={{ borderRadius: 2, overflow: "hidden" }}>
                 {/* Column group toggle bar */}
                 <Box sx={{ display: "flex", gap: 1, p: 1.5, flexWrap: "wrap" }} className="bg-white border-b border-gray-200">
-                    <span className="text-gray-500 text-[11px] font-semibold self-center mr-1">SHOW:</span>
+                    <span className="text-gray-500 text-[12px] font-semibold self-center mr-1"> SHOW COLUMN GROUPS:</span>
+                    <span className="text-gray-400 text-[12px] italic self-center mr-2">
+                        (click to show/hide groups in the table)
+                    </span>
                     {Object.entries(COLUMN_GROUPS).map(([key, group]) => {
                         // const Icon = group.icon;
                         const active = expandedGroups[key];
@@ -711,7 +715,7 @@ export default function GeneratePayroll() {
                     <Box sx={{ flex: 1 }} />
                     <Button
                         size="small"
-                        startIcon={<RefreshIcon fontSize="small" />}
+                        startIcon={<RefreshIcon fontSize="small" className="!w-4" />}
                         onClick={fetchPayrollPreview}
                         disabled={!selectedPeriodId || previewLoading}
                         sx={{ textTransform: "none", fontSize: 11 }}
@@ -728,7 +732,7 @@ export default function GeneratePayroll() {
                 </Box>
 
                 {previewLoading && (
-                    <Box sx={{ p: 1, textAlign: "center", bgcolor: alpha(theme.palette.primary.main, 0.04) }}>
+                    <Box sx={{ p: 1, textAlign: "center" }} className="!bg-white">
                         <CircularProgress size={16} sx={{ mr: 1 }} />
                         <span className="text-gray-500 text-[12px]">Loading payroll preview...</span>
                     </Box>
@@ -995,8 +999,10 @@ export default function GeneratePayroll() {
                                                     <div className="text-gray-800 font-semibold text-[12px] leading-tight">
                                                         {e.name}
                                                     </div>
-                                                    <div className="text-gray-400 text-[10px]">
-                                                        {e.code || e.id} {e.department ? `· ${e.department}` : ""}
+                                                    <div className="text-gray-500 text-[10px]">
+                                                        {e.code || e.id} 
+                                                        <span className="text-blue-500">{e.department ? `· ${e.department}` : ""}</span>
+                                                        <span className="text-primary">{e.designation ? `· ${e.designation}` : ""}</span>
                                                     </div>
                                                 </Box>
                                             </Box>
@@ -1071,7 +1077,7 @@ export default function GeneratePayroll() {
                                         },
                                     }}
                                 >
-                                    {/* Left-sticky totals label — sticky on BOTH axes */}
+                                    {/* Left-sticky totals label - sticky on BOTH axes */}
                                     <TableCell
                                         colSpan={2}
                                         sx={{
@@ -1087,7 +1093,7 @@ export default function GeneratePayroll() {
                                         Totals ({successfulEmployees.length} ready)
                                     </TableCell>
 
-                                    {/* Middle total cells — bottom-sticky only (inherited from row sx) */}
+                                    {/* Middle total cells - bottom-sticky only (inherited from row sx) */}
                                     {Object.entries(COLUMN_GROUPS).map(([key, group]) => {
                                         if (!expandedGroups[key]) return null;
                                         return group.columns.map((col, idx) => {
@@ -1096,6 +1102,7 @@ export default function GeneratePayroll() {
                                                 (acc: number, emp: any) => acc + (Number(emp[col.key]) || 0),
                                                 0
                                             );
+                                            const roundedSum = Math.round(sum * 100) / 100;
                                             const isMoney = ![
                                                 "present", "absent", "leave", "irregular",
                                                 "otHours", "lateArrivals",
@@ -1109,7 +1116,7 @@ export default function GeneratePayroll() {
                                                         color:
                                                             col.key === "netPay" ? "#60a5fa"
                                                                 : col.key === "gross" ? "#4ade80"
-                                                                    : col.key === "totalDeductions" ? "#f87171"
+                                                                    : col.key === "totalDeductions" ? "#eb2592"
                                                                         : "#e2e8f0",
                                                         fontWeight: 700,
                                                         fontSize: 11,
@@ -1122,7 +1129,7 @@ export default function GeneratePayroll() {
                                                     {["present", "absent", "leave", "irregular"].includes(col.key)
                                                         ? sum
                                                         : col.key === "otHours"
-                                                            ? `${sum}h`
+                                                            ? `${roundedSum.toFixed(2)}h`
                                                             : isMoney
                                                                 ? formatCurrency(sum)
                                                                 : sum}
@@ -1131,7 +1138,7 @@ export default function GeneratePayroll() {
                                         });
                                     })}
 
-                                    {/* Right-sticky status column — also bottom-sticky */}
+                                    {/* Right-sticky status column - also bottom-sticky */}
                                     <TableCell
                                         sx={{
                                             right: 0,

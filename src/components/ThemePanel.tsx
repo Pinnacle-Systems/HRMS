@@ -1,7 +1,7 @@
-import { useTheme, type ColorTheme } from '../context/themeContext';
+import { useThemeApp, type ColorTheme } from '../context/themeContext';
 
 export const ThemePanel = () => {
-  const { mode, colorTheme, changeColor, setMode } = useTheme();
+  const { mode, colorTheme, changeColor, setMode } = useThemeApp();
 
   const colorThemes = [
     { name: 'Orange', value: 'orange', class: 'bg-[#e16a3d]' },

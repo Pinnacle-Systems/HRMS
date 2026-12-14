@@ -1,7 +1,7 @@
-import { useTheme, type ColorTheme } from "../context/themeContext";
+import { useThemeApp, type ColorTheme } from "../context/themeContext";
 
 export const ThemeSwitcher = () => {
-  const { mode, colorTheme, toggleMode, changeColor } = useTheme();
+  const { mode, colorTheme, toggleMode, changeColor } = useThemeApp();
 
   const colors = [
     { name: "orange", code: "#e16a3d", class: "bg-[#e16a3d]" },

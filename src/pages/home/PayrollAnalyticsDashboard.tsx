@@ -1,1433 +1,1571 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  Grid,
-  MenuItem,
-  Select,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-  Typography,
-  Chip,
-  IconButton,
-  Tooltip,
-  Dialog,
-  DialogContent,
-  DialogActions,
-  Divider,
-  Avatar,
-  useTheme,
-  ToggleButton,
-  ToggleButtonGroup,
-  TablePagination,
-  TableContainer,
-  FormControl,
-  InputLabel,
+  Alert, Box, Button, Card, CardContent, CircularProgress, Dialog,
+  DialogContent, DialogTitle, Grid, IconButton, MenuItem, Select,
+  Stack, Table, TableBody, TableCell, TableContainer, TableHead,
+  TableRow, TextField, Typography,
 } from "@mui/material";
+import { ChevronRight, Close, Download } from "@mui/icons-material";
 import {
-  ArrowBack as ArrowBackIcon,
-  Refresh as RefreshIcon,
-  Download as DownloadIcon,
-  Close as CloseIcon,
-  BarChart as BarChartIcon,
-  People as PeopleIcon,
-  Group as GroupIcon,
-  FilterList as FilterListIcon,
-  TableChart as TableChartIcon,
-} from "@mui/icons-material";
-import * as echarts from "echarts";
-import { payrollService, type PayrollAnalyticsParams } from "../../services/modules/payrollServices/payroll";
-import React from "react";
+  payrollService,
+  type PayrollDashboardRequest,
+} from "../../services/modules/payrollServices/payroll";
+import { departmentService } from "../../services/modules/department";
+import { categoryService } from "../../services/modules/category";
+import { fiscalYearService } from "../../services";
+import { useAuth } from "../../auth/authContext";
 import { getRowColor } from "../const";
+import { GlobalPagination } from "../../components/GlobalPagination";
+import {
+  Chart3D,
+  column3D,
+  cylinder3D,
+  bar3D,
+  pie3D,
+  waterfall,
+  splineArea3D,
+  stackedBar3D,
+  salaryColumn3D,
+  headcountBar3D,
+  groupedBar3D,
+} from "./payroll3DCharts";
 
-interface EmployeeRecord {
-  id: string;
+/* ============================================================
+   TYPES
+   ============================================================ */
+export type Employee = {
   employeeId: string;
-  name: string;
-  gender: string;
+  employeeCode: string;
+  employeeName: string;
+  branch: string;
   department: string;
-  age?: number;
-  netPay?: number;
-  esiAmount?: number;
-  pfAmount?: number;
-  employerContribution?: number;
-}
+  designation: string;
+  employeeGroup: string;
+  gender: string;
+  age: number;
+  grossSalary: number;
+  netSalary: number;
+  employeePF: number;
+  employeeESI: number;
+  overtimeHours: number;
+  overtimeWages: number;
+};
 
-// ============ Constants ============
-const CHART_COLORS = [
-  "#2563eb", "#10b981", "#f59e0b", "#ef4444",
-  "#8b5cf6", "#06b6d4", "#ec4899", "#14b8a6",
-  "#f97316", "#6366f1", "#84cc16", "#22d3ee"
+type Filters = {
+  financialYearId: string;
+  departmentIds: string[];
+  designationIds: string[];
+  employeeGroup: string;
+  gender: string;
+  ageRange: string;
+  bloodGroup: string;
+  employeeType: string;
+  employeeId: string;
+};
+
+type DropdownOption = { id: string; name: string };
+
+type DropdownData = {
+  departments: DropdownOption[];
+  designations: DropdownOption[];
+  financialYears: DropdownOption[];
+  genders: DropdownOption[];
+  bloodGroups: DropdownOption[];
+};
+
+type MonthRow = {
+  month: string;
+  monthNumber: number;
+  year: number;
+  employeeCount: number;
+  basic: number;
+  hra: number;
+  allowances: number;
+  overtimeWages: number;
+  bonus: number;
+  arrears: number;
+  grossSalary: number;
+  lossOfPay: number;
+  employeePF: number;
+  employerPF: number;
+  employeeESI: number;
+  employerESI: number;
+  otherDeductions: number;
+  netSalary: number;
+  totalPayrollCost: number;
+};
+
+type DepartmentRow = {
+  departmentId: string;
+  departmentName: string;
+  employeeCount: number;
+  grossSalary: number;
+  netSalary: number;
+  employeePF: number;
+  employerPF: number;
+  employeeESI: number;
+  employerESI: number;
+  overtimeHours: number;
+  overtimeWages: number;
+  totalPayrollCost: number;
+};
+
+type DesignationRow = {
+  designationId: string;
+  designationName: string;
+  employeeCount: number;
+  grossSalary: number;
+  netSalary: number;
+  employeePF?: number;
+  employerPF?: number;
+  employeeESI?: number;
+  employerESI?: number;
+  overtimeHours?: number;
+  overtimeWages: number;
+  totalPayrollCost?: number;
+};
+
+type OtMonthlyRow = {
+  month: string;
+  monthNumber: number;
+  overtimeHours: number;
+  overtimeWages: number;
+};
+
+type DemographicRow = { label: string; count: number; percentage: number };
+
+type Summary = {
+  totalEmployees: number;
+  grossSalary: number;
+  netSalary: number;
+  lossOfPay: number;
+  totalPayrollCost: number;
+};
+
+type DashboardData = {
+  selectedPeriod?: {
+    financialYear: string;
+    month: string;
+    monthNumber: number;
+  };
+  summary?: Summary;
+  salaryDistribution?: {
+    viewBy: string;
+    financialYear: string;
+    data: MonthRow[];
+  };
+  departmentAnalysis?: DepartmentRow[];
+  designationAnalysis?: DesignationRow[];
+  pfEsiAnalysis?: {
+    employeePF: number;
+    employerPF: number;
+    employeeESI: number;
+    employerESI: number;
+  };
+  overtimeAnalysis?: {
+    overtimeHours: number;
+    overtimeWages: number;
+    employeesWithOvertime: number;
+    monthly: OtMonthlyRow[];
+  };
+  demographicAnalysis?: {
+    gender: DemographicRow[];
+    employeeGroup: DemographicRow[];
+    age: DemographicRow[];
+    bloodGroup: DemographicRow[];
+    employeeType: DemographicRow[];
+  };
+  employeeDetails?: {
+    content: Employee[];
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  };
+};
+
+type DrillLevel = "COMPANY" | "MONTH" | "DEPARTMENT" | "SEGMENT" | "PF_ESI" | "OVERTIME";
+
+type SegmentDimension =
+  | "GENDER"
+  | "EMPLOYEE_GROUP"
+  | "AGE"
+  | "BLOOD_GROUP"
+  | "EMPLOYEE_TYPE";
+
+type DrillDown = {
+  level: DrillLevel;
+  selectedMonth?: number;
+  departmentId?: string;
+  departmentName?: string;
+  designationId?: string;
+  designationName?: string;
+  contributionType?: "PF" | "ESI";
+  dimension?: SegmentDimension;
+  value?: string;
+};
+
+/* ============================================================
+   DESIGN TOKENS
+   ============================================================ */
+const INK = "#0b0b0b";
+const MUTED = "#807e77";
+const BORDER = "#e4e3dd";
+const PRIMARY = "#2a78d6";
+
+/* Palettes — one family per chart */
+const P_SALARY = ["#2563eb", "#8b5cf6", "#e11d48"];
+const P_OT = ["#ea580c", "#be123c", "#0d9488", "#0ea5e9", "#65a30d", "#7c3aed", "#0284c7", "#f59e0b"];
+const P_PFESI = ["#0d9488", "#06b6d4", "#84cc16", "#8b5cf6"];
+const P_DEPT_NET = ["#d97706", "#0ea5e9", "#eab308", "#8b5cf6", "#ea580c"];
+const P_DEPT_HEADCOUNT = ["#059669", "#84cc16", "#7e22ce", "#65a30d", "#e11d48"];
+const P_DESIG_NET = ["#1e3a8a", "#a78bfa", "#7dd3fc", "#7c3aed", "#c026d3"];
+const P_OT_WAGES = ["#b91c1c", "#eab308", "#22c55e", "#0ea5e9", "#f59e0b"];
+const P_GENDER = ["#0c4a6e", "#a3a32e", "#22c55e", "#dc2626", "#14b8a6"];
+const P_GROUP = ["#2563eb", "#16a34a", "#84cc16", "#6366f1", "#d946ef"];
+const P_AGE = ["#581c87", "#0d9488", "#ec4899", "#eab308", "#7c3aed", "#c026d3"];
+const P_BLOOD = ["#84cc16", "#a16207", "#2563eb", "#a21caf", "#0d9488"];
+const P_EMPTYPE = ["#0d9488", "#c026d3", "#f59e0b", "#0ea5e9"];
+
+const MONTH_OPTIONS = [
+  { value: 1, label: "January" }, { value: 2, label: "February" },
+  { value: 3, label: "March" }, { value: 4, label: "April" },
+  { value: 5, label: "May" }, { value: 6, label: "June" },
+  { value: 7, label: "July" }, { value: 8, label: "August" },
+  { value: 9, label: "September" }, { value: 10, label: "October" },
+  { value: 11, label: "November" }, { value: 12, label: "December" },
 ];
 
-// ============ Utility Functions ============
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const money = (v: number) =>
+  `₹${Number(v ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const formatNumber = (value: number): string => {
-  if (value >= 10000000) return `₹${(value / 10000000).toFixed(2)}Cr`;
-  if (value >= 100000) return `₹${(value / 100000).toFixed(2)}L`;
-  if (value >= 1000) return `₹${(value / 1000).toFixed(2)}K`;
-  return `₹${value.toLocaleString("en-IN")}`;
+const compact = (v: number) => {
+  if (!Number.isFinite(v)) return "₹0";
+  if (v >= 10000000) return `₹${(v / 10000000).toFixed(2)} Cr`;
+  if (v >= 100000) return `₹${(v / 100000).toFixed(2)} L`;
+  if (v >= 1000) return `₹${(v / 1000).toFixed(1)}K`;
+  return money(v);
 };
 
-const formatCompactNumber = (value: number): string => {
-  if (value >= 10000000) return `${(value / 10000000).toFixed(1)}Cr`;
-  if (value >= 100000) return `${(value / 100000).toFixed(1)}L`;
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
-  return String(value);
+const asArray = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+
+const EMPTY_FILTERS: Filters = {
+  financialYearId: "", departmentIds: [], designationIds: [],
+  employeeGroup: "All", gender: "All", ageRange: "All",
+  bloodGroup: "All", employeeType: "All", employeeId: "",
 };
 
-const analyticsLabel = (value: unknown): string =>
-  value === null || value === undefined || value === "" ? "Unassigned" : String(value);
-
-const analyticsNumber = (value: unknown): number =>
-  typeof value === "number" && Number.isFinite(value) ? value : 0;
-
-const distributionRows = (rows: any[] = [], labelKey = "company", valueKey = "value") =>
-  rows.map((row) => ({
-    ...row,
-    [labelKey]: analyticsLabel(row[labelKey]),
-    [valueKey]: analyticsNumber(row[valueKey]),
-  }));
-
-const EMPLOYEE_STRENGTH_DIMENSIONS = [
-  { key: "department", label: "By department" },
-  { key: "ageBracket", label: "By age group" },
-  { key: "designation", label: "By designation" },
-  { key: "employmentType", label: "By employment type" },
-  { key: "experienceBracket", label: "By experience" },
-  { key: "state", label: "By state" },
-  { key: "bloodGroup", label: "By blood group" },
-] as const;
-
-// ============ Chart Components ============
-
-interface ChartRendererProps {
-  option: echarts.EChartsOption;
-  height?: number;
-}
-
-const ChartRenderer = ({ option, height = 300 }: ChartRendererProps) => {
-  const chartRef = React.useRef<HTMLDivElement>(null);
-  const chartInstance = React.useRef<echarts.ECharts | null>(null);
-
-  useEffect(() => {
-    if (!chartRef.current) return;
-
-    chartInstance.current = echarts.init(chartRef.current);
-
-    const resizeObserver = new ResizeObserver(() => {
-      chartInstance.current?.resize();
-    });
-    resizeObserver.observe(chartRef.current);
-
-    return () => {
-      resizeObserver.disconnect();
-      chartInstance.current?.dispose();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (chartInstance.current && option) {
-      chartInstance.current.setOption(option, true);
-    }
-  }, [option]);
-
-  return <div ref={chartRef} style={{ width: "100%", height, minHeight: height }} />;
+const EMPTY_SUMMARY: Summary = {
+  totalEmployees: 0, grossSalary: 0, netSalary: 0, lossOfPay: 0, totalPayrollCost: 0,
 };
 
-// ============ Chart Option Builders ============
+const AGE_RANGES = ["All", "Under 20", "20-29", "30-39", "40-49", "50-59", "60+"];
 
-const buildLineChartOption = (
-  data: Array<Record<string, any>>,
-  xAxis: string,
-  yAxis: string[],
-  colorStart: string
-): echarts.EChartsOption => ({
-  tooltip: {
-    trigger: "axis",
-    backgroundColor: "rgba(255,255,255,0.95)",
-    borderColor: "#e5e7eb",
-    borderWidth: 1,
-    textStyle: { color: "#1f2937", fontSize: 12 },
-    formatter: (params: any) => {
-      let html = `<div style="font-weight:600;margin-bottom:4px">${params[0]?.axisValue || ""}</div>`;
-      params.forEach((p: any) => {
-        html += `<div style="display:flex;justify-content:space-between;gap:10px">
-          <span>${p.marker} ${p.seriesName}</span>
-          <span style="font-weight:600">${formatNumber(p.value)}</span>
-        </div>`;
-      });
-      return html;
-    },
-  },
-  legend: {
-    data: yAxis,
-    textStyle: { fontSize: 12, color: "#6b7280" },
-    bottom: 0,
-    icon: "circle",
-  },
-  grid: {
-    left: "3%",
-    right: "4%",
-    bottom: "12%",
-    top: "10%",
-    containLabel: true,
-  },
-  xAxis: {
-    type: "category",
-    data: data.map((item) => item[xAxis]),
-    axisLabel: { fontSize: 11, color: "#6b7280", rotate: data.length > 8 ? 30 : 0 },
-    axisLine: { lineStyle: { color: "#e5e7eb" } },
-    axisTick: { show: false },
-  },
-  yAxis: {
-    type: "value",
-    axisLabel: { fontSize: 11, color: "#6b7280", formatter: (value: number) => formatCompactNumber(value) },
-    splitLine: { lineStyle: { color: "#e5e7eb", type: "dashed" } },
-  },
-  series: yAxis.map((col) => ({
-    name: col,
-    type: "line",
-    data: data.map((item) => item[col]),
-    smooth: true,
-    symbolSize: 8,
-    lineStyle: { width: 3, color: colorStart },
-    itemStyle: { color: colorStart },
-    areaStyle: {
-      color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-        { offset: 0, color: `${colorStart}40` },
-        { offset: 1, color: `${colorStart}02` },
-      ]),
-    },
-  })),
-});
+/* ============================================================
+   SHARED UI
+   ============================================================ */
+const DashCard = ({ children, sx }: { children: React.ReactNode; sx?: any }) => (
+  <Card variant="outlined" className="bg-white border border-gray-200 rounded-md"
+    sx={{ boxShadow: "none", width: "100%", height: "100%", boxSizing: "border-box", ...sx }}>
+    {children}
+  </Card>
+);
 
-const buildBarChartOption = (
-  data: Array<Record<string, any>>,
-  xAxis: string,
-  yAxis: string[],
-  palette: string[],
-  stacked: boolean = false
-): echarts.EChartsOption => ({
-  tooltip: {
-    trigger: "axis",
-    backgroundColor: "rgba(255,255,255,0.95)",
-    borderColor: "#e5e7eb",
-    borderWidth: 1,
-    textStyle: { color: "#1f2937", fontSize: 12 },
-    formatter: (params: any) => {
-      let html = `<div style="font-weight:600;margin-bottom:4px">${params[0]?.axisValue || ""}</div>`;
-      params.forEach((p: any) => {
-        html += `<div style="display:flex;justify-content:space-between;gap:10px">
-          <span>${p.marker} ${p.seriesName}</span>
-          <span style="font-weight:600">${formatNumber(p.value)}</span>
-        </div>`;
-      });
-      return html;
-    },
-  },
-  legend: {
-    data: yAxis,
-    textStyle: { fontSize: 12, color: "#6b7280" },
-    bottom: 0,
-    icon: "roundRect",
-  },
-  grid: {
-    left: "3%",
-    right: "4%",
-    bottom: "12%",
-    top: "10%",
-    containLabel: true,
-  },
-  xAxis: {
-    type: "category",
-    data: data.map((item) => item[xAxis]),
-    axisLabel: { fontSize: 11, color: "#6b7280", rotate: data.length > 8 ? 30 : 0 },
-    axisLine: { lineStyle: { color: "#e5e7eb" } },
-    axisTick: { show: false },
-  },
-  yAxis: {
-    type: "value",
-    axisLabel: { fontSize: 11, color: "#6b7280", formatter: (value: number) => formatCompactNumber(value) },
-    splitLine: { lineStyle: { color: "#e5e7eb", type: "dashed" } },
-  },
-  series: yAxis.map((col, index) => ({
-    name: col,
-    type: "bar",
-    data: data.map((item) => item[col]),
-    itemStyle: {
-      color: palette[index % palette.length],
-      borderRadius: stacked ? [0, 0, 0, 0] : [6, 6, 0, 0],
-    },
-    stack: stacked ? "total" : undefined,
-    barGap: stacked ? "0%" : "20%",
-    barWidth: stacked ? "40%" : "35%",
-  })),
-});
+const CardHead = ({ title, hint, action }: { title: string; hint?: string; action?: React.ReactNode }) => (
+  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 1.5, mb: 1, flexWrap: "wrap", flexShrink: 0 }}>
+    <Box>
+      <Typography sx={{ fontSize: 12, fontWeight: 600 }} className="text-gray-800">{title}</Typography>
+      {hint && <Typography sx={{ fontSize: 11 }} className="text-gray-500">{hint}</Typography>}
+    </Box>
+    {action}
+  </Box>
+);
 
-const buildEmployeeStrengthChartOption = (
-  data: Array<{ name: string; value: number }>
-): echarts.EChartsOption => ({
-  color: CHART_COLORS,
-  grid: { left: 16, right: 44, top: 8, bottom: 8, containLabel: true },
-  tooltip: {
-    trigger: "axis",
-    axisPointer: { type: "shadow" },
-    backgroundColor: "#fff",
-    borderColor: "#e5e7eb",
-    textStyle: { color: "#1f2937" },
-    formatter: (params: any) =>
-      `${params[0]?.axisValue}<br/><strong>${formatCompactNumber(Number(params[0]?.value || 0))} active employees</strong>`,
-  },
-  xAxis: {
-    type: "value",
-    minInterval: 1,
-    axisLabel: { color: "#6b7280", fontSize: 11 },
-    axisLine: { show: false },
-    axisTick: { show: false },
-    splitLine: { lineStyle: { color: "#eef2f7", type: "dashed" } },
-  },
-  yAxis: {
-    type: "category",
-    data: data.map((item) => item.name),
-    axisLabel: { color: "#475569", fontSize: 11, width: 140, overflow: "truncate" },
-    axisLine: { show: false },
-    axisTick: { show: false },
-  },
-  series: [
-    {
-      type: "bar",
-      data: data.map((item, index) => ({
-        value: item.value,
-        itemStyle: {
-          color: CHART_COLORS[index % CHART_COLORS.length],
-          borderRadius: [0, 6, 6, 0],
-        },
-      })),
-      barMaxWidth: 24,
-      showBackground: true,
-      backgroundStyle: { color: "#f1f5f9", borderRadius: [0, 6, 6, 0] },
-      label: {
-        show: true,
-        position: "right",
-        color: "#334155",
-        fontWeight: 600,
-        formatter: (params: any) => formatCompactNumber(Number(params.value || 0)),
-      },
-    },
-  ],
-});
+const Loading = ({ label = "Loading…" }: { label?: string }) => (
+  <Stack direction="row" spacing={1.5} sx={{ p: 4, color: MUTED, alignItems: "center" }}>
+    <CircularProgress size={20} sx={{ color: PRIMARY }} />
+    <Typography sx={{ fontSize: 13 }}>{label}</Typography>
+  </Stack>
+);
 
-const buildPieChartOption = (
-  data: Array<Record<string, any>>,
-  labelField: string,
-  valueField: string,
-  palette: string[],
-  isDonut: boolean = false
-): echarts.EChartsOption => {
-  const groupedData = data.reduce((acc: Record<string, number>, item) => {
-    const label = String(item[labelField] ?? "-");
-    const value = Number(item[valueField]) || 0;
-    acc[label] = (acc[label] || 0) + value;
-    return acc;
-  }, {});
+/* ResizableCard — updated for smaller default sizes and 4-column layout */
 
-  const pieData = Object.entries(groupedData)
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value);
-
-  return {
-    tooltip: {
-      trigger: "item",
-      backgroundColor: "rgba(255,255,255,0.95)",
-      borderColor: "#e5e7eb",
-      borderWidth: 1,
-      textStyle: { color: "#1f2937", fontSize: 12 },
-      formatter: (params: any) => {
-        return `<div style="font-weight:600">${params.name}</div>
-          <div>Value: ${formatNumber(params.value)}</div>
-          <div>Percentage: ${params.percent}%</div>`;
-      },
-    },
-    legend: {
-      data: pieData.map((item) => item.name),
-      textStyle: { fontSize: 11, color: "#6b7280" },
-      bottom: 0,
-      type: "scroll",
-      pageIconColor: "#6b7280",
-    },
-    series: [
-      {
-        type: "pie",
-        radius: isDonut ? ["45%", "70%"] : ["0%", "70%"],
-        center: ["50%", "45%"],
-        data: pieData.map((item, index) => ({
-          ...item,
-          itemStyle: {
-            color: palette[index % palette.length],
-            borderRadius: 4,
-          },
-        })),
-        label: {
-          show: true,
-          formatter: "{b}\n({d}%)",
-          fontSize: 10,
-          color: "#4b5563",
-        },
-        labelLine: {
-          length: 8,
-          length2: 8,
-          lineStyle: { color: "#9ca3af" },
-        },
-        emphasis: {
-          itemStyle: {
-            shadowBlur: 10,
-            shadowColor: "rgba(0,0,0,0.2)",
-          },
-        },
-      },
-    ],
-  };
-};
-
-// ============ Main Component ============
-
-export default function PayrollAnalyticsDashboard() {
-  const theme = useTheme();
-  const [filters, setFilters] = useState<PayrollAnalyticsParams>({
-    year: new Date().getFullYear(),
-    month: new Date().getMonth() + 1,
+function ResizableCard({
+  children,
+  initialHeight = 350,
+  minHeight = 220,
+  minWidth = 280,
+  fullWidth = false,
+}: {
+  children: React.ReactNode;
+  initialHeight?: number;
+  minHeight?: number;
+  minWidth?: number;
+  fullWidth?: boolean;
+}) {
+  const [size, setSize] = useState<{
+    width: number | null;
+    height: number;
+  }>({
+    width: null,
+    height: initialHeight,
   });
 
-  // Tier 1 - Overview Data
-  const [overviewData, setOverviewData] = useState<any>(null);
-  const [pfEsiData, setPfEsiData] = useState<any>(null);
-  const [strengthData, setStrengthData] = useState<any>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  // Tier 2 - Company Drilldown
-  const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
-  const [companyData, setCompanyData] = useState<any>(null);
+  const dragRef = useRef({
+    active: false,
+    direction: "both" as "x" | "y" | "both",
+    startX: 0,
+    startY: 0,
+    startW: 0,
+    startH: 0,
+  });
 
-  // Tier 3 - Employee/Department Drilldown
-  const [drilldownType, setDrilldownType] = useState<'department' | 'employee' | null>(null);
-  const [, setEmployeeData] = useState<any>(null);
-  const [employeeSearch, setEmployeeSearch] = useState("");
-  const [employeeDialogOpen, setEmployeeDialogOpen] = useState(false);
+  const onPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    direction: "x" | "y" | "both"
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
 
-  // Loading States
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
 
-  // Employee List State
-  const [employeeList, setEmployeeList] = useState<EmployeeRecord[]>([]);
-  const [employeePage, setEmployeePage] = useState(0);
-  const [employeeRowsPerPage, setEmployeeRowsPerPage] = useState(10);
+    dragRef.current = {
+      active: true,
+      direction,
+      startX: e.clientX,
+      startY: e.clientY,
+      startW: rect.width,
+      startH: rect.height,
+    };
 
-  // Filters
-  const [showFilters, setShowFilters] = useState(false);
-  const [employeeTypeFilter, setEmployeeTypeFilter] = useState('all');
-  const [genderFilter, setGenderFilter] = useState('both');
-  const [minNetPay, setMinNetPay] = useState("");
-  const [maxNetPay, setMaxNetPay] = useState("");
-
-  const loadOverview = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const [overview, pfEsi, strength] = await Promise.all([
-        payrollService.getPayrollOverview(filters),
-        payrollService.getPayrollPfEsi(filters),
-        payrollService.getEmployeeStrength(filters),
-      ]);
-      setOverviewData(overview.data);
-      setPfEsiData(pfEsi.data);
-      setStrengthData(strength.data);
-    } catch {
-      setError("Unable to load payroll analytics. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [filters]);
-
-  useEffect(() => {
-    void loadOverview();
-  }, [loadOverview]);
-
-  const openCompanyDrilldown = async (company: string) => {
-    setSelectedCompany(company);
-    setLoading(true);
-    setError("");
-    try {
-      const response = await payrollService.getPayrollCompanyDrilldown({
-        ...filters,
-        company,
-      });
-      setCompanyData(response.data);
-      setDrilldownType(null);
-      setEmployeeData(null);
-    } catch {
-      setError("Unable to load company payroll details.");
-    } finally {
-      setLoading(false);
-    }
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const openEmployeeDrilldown = async (department?: string) => {
-    if (!selectedCompany) return;
-    setDrilldownType('employee');
-    setLoading(true);
-    setError("");
-    try {
-      const response = await payrollService.getPayrollEmployees({
-        company: selectedCompany,
-        department,
-        year: filters.year,
-        month: filters.month,
-        page: 0,
-        size: 100,
-      });
-      setEmployeeList(asEmployeeRows(response.data));
-      setEmployeeDialogOpen(true);
-    } catch {
-      setError("Unable to load employee payroll details.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag.active) return;
 
-  const asEmployeeRows = (data: any): EmployeeRecord[] => {
-    if (!data) return [];
-    const rows = Array.isArray(data) ? data : data.records || data.data || [];
-    return rows.map((row: any, index: number) => ({
-      id: row.employeeId || row.id || String(index),
-      employeeId: row.employeeId || row.empId || row.id || "",
-      name: row.name || row.employeeName || "",
-      gender: row.gender || "-",
-      department: row.department || row.dept || "-",
-      age: row.age || undefined,
-      netPay: Number(row.netPay || row.netpay || row.salary || 0),
-      esiAmount: Number(row.esiAmount || row.esi || 0),
-      pfAmount: Number(row.pfAmount || row.pf || 0),
-      employerContribution: Number(row.employerContribution || 0),
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+
+    setSize((prev) => ({
+      width:
+        drag.direction === "y"
+          ? prev.width
+          : Math.max(minWidth, drag.startW + dx),
+
+      height:
+        drag.direction === "x"
+          ? prev.height
+          : Math.max(minHeight, drag.startH + dy),
     }));
   };
 
-  // Filtered Employee List
-  const filteredEmployees = useMemo(() => {
-    let result = employeeList;
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    dragRef.current.active = false;
 
-    if (employeeTypeFilter === 'employees') {
-      result = result.filter((emp: any) => emp.employeeId && emp.employeeId.startsWith('EMP'));
-    } else if (employeeTypeFilter === 'staff') {
-      result = result.filter((emp: any) => emp.employeeId && emp.employeeId.startsWith('STF'));
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Pointer capture may already have been released.
     }
+  };
 
-    if (genderFilter === 'male') {
-      result = result.filter((emp: any) => emp.gender?.toLowerCase() === 'male');
-    } else if (genderFilter === 'female') {
-      result = result.filter((emp: any) => emp.gender?.toLowerCase() === 'female');
-    }
+  const handleEvents = {
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel: onPointerUp,
+  };
 
-    if (minNetPay) {
-      result = result.filter((emp: any) => emp.netPay >= Number(minNetPay));
-    }
-    if (maxNetPay) {
-      result = result.filter((emp: any) => emp.netPay <= Number(maxNetPay));
-    }
+  const handleStyle = {
+    position: "absolute" as const,
+    zIndex: 30,
+    touchAction: "none",
+    userSelect: "none" as const,
+  };
 
-    if (employeeSearch) {
-      const search = employeeSearch.toLowerCase();
-      result = result.filter((emp) =>
-        emp.name?.toLowerCase().includes(search) ||
-        emp.employeeId?.toLowerCase().includes(search) ||
-        emp.department?.toLowerCase().includes(search)
-      );
-    }
+  return (
+    <Box
+      ref={containerRef}
 
-    return result;
-  }, [employeeList, employeeTypeFilter, genderFilter, minNetPay, maxNetPay, employeeSearch]);
+      sx={{
+        position: "relative",
+        flex: "0 0 auto",
 
-  // ============ Chart Options ============
+        width: fullWidth
+          ? "100%"
+          : size.width !== null
+            ? `${size.width}px`
+            : {
+              xs: "100%",
+              sm: "calc((100% - 12px) / 2)",
+              lg: "calc((100% - 24px) / 3)",
+            },
 
-  const overviewChartOptions = useMemo(() => {
-    const salaryDistData = distributionRows(overviewData?.salary_distribution, "company", "value");
-    const contributionRows = (pfEsiData?.by_company || []).map((row: any) => ({
-      ...row,
-      company: analyticsLabel(row.branch),
-      pf: analyticsNumber(row.pfTotal),
-      esi: analyticsNumber(row.esiTotal),
-      headcount: analyticsNumber(row.employeeCount),
-    }));
-    const employeeStrengthBreakdowns = EMPLOYEE_STRENGTH_DIMENSIONS.flatMap(({ key, label }) => {
-      const rows = Array.isArray(strengthData?.[key]) ? strengthData[key] : [];
-      if (rows.length === 0) return [];
+        minWidth: {
+          xs: fullWidth ? "100%" : `${minWidth}px`,
+          sm: `${minWidth}px`,
+        },
 
-      const data = rows.map((row: any) => ({
-        name: row[key] === null || row[key] === undefined || row[key] === ""
-          ? "Not specified"
-          : String(row[key]),
-        value: analyticsNumber(row.headcountActive),
-      }));
-
-      if (key !== "ageBracket") {
-        data.sort((a, b) => b.value - a.value);
-      }
-
-      return [{ key, label, data, option: buildEmployeeStrengthChartOption(data) }];
-    });
-    const departmentTotal = employeeStrengthBreakdowns.find(({ key }) => key === "department")
-      ?.data.reduce((sum, item) => sum + item.value, 0);
-    const activeHeadcount = departmentTotal || employeeStrengthBreakdowns[0]?.data
-      .reduce((sum, item) => sum + item.value, 0) || 0;
-
-    return {
-      salaryDistribution: buildLineChartOption(
-        salaryDistData,
-        "company",
-        ["value"],
-        "#3b82f6"
-      ),
-      esiContribution: buildPieChartOption(
-        contributionRows,
-        "company",
-        "esi",
-        CHART_COLORS,
-        true
-      ),
-      pfContribution: buildPieChartOption(
-        contributionRows,
-        "company",
-        "pf",
-        CHART_COLORS,
-        true
-      ),
-      employeeStrength: { activeHeadcount, breakdowns: employeeStrengthBreakdowns },
-    };
-  }, [overviewData, pfEsiData, strengthData]);
-
-  const companyOverviewRows = useMemo(() => {
-    const salaryRows = overviewData?.salary_distribution || [];
-    const pfEsiRows = pfEsiData?.by_company || [];
-    const strengthRows = overviewData?.employee_strength || [];
-    const companies = new Set<string>([
-      ...salaryRows.map((row: any) => analyticsLabel(row.company)),
-      ...pfEsiRows.map((row: any) => analyticsLabel(row.branch)),
-      ...strengthRows.map((row: any) => analyticsLabel(row.company)),
-    ]);
-
-    return Array.from(companies).map((company) => ({
-      company,
-      netPay: analyticsNumber(salaryRows.find((row: any) => analyticsLabel(row.company) === company)?.value),
-      headcount: analyticsNumber(strengthRows.find((row: any) => analyticsLabel(row.company) === company)?.value)
-        || analyticsNumber(pfEsiRows.find((row: any) => analyticsLabel(row.branch) === company)?.employeeCount),
-      pf: analyticsNumber(pfEsiRows.find((row: any) => analyticsLabel(row.branch) === company)?.pfTotal),
-      esi: analyticsNumber(pfEsiRows.find((row: any) => analyticsLabel(row.branch) === company)?.esiTotal),
-    }));
-  }, [overviewData, pfEsiData]);
-
-  const companyChartOptions = useMemo(() => {
-    if (!companyData) return {};
-
-    const deptData = (companyData.department_wise || companyData.departmentWise || companyData.departments || []).map((row: any) => ({
-      ...row,
-      department: analyticsLabel(row.department),
-      netPay: analyticsNumber(row.netTotal),
-    }));
-    const empTypeAgeData = companyData.emp_type_age || [];
-    const ageData = empTypeAgeData.map((row: any) => ({
-      ...row,
-      ageBracket: analyticsLabel(row.ageBracket),
-      count: analyticsNumber(row.employeeCount),
-    }));
-    const typeData = empTypeAgeData.map((row: any) => ({
-      ...row,
-      employeeType: analyticsLabel(row.employeeType),
-      count: analyticsNumber(row.employeeCount),
-    }));
-    const monthData = (companyData.month_wise || companyData.monthWise || companyData.monthly || []).map((row: any) => ({
-      ...row,
-      month: analyticsLabel(row.month),
-      netPay: analyticsNumber(row.value),
-    }));
-    const overtimeData = (companyData.overtime_wages || []).map((row: any) => ({
-      ...row,
-      department: analyticsLabel(row.department),
-      overtime: analyticsNumber(row.otTotal),
-    }));
-    const designationData = (companyData.designation_wise || []).map((row: any) => ({
-      ...row,
-      designation: analyticsLabel(row.designation),
-      netPay: analyticsNumber(row.netTotal),
-    }));
-
-    return {
-      deptWise: buildBarChartOption(
-        deptData,
-        "department",
-        ["netPay"],
-        ["#10b981", "#f59e0b"]
-      ),
-      ageWise: buildPieChartOption(
-        ageData,
-        "ageBracket",
-        "count",
-        ["#2563eb", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"],
-        true
-      ),
-      typeWise: buildPieChartOption(
-        typeData,
-        "employeeType",
-        "count",
-        ["#06b6d4", "#ec4899", "#f97316", "#14b8a6"],
-        true
-      ),
-      monthWise: buildLineChartOption(
-        monthData,
-        "month",
-        ["netPay"],
-        "#3b82f6"
-      ),
-      overtimeWise: buildBarChartOption(
-        overtimeData,
-        "department",
-        ["overtime"],
-        ["#f59e0b"],
-      ),
-      designationWise: buildBarChartOption(
-        designationData,
-        "designation",
-        ["netPay"],
-        ["#8b5cf6"],
-      ),
-    };
-  }, [companyData]);
-
-  const companyTotals = useMemo(() => {
-    const departments = companyData?.department_wise || [];
-    const overtime = companyData?.overtime_wages || [];
-    const employeeCount = (companyData?.emp_type_age || []).reduce(
-      (total: number, row: any) => total + analyticsNumber(row.employeeCount),
-      0,
-    );
-    return {
-      headcount: employeeCount,
-      departmentCount: departments.length,
-      netPay: departments.reduce((total: number, row: any) => total + analyticsNumber(row.netTotal), 0),
-      overtime: overtime.reduce((total: number, row: any) => total + analyticsNumber(row.otTotal), 0),
-    };
-  }, [companyData]);
-
-  // ============ Render ============
-
-  const renderEmployeeDialog = () => (
-    <Dialog
-      open={employeeDialogOpen}
-      onClose={() => setEmployeeDialogOpen(false)}
-      maxWidth="lg"
-      fullWidth
+        maxWidth: "100%",
+        height: `${size.height}px`,
+        minHeight: `${minHeight}px`,
+        boxSizing: "border-box",
+        flexShrink: 0,
+        overflow: "visible",
+      }}
 
     >
-      <div className="flex items-center gap-2 border-b border-gray-200 px-4 py-2">
-        {/* <Avatar sx={{ bgcolor: theme.palette.primary.main, width: 40, height: 40 }}>
-            <PeopleIcon />
-          </Avatar> */}
-        <Box>
-          <Typography variant="h6">
-            {drilldownType === 'employee' ? 'Employee List' : 'Salary Insights'} - {selectedCompany}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            Total Records: {filteredEmployees.length} | Total NetPay: {formatNumber(filteredEmployees.reduce((sum, emp: any) => sum + emp.netPay, 0))}
-          </Typography>
+      {/* Actual chart card */}
+      <Box
+        sx={{
+          width: "100%",
+          height: "100%",
+          minWidth: 0,
+          minHeight: 0,
+          overflow: "hidden",
+
+          "& > .MuiCard-root": {
+            width: "100%",
+            height: "100%",
+          },
+        }}
+      >
+        {children}
+      </Box>
+
+
+      {/* Right resize handle */}
+      <Box
+        {...handleEvents}
+        onPointerDown={(e) => onPointerDown(e, "x")}
+        sx={{
+          ...handleStyle,
+          top: 0,
+          right: -5,
+          width: 10,
+          height: "100%",
+          cursor: "ew-resize",
+          borderRadius: 2,
+          "&:hover": {
+            bgcolor: `${PRIMARY}35`,
+          },
+        }}
+      />
+
+      {/* Bottom resize handle */}
+      <Box
+        {...handleEvents}
+        onPointerDown={(e) => onPointerDown(e, "y")}
+        sx={{
+          ...handleStyle,
+          left: 0,
+          bottom: -5,
+          width: "100%",
+          height: 10,
+          cursor: "ns-resize",
+          borderRadius: 2,
+          "&:hover": {
+            bgcolor: `${PRIMARY}35`,
+          },
+        }}
+      />
+
+      {/* Bottom-right diagonal resize handle */}
+      <Box
+        {...handleEvents}
+        onPointerDown={(e) => onPointerDown(e, "both")}
+        sx={{
+          ...handleStyle,
+          right: 0,
+          bottom: 0,
+          width: 22,
+          height: 22,
+          cursor: "nwse-resize",
+          bgcolor: "#ffffff",
+          borderRadius: "3px",
+
+          "&:hover": {
+            bgcolor: `${PRIMARY}20`,
+          },
+
+          "&::after": {
+            content: '""',
+            position: "absolute",
+            right: 5,
+            bottom: 5,
+            width: 10,
+            height: 10,
+            borderRight: `2px solid ${PRIMARY}`,
+            borderBottom: `2px solid ${PRIMARY}`,
+          },
+        }}
+      />
+    </Box>
+  );
+}
+
+
+
+const ChartLayout = ({
+  children,
+}: {
+  children: React.ReactNode;
+}) => (
+  <Box
+    sx={{
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "stretch",
+      gap: 1,
+      width: "100%",
+      minWidth: 0,
+      overflow: "visible",
+    }}
+  >
+    {children}
+  </Box>
+);
+
+
+
+const ChartCardContent = ({
+  title,
+  hint,
+  children,
+  action,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) => (
+  <DashCard>
+    <CardContent
+      className="!bg-primary-50/40"
+      sx={{
+        p: 1,
+        height: "100%",
+        width: "100%",
+        display: "flex",
+        flexDirection: "column",
+        boxSizing: "border-box",
+        overflow: "hidden",
+        "&:last-child": {
+          pb: 1,
+        },
+      }}
+    >
+      <CardHead title={title} hint={hint} action={action} />
+
+
+      <Box
+        sx={{
+          flex: "1 1 0",
+          minHeight: 0,
+          minWidth: 0,
+          width: "100%",
+          height: "100%",
+          position: "relative",
+          overflow: "hidden",
+
+          "& > div": {
+            width: "100%",
+            height: "100%",
+          },
+
+          "& .highcharts-container": {
+            width: "100% !important",
+            height: "100% !important",
+          },
+
+          "& .highcharts-root": {
+            width: "100%",
+            height: "100%",
+          },
+
+          "& .highcharts-canvas": {
+            maxWidth: "100%",
+          },
+        }}
+      >
+        {children}
+      </Box>
+
+    </CardContent>
+  </DashCard>
+);
+
+
+/* EmployeeDialog */
+function EmployeeDialog({ open, onClose, employees, title }: {
+  open: boolean; onClose: () => void; employees: Employee[]; title: string;
+}) {
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  useEffect(() => { if (open) { setSearch(""); setPage(0); } }, [open]);
+  const filtered = useMemo(() => {
+    if (!search.trim()) return employees;
+    const q = search.toLowerCase();
+    return employees.filter(e => [e.employeeCode, e.employeeName, e.department, e.designation].some(v => String(v).toLowerCase().includes(q)));
+  }, [employees, search]);
+  const exportCsv = () => {
+    const headers = ["Code", "Name", "Department", "Designation", "Group", "Gender", "Age", "Gross", "Net", "OT Hours", "OT Wages"];
+    const csv = [headers.join(","), ...filtered.map(e => [e.employeeCode, e.employeeName, e.department, e.designation, e.employeeGroup, e.gender, e.age, e.grossSalary, e.netSalary, e.overtimeHours, e.overtimeWages].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a");
+    a.href = url; a.download = "payroll.csv"; a.click(); URL.revokeObjectURL(url);
+  };
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="xl" fullWidth>
+      <DialogTitle className="border-b border-gray-200 !p-2" sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <Box className="!ml-2">
+          <Typography sx={{ fontWeight: 800, fontSize: 12 }} className="text-blue-800">{title}</Typography>
+          <Typography className="text-gray-500">{filtered.length} matching employees</Typography>
         </Box>
-        <IconButton onClick={() => setEmployeeDialogOpen(false)} sx={{ ml: "auto" }}>
-          <CloseIcon className="!text-gray-500" />
-        </IconButton>
-      </div>
-
+        <IconButton onClick={onClose} aria-label="Close"><Close className="text-gray-800" /></IconButton>
+      </DialogTitle>
+      <Box sx={{ px: 2, pt: 1.5, display: "flex", alignItems: "center" }}>
+        <TextField size="small" placeholder="Search employee…" value={search}
+          onChange={e => { setSearch(e.target.value); setPage(0); }} sx={{ width: 360 }} />
+        <Box sx={{ flexGrow: 1 }} />
+        <Button size="small" variant="outlined" startIcon={<Download />} onClick={exportCsv} className="!h-8">Export</Button>
+      </Box>
       <DialogContent sx={{ p: 2 }}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1} sx={{ mb: 3 }}>
-          <TextField
-            size="small"
-            placeholder="Search Name..."
-            value={employeeSearch}
-            onChange={(e) => setEmployeeSearch(e.target.value)}
-            // InputProps={{
-            //   startAdornment: (
-            //     <InputAdornment position="start">
-            //       <SearchIcon fontSize="small" />
-            //     </InputAdornment>
-            //   ),
-            // }}
-            sx={{ width: { xs: "100%", md: 250 } }}
-          />
-          <TextField
-            size="small"
-            placeholder="Search Employee ID..."
-            value={employeeSearch}
-            onChange={(e) => setEmployeeSearch(e.target.value)}
-            // InputProps={{
-            //   startAdornment: (
-            //     <InputAdornment position="start">
-            //       <SearchIcon fontSize="small" />
-            //     </InputAdornment>
-            //   ),
-            // }}
-            sx={{ width: { xs: "100%", md: 250 } }}
-          />
-          <TextField
-            size="small"
-            placeholder="Search Department..."
-            value={employeeSearch}
-            onChange={(e) => setEmployeeSearch(e.target.value)}
-            // InputProps={{
-            //   startAdornment: (
-            //     <InputAdornment position="start">
-            //       <SearchIcon fontSize="small" />
-            //     </InputAdornment>
-            //   ),
-            // }}
-            sx={{ width: { xs: "100%", md: 250 } }}
-          />
-          <ToggleButtonGroup
-            value={employeeTypeFilter}
-            exclusive
-            className="!border !border-gray-300 !rounded-md"
-            onChange={(_, value) => value && setEmployeeTypeFilter(value)}
-            size="small"
-          >
-            <ToggleButton value="employees" className="!text-gray-800">Employees</ToggleButton>
-            <ToggleButton value="staff" className="!text-gray-800">Staff</ToggleButton>
-            <ToggleButton value="all" className="!text-gray-800">All</ToggleButton>
-          </ToggleButtonGroup>
-          <ToggleButtonGroup
-            value={genderFilter}
-            exclusive
-            className="!border !border-gray-300 !rounded-md"
-            onChange={(_, value) => value && setGenderFilter(value)}
-            size="small"
-          >
-            <ToggleButton value="male" className="!text-gray-800">Male</ToggleButton>
-            <ToggleButton value="female" className="!text-gray-800">Female</ToggleButton>
-            <ToggleButton value="both" className="!text-gray-800">Both</ToggleButton>
-          </ToggleButtonGroup>
-        </Stack>
-
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 3 }}>
-          <TextField
-            label="Min NetPay"
-            type="number"
-            value={minNetPay}
-            onChange={(e) => setMinNetPay(e.target.value)}
-            // InputProps={{
-            //   startAdornment: <InputAdornment position="start">₹</InputAdornment>,
-            // }}
-            sx={{ width: { xs: "100%", md: 200 } }}
-          />
-          <TextField
-            label="Max NetPay"
-            type="number"
-            value={maxNetPay}
-            onChange={(e) => setMaxNetPay(e.target.value)}
-            // InputProps={{
-            //   startAdornment: <InputAdornment position="start">₹</InputAdornment>,
-            // }}
-            sx={{ width: { xs: "100%", md: 200 } }}
-          />
-          <Button
-            variant="contained"
-            startIcon={<DownloadIcon />}
-            color="success"
-          >
-            Export
-          </Button>
-        </Stack>
-
-        <TableContainer className="!max-h-[400px] !border !border-gray-200 !rounded-md">
-          <Table stickyHeader size="small">
+        <TableContainer sx={{ maxHeight: 560 }}>
+          <Table size="small" stickyHeader className="border border-gray-200 !rounded-lg"
+            sx={{ borderCollapse: "separate", borderSpacing: 0, borderRadius: 1, overflow: "hidden" }}>
             <TableHead>
               <TableRow>
-                <TableCell className="!font-bold">S.No</TableCell>
-                <TableCell className="!font-bold">ID Card</TableCell>
-                <TableCell className="!font-bold">Name</TableCell>
-                <TableCell className="!font-bold">Gender</TableCell>
-                <TableCell className="!font-bold">Department</TableCell>
-                <TableCell className="!font-bold">NetPay</TableCell>
-                <TableCell className="!font-bold">ESI</TableCell>
+                {["Code", "Name", "Department", "Designation", "Group", "Gender", "Age", "Gross", "Net", "OT Hours"].map(h => (
+                  <TableCell key={h} sx={{
+                    fontWeight: 700, fontSize: 11, letterSpacing: 0.4, textTransform: "uppercase",
+                    color: "#ffffff !important", bgcolor: "#1e3a8a !important",
+                    borderBottom: "2px solid #0f2e6b !important", py: 1.25, whiteSpace: "nowrap",
+                    "&:first-of-type": { borderRadius: "6px 0 0 0" }, "&:last-of-type": { borderRadius: "0 6px 0 0" },
+                  }}>{h}</TableCell>
+                ))}
               </TableRow>
             </TableHead>
             <TableBody>
-              {filteredEmployees
-                .slice(employeePage * employeeRowsPerPage, (employeePage + 1) * employeeRowsPerPage)
-                .map((emp: any, index) => (
-                  <TableRow
-                    key={emp.id}
-                    sx={getRowColor(index)}
-                  >
-                    <TableCell>{employeePage * employeeRowsPerPage + index + 1}</TableCell>
-                    <TableCell>
-                      <Chip
-                        label={emp.employeeId}
-                        size="small"
-                        variant="outlined"
-                        sx={{ fontSize: 11 }}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>{emp.name}</TableCell>
-                    <TableCell>{emp.gender}</TableCell>
-                    <TableCell>{emp.department}</TableCell>
-                    <TableCell sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
-                      {formatNumber(emp.netPay)}
-                    </TableCell>
-                    <TableCell sx={{ color: "#8b5cf6" }}>{formatNumber(emp.esiAmount)}</TableCell>
-                  </TableRow>
-                ))}
+              {filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((e, i) => (
+                <TableRow key={e.employeeId} sx={{ ...getRowColor(i), "&:hover": { bgcolor: "#0f6cef18" }, "&:last-child td": { borderBottom: 0 } }}>
+                  <TableCell sx={{ fontFamily: "monospace", fontSize: 12, fontWeight: 600, color: "#1e3a8a" }}>{e.employeeCode}</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: 12 }}>{e.employeeName}</TableCell>
+                  <TableCell sx={{ fontSize: 12 }}>{e.department}</TableCell>
+                  <TableCell sx={{ fontSize: 12 }}>{e.designation}</TableCell>
+                  <TableCell sx={{ fontSize: 12 }}>{e.employeeGroup}</TableCell>
+                  <TableCell sx={{ fontSize: 12 }}>{e.gender}</TableCell>
+                  <TableCell sx={{ fontSize: 12 }}>{e.age}</TableCell>
+                  <TableCell sx={{ fontSize: 12 }}>{money(e.grossSalary)}</TableCell>
+                  <TableCell sx={{ fontSize: 12, fontWeight: 700, color: "#1e3a8a !important" }}>{money(e.netSalary)}</TableCell>
+                  <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>{e.overtimeHours}</TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
         </TableContainer>
-
-        <TablePagination
-          component="div"
-          count={filteredEmployees.length}
-          page={employeePage}
-          onPageChange={(_, newPage) => setEmployeePage(newPage)}
-          rowsPerPage={employeeRowsPerPage}
-          onRowsPerPageChange={(e) => {
-            setEmployeeRowsPerPage(parseInt(e.target.value, 10));
-            setEmployeePage(0);
-          }}
-          rowsPerPageOptions={[10, 25, 50]}
-        />
       </DialogContent>
-
-      <DialogActions className="!p-4 !border-t !border-gray-200">
-        <Button onClick={() => setEmployeeDialogOpen(false)} variant="outlined" className="!text-gray-800 !border-gray-200">
-          Close
-        </Button>
-        <Button variant="contained" color="primary" className="!bg-primary">
-          View Full Report
-        </Button>
-      </DialogActions>
+      <Box className="border-t border-gray-200">
+        {filtered.length > 0 && (
+          <GlobalPagination total={filtered.length} page={page + 1} limit={rowsPerPage}
+            onPageChange={p => setPage(p - 1)} onLimitChange={l => { setRowsPerPage(l); setPage(0); }}
+            pageSizeOptions={[10, 20, 50, 100]} showTotal />
+        )}
+      </Box>
     </Dialog>
   );
+}
 
-  // ============ Main Render ============
+/* ============================================================
+   MAIN DASHBOARD
+   ============================================================ */
+export default function PayrollAnalyticsDashboard() {
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [drill, setDrill] = useState<DrillDown>({ level: "COMPANY" });
+  const [data, setData] = useState<DashboardData>({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { session } = useAuth();
 
-  if (loading) {
-    return (
-      <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "60vh" }}>
-        <CircularProgress />
-      </Box>
-    );
+  const [dropdowns, setDropdowns] = useState<DropdownData>({
+    departments: [], designations: [], financialYears: [], genders: [], bloodGroups: [],
+  });
+  const [selectedMonthFilter, setSelectedMonthFilter] = useState(new Date().getMonth() + 1);
+  const hasData = <T,>(arr: T[]) => Array.isArray(arr) && arr.length > 0;
+
+  useEffect(() => {
+    const fetchDropdowns = async () => {
+      try {
+        const deptRes: any = await departmentService.getActiveDepartments();
+        const category: any = await categoryService.getActiveCategoryItem();
+        const categoriesList = category.data || [];
+        const designationCategory = categoriesList.find((el: any) => el.categoryName?.toLowerCase().includes("designation"));
+        const genderCategory = categoriesList.find((el: any) => el.categoryName?.toLowerCase().includes("gender"));
+        const bloodGroupCategory = categoriesList.find((el: any) => el.categoryName?.toLowerCase().includes("blood"));
+        const rawDesignations = designationCategory ? designationCategory.items : [];
+        const rawGenders = genderCategory ? genderCategory.items : [];
+        const rawBloodGroups = bloodGroupCategory ? bloodGroupCategory.items : [];
+        let rawFiscalYears: any[] = [];
+        try {
+          const fyRes: any = await fiscalYearService.getFiscalYears(session?.company.companyId || "");
+          rawFiscalYears = fyRes.data;
+        } catch (e) { console.warn("Fiscal years fetch failed", e); }
+        const mappedFiscalYears = asArray<any>(rawFiscalYears).map((fy: any) => ({
+          id: String(fy.id || fy.financialYearId || fy.year),
+          name: String(fy.name || fy.yearLabel || fy.year || fy.financialYearId),
+        }));
+        setFilters(prev => ({ ...prev, financialYearId: prev.financialYearId || mappedFiscalYears[0]?.id || "" }));
+        setDropdowns({
+          departments: asArray<any>(deptRes.data?.content ?? deptRes.data).map((d: any) => ({ id: String(d.id || d.departmentId), name: d.name || d.departmentName })),
+          designations: asArray<any>(rawDesignations).map((d: any) => ({ id: String(d.id || d.itemId), name: d.name || d.itemName })),
+          genders: asArray<any>(rawGenders).map((g: any) => ({ id: String(g.id || g.itemId), name: g.name || g.itemName })),
+          bloodGroups: asArray<any>(rawBloodGroups).map((b: any) => ({ id: String(b.id || b.itemId), name: b.name || b.itemName })),
+          financialYears: mappedFiscalYears,
+        });
+      } catch (err) { console.error("Failed to load dropdowns", err); }
+    };
+    fetchDropdowns();
+  }, []);
+
+  const buildRequest = useCallback((): PayrollDashboardRequest => {
+    const isSegment = drill.level === "SEGMENT";
+    const isPfEsiDrill = drill.level === "PF_ESI";
+    const isOvertimeDrill = drill.level === "OVERTIME";
+    const isContributionDrill = isPfEsiDrill || isOvertimeDrill;
+    const viewBy = drill.level === "COMPANY" ? "MONTH" : "DEPARTMENT";
+    const drillLevel = drill.level === "COMPANY" ? "COMPANY" : drill.level === "MONTH" ? "MONTH" : "DEPARTMENT";
+    const departmentIds = drill.departmentId ? [drill.departmentId] : filters.departmentIds;
+    const designationIds = drill.designationId ? [drill.designationId] : filters.designationIds;
+    const resolvedMonth = drill.selectedMonth ?? selectedMonthFilter;
+    const fyStart = Number((filters.financialYearId || "2026-2027").split("-")[0]);
+    return {
+      tenantId: "tenant-default",
+      financialYearId: filters.financialYearId || "2026-2027",
+      calendarYear: fyStart,
+      periodType: "MONTHLY",
+      viewBy,
+      selectedMonth: resolvedMonth,
+      filters: {
+        branchIds: [], departmentIds, designationIds,
+        employeeGroup: drill.dimension === "EMPLOYEE_GROUP" ? drill.value ?? "All" : filters.employeeGroup,
+        gender: drill.dimension === "GENDER" ? drill.value ?? "All" : filters.gender,
+        ageRange: drill.dimension === "AGE" ? drill.value ?? "All" : filters.ageRange,
+        bloodGroup: drill.dimension === "BLOOD_GROUP" ? drill.value ?? "All" : filters.bloodGroup,
+        employeeType: drill.dimension === "EMPLOYEE_TYPE" ? drill.value ?? "All" : filters.employeeType,
+        employeeId: filters.employeeId,
+      },
+      drillDown: {
+        level: drillLevel as any,
+        departmentId: drill.departmentId ?? "",
+        designationId: drill.designationId ?? "",
+        dimension: isContributionDrill ? undefined : drill.dimension,
+        value: drill.value ?? String(resolvedMonth),
+      },
+      include: {
+        salaryDistribution: drill.level === "COMPANY",
+        departmentAnalysis: drill.level === "MONTH" || isContributionDrill,
+        branchAnalysis: false,
+        pfEsiAnalysis: !isSegment,
+        overtimeAnalysis: !isSegment,
+        designationAnalysis: drill.level === "MONTH" || isContributionDrill,
+        demographicAnalysis: drill.level === "DEPARTMENT" || drill.level === "SEGMENT",
+        employeeDetails: isSegment || drill.level === "DEPARTMENT",
+      },
+      page: 0,
+      size: isSegment ? 100 : 20,
+      sortBy: "employeeCode",
+      sortDir: "ASC",
+    };
+  }, [filters, drill, selectedMonthFilter]);
+
+  const loadDashboard = useCallback(async () => {
+    if (!filters.financialYearId) return;
+    setLoading(true); setError(null);
+    try {
+      const res = await payrollService.getPayrollDashboard(buildRequest());
+      setData((res.data ?? {}) as DashboardData);
+    } catch (e: any) {
+      setError(e?.response?.data?.message || e?.message || "Failed to load payroll analytics.");
+    } finally { setLoading(false); }
+  }, [buildRequest, filters.financialYearId]);
+
+  useEffect(() => { loadDashboard(); }, [loadDashboard]);
+
+  const summary: Summary = data.summary ?? EMPTY_SUMMARY;
+  const monthRows = asArray<MonthRow>(data.salaryDistribution?.data);
+  const departmentRows = asArray<DepartmentRow>(data.departmentAnalysis);
+  const designationRows = asArray<DesignationRow>(data.designationAnalysis);
+  const otMonthly = asArray<OtMonthlyRow>(data.overtimeAnalysis?.monthly);
+  const pfEsi = data.pfEsiAnalysis ?? { employeePF: 0, employerPF: 0, employeeESI: 0, employerESI: 0 };
+  const otDepartmentRows = asArray<DepartmentRow>(data.departmentAnalysis);
+  const otDesignationRows = asArray<DesignationRow>(data.designationAnalysis);
+  const genderRows = asArray<DemographicRow>(data.demographicAnalysis?.gender);
+  const groupRows = asArray<DemographicRow>(data.demographicAnalysis?.employeeGroup);
+  const ageRows = asArray<DemographicRow>(data.demographicAnalysis?.age);
+  const bloodRows = asArray<DemographicRow>(data.demographicAnalysis?.bloodGroup);
+  const employeeTypeRows = asArray<DemographicRow>(data.demographicAnalysis?.employeeType);
+  const employeeRows = asArray<Employee>(data.employeeDetails?.content);
+  const employeesTotal = data.employeeDetails?.totalElements ?? 0;
+  const fallbackHeadcount = summary.totalEmployees || employeesTotal;
+
+  const deptByNet = useMemo(() => [...departmentRows].sort((a, b) => (b.netSalary ?? 0) - (a.netSalary ?? 0)), [departmentRows]);
+  const deptByOt = useMemo(() => [...departmentRows].sort((a, b) => (b.overtimeWages ?? 0) - (a.overtimeWages ?? 0)), [departmentRows]);
+  const deptByHeadcount = useMemo(() => [...departmentRows].sort((a, b) => (b.employeeCount ?? 0) - (a.employeeCount ?? 0)), [departmentRows]);
+  const desigByNet = useMemo(() => [...designationRows].sort((a, b) => (b.netSalary ?? 0) - (a.netSalary ?? 0)), [designationRows]);
+
+  const salaryComponentSeries = useMemo(() => ([
+    { name: "Basic", color: "#0b6e75", data: monthRows.map(m => m.basic ?? 0) },
+    { name: "HRA", color: "#2fb888", data: monthRows.map(m => m.hra ?? 0) },
+    { name: "Allowances", color: "#5dd39e", data: monthRows.map(m => m.allowances ?? 0) },
+    { name: "Overtime", color: "#e3a52b", data: monthRows.map(m => m.overtimeWages ?? 0) },
+    { name: "Bonus", color: "#b84c8a", data: monthRows.map(m => m.bonus ?? 0) },
+    { name: "Arrears", color: "#8f6cff", data: monthRows.map(m => m.arrears ?? 0) },
+  ]), [monthRows]);
+
+  const lopSeries = useMemo(() => ([{
+    name: "Loss of Pay", color: "#ef4444",
+    data: monthRows.map(m => m.lossOfPay ?? 0),
+  }]), [monthRows]);
+
+  const headcountTrend = useMemo(() => ([{
+    name: "Employees", color: "#2a78d6",
+    data: monthRows.map(m => m.employeeCount ?? 0),
+  }]), [monthRows]);
+
+  const costWaterfall = useMemo(() => {
+    const month = monthRows.find(m => m.monthNumber === (drill.selectedMonth ?? selectedMonthFilter))
+      ?? monthRows[monthRows.length - 1];
+    if (!month) return { categories: [] as string[], values: [] as number[] };
+    return {
+      categories: ["Gross", "Employee PF", "Employee ESI", "Other Deductions", "LOP", "Net", "Employer PF", "Employer ESI", "Total Cost"],
+      values: [
+        month.grossSalary ?? 0,
+        -(month.employeePF ?? 0),
+        -(month.employeeESI ?? 0),
+        -(month.otherDeductions ?? 0),
+        -(month.lossOfPay ?? 0),
+        month.netSalary ?? 0,
+        month.employerPF ?? 0,
+        month.employerESI ?? 0,
+        month.totalPayrollCost ?? 0,
+      ],
+    };
+  }, [monthRows, drill.selectedMonth, selectedMonthFilter]);
+
+  const pfEsiSlices = useMemo(() => ([
+    { label: "Employee PF", value: pfEsi.employeePF ?? 0 },
+    { label: "Employer PF", value: pfEsi.employerPF ?? 0 },
+    { label: "Employee ESI", value: pfEsi.employeeESI ?? 0 },
+    { label: "Employer ESI", value: pfEsi.employerESI ?? 0 },
+  ]), [pfEsi]);
+
+  const goCompany = () => setDrill({ level: "COMPANY" });
+  const goPfEsi = (contributionType: "PF" | "ESI") =>
+    setDrill(d => ({ level: "PF_ESI", selectedMonth: d.selectedMonth ?? selectedMonthFilter, contributionType }));
+  const goOvertime = (monthNumber: number) => { setSelectedMonthFilter(monthNumber); setDrill({ level: "OVERTIME", selectedMonth: monthNumber }); };
+  const goDesignationEmployees = (designationId: string, designationName: string) =>
+    setDrill(d => ({ ...d, level: "DEPARTMENT", departmentId: undefined, departmentName: undefined, designationId, designationName, dimension: undefined, value: undefined }));
+  const goMonth = (monthNumber: number) => { setSelectedMonthFilter(monthNumber); setDrill({ level: "MONTH", selectedMonth: monthNumber }); };
+  const goDept = (departmentId: string, departmentName: string) =>
+    setDrill(d => ({ ...d, level: "DEPARTMENT", departmentId, departmentName, designationId: undefined, designationName: undefined, dimension: undefined, value: undefined }));
+  const goSegment = (dimension: SegmentDimension, value: string) =>
+    setDrill(d => ({ ...d, level: "SEGMENT", dimension, value }));
+  const closeDialog = () => setDrill(d => ({ ...d, level: "DEPARTMENT", dimension: undefined, value: undefined }));
+
+  const selectedFyName = dropdowns.financialYears.find(fy => fy.id === filters.financialYearId)?.name || "Loading...";
+  const crumbs: { label: string; onClick?: () => void }[] = [
+    { label: `FY ${selectedFyName}`, onClick: drill.level !== "COMPANY" ? goCompany : undefined },
+  ];
+  if (drill.selectedMonth) {
+    const month = monthRows.find(x => x.monthNumber === drill.selectedMonth)?.month;
+    crumbs.push({ label: month ?? `Month ${drill.selectedMonth}`, onClick: drill.level !== "MONTH" ? () => goMonth(drill.selectedMonth!) : undefined });
   }
+  if (drill.designationId && drill.designationName) crumbs.push({ label: drill.designationName });
+  if (drill.departmentId) crumbs.push({ label: drill.departmentName ?? "Department", onClick: drill.level !== "DEPARTMENT" ? () => goDept(drill.departmentId!, drill.departmentName ?? "") : undefined });
+  const isSegment = drill.level === "SEGMENT";
 
   return (
-    <div className="bg-white-50 space-y-4">
-      {/* Header */}
-      {/* <Paper elevation={0} sx={{ p: 2, mb: 3, borderRadius: 3, border: "1px solid #e5e7eb" }}> */}
-      <div className="flex xs:grid items-center justify-between gap-4 border border-gray-200 rounded-lg p-3 bg-white">
-        <div className="flex items-center gap-2">
-          <Avatar sx={{ bgcolor: theme.palette.primary.main, width: 48, height: 48, borderRadius: 2 }}>
-            <BarChartIcon />
-          </Avatar>
-          <Box>
-            <div className="text-gray-800 font-bold">
-              Payroll Analytics Dashboard
-            </div>
-            <div className="text-[12px] text-gray-500">
-              Three-tier drilldown: Overview → Company → Department/Employee
-            </div>
-          </Box>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outlined" size="small" startIcon={<RefreshIcon />} onClick={() => void loadOverview()}>
-            Refresh
-          </Button>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<FilterListIcon />}
-            onClick={() => setShowFilters(!showFilters)}
-            color='info'
-          >
-            Filters
-          </Button>
-          <Button variant="contained" size="small" startIcon={<DownloadIcon />}>
-            Export
-          </Button>
-        </div>
-      </div>
-      {/* </Paper> */}
-
-      {/* Filters */}
-      {showFilters && (
-        <div className="mb-3 border border-gray-200 rounded-lg p-3 pt-6">
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField
-                label="Year"
-                type="number"
-                fullWidth
-                value={filters.year ?? ""}
-                onChange={(e) => setFilters({ ...filters, year: Number(e.target.value) })}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 3 }}>
-              <FormControl fullWidth>
-                <InputLabel>Month</InputLabel>
-                <Select
-                  value={filters.month ?? ""}
-                  label="Month"
-                  className="!h-9"
-                  onChange={(e) => setFilters({ ...filters, month: Number(e.target.value) })}
-                >
-                  {Array.from({ length: 12 }, (_, i) => (
-                    <MenuItem key={i + 1} value={i + 1}>
-                      {new Date(2000, i, 1).toLocaleString("en", { month: "long" })}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField
-                label="Financial Year"
-                type="number"
-                fullWidth
-                value={filters.finYear ?? ""}
-                onChange={(e) => setFilters({ ...filters, finYear: Number(e.target.value) || undefined })}
-              />
-            </Grid>
-            <div className="flex items-center gap-2">
-              <Button variant="contained" onClick={() => void loadOverview()}>
-                Apply Filters
+    <Box sx={{ minHeight: "100vh", color: INK, overflowX: "hidden" }} className="bg-white-50 border border-gray-200 !px-2">
+      {/* HEADER */}
+      <Box sx={{ maxWidth: 1600, mx: "auto", px: 1, pt: 0.25, pb: 0.5 }}>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 0.25, flexWrap: "wrap", mb: 0.25 }}>
+          {crumbs.map((c, i) => (
+            <React.Fragment key={i}>
+              {i > 0 && <ChevronRight sx={{ fontSize: 14, color: MUTED }} />}
+              <Button size="small" onClick={c.onClick} disabled={!c.onClick}
+                className={`${i === crumbs.length - 1 ? "!text-gray-800" : "!text-primary"}`}
+                sx={{ textTransform: "none", fontWeight: i === crumbs.length - 1 ? 600 : 500, fontSize: 12, minWidth: 0, minHeight: 0, py: 1, px: 0.25, lineHeight: 1.3, "&.Mui-disabled": { color: INK } }}>
+                {c.label}
               </Button>
-              <Button
-                variant="outlined"
-                onClick={() => {
-                  setFilters({
-                    year: new Date().getFullYear(),
-                    month: new Date().getMonth() + 1,
-                  });
-                }}
-              >
-                Reset
-              </Button>
-            </div>
-          </Grid>
-
-        </div>
-      )}
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-          {error}
-        </Alert>
-      )}
-
-      {/* ============ TIER 1: OVERVIEW ============ */}
-      {!selectedCompany && (
-        <Box>
-          <Typography variant="h6" sx={{ mb: 2 }} className="text-gray-800 !font-bold">
-            Overview of Salary Distribution
+            </React.Fragment>
+          ))}
+          <Box sx={{ flexGrow: 1 }} />
+          <Typography sx={{ fontSize: 12 }} className="text-gray-500" noWrap>
+            {drill.level === "COMPANY" ? "Company Payroll Overview"
+              : drill.level === "MONTH" ? `Department Breakdown · ${monthRows.find(m => m.monthNumber === drill.selectedMonth)?.month ?? ""}`
+                : drill.level === "PF_ESI" ? `${drill.contributionType ?? "PF / ESI"} Department & Designation Breakdown`
+                  : drill.level === "OVERTIME" ? "Overtime Department & Designation Breakdown"
+                    : `${drill.designationName ?? drill.departmentName ?? "Department"} Deep Dive`}
           </Typography>
-          <Grid container spacing={2}>
-            {/* Salary Distribution */}
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" sx={{ mb: 2 }} className="text-gray-800 !font-bold">
-                    Salary Distribution
-                  </Typography>
-                  <ChartRenderer option={overviewChartOptions.salaryDistribution || {}} height={200} />
+        </Stack>
+
+        {/* FILTERS */}
+        <Stack direction="row" sx={{
+          flexWrap: "wrap", gap: 0.5, alignItems: "center",
+          "& .MuiInputBase-root": { height: 28, fontSize: 11.5 },
+          "& .MuiSelect-select": { py: 0.25, pl: 0.75, pr: "20px !important" },
+          "& .MuiSelect-icon": { fontSize: 16, right: 2 },
+          "& .MuiOutlinedInput-notchedOutline": { borderColor: BORDER },
+          "& .MuiInputBase-input": { py: 0.25 },
+        }}>
+          <Select size="small" value={filters.financialYearId}
+            onChange={e => { setFilters(p => ({ ...p, financialYearId: e.target.value })); goCompany(); }} sx={{ minWidth: 100 }}>
+            {dropdowns.financialYears.map(fy => (<MenuItem key={fy.id} value={fy.id} sx={{ fontSize: 11.5, minHeight: 28 }}>{fy.name}</MenuItem>))}
+          </Select>
+          <Select size="small" value={selectedMonthFilter}
+            onChange={e => { setSelectedMonthFilter(Number(e.target.value)); goCompany(); }} sx={{ minWidth: 84 }}>
+            {MONTH_OPTIONS.map(m => (<MenuItem key={m.value} value={m.value} sx={{ fontSize: 11.5, minHeight: 28 }}>{m.label.slice(0, 3)}</MenuItem>))}
+          </Select>
+          <Select size="small" multiple displayEmpty value={filters.departmentIds}
+            onChange={e => setFilters(p => ({ ...p, departmentIds: e.target.value as string[] }))}
+            sx={{ minWidth: 96 }} renderValue={sel => sel.length === 0 ? "Dept: All" : `${sel.length} Dept`}>
+            {dropdowns.departments.map(d => (<MenuItem key={d.id} value={d.id} sx={{ fontSize: 11.5, minHeight: 28 }}>{d.name}</MenuItem>))}
+          </Select>
+          <Select size="small" multiple displayEmpty value={filters.designationIds}
+            onChange={e => setFilters(p => ({ ...p, designationIds: e.target.value as string[] }))}
+            sx={{ minWidth: 96 }} renderValue={sel => sel.length === 0 ? "Desig: All" : `${sel.length} Desig`}>
+            {dropdowns.designations.map(d => (<MenuItem key={d.id} value={d.id} sx={{ fontSize: 11.5, minHeight: 28 }}>{d.name}</MenuItem>))}
+          </Select>
+          <Select size="small" value={filters.employeeGroup}
+            onChange={e => setFilters(p => ({ ...p, employeeGroup: e.target.value }))} sx={{ minWidth: 90 }}>
+            <MenuItem value="All" sx={{ fontSize: 11.5, minHeight: 28 }}>Group: All</MenuItem>
+            <MenuItem value="Staff" sx={{ fontSize: 11.5, minHeight: 28 }}>Staff</MenuItem>
+            <MenuItem value="Labour" sx={{ fontSize: 11.5, minHeight: 28 }}>Labour</MenuItem>
+          </Select>
+          <Select size="small" value={filters.gender}
+            onChange={e => setFilters(p => ({ ...p, gender: e.target.value }))} sx={{ minWidth: 80 }}>
+            <MenuItem value="All" sx={{ fontSize: 11.5, minHeight: 28 }}>Gender: All</MenuItem>
+            {dropdowns.genders.map(g => (<MenuItem key={g.id} value={g.name} sx={{ fontSize: 11.5, minHeight: 28 }}>{g.name}</MenuItem>))}
+          </Select>
+          <Select size="small" value={filters.ageRange}
+            onChange={e => setFilters(p => ({ ...p, ageRange: e.target.value }))} sx={{ minWidth: 80 }}>
+            {AGE_RANGES.map(a => (<MenuItem key={a} value={a} sx={{ fontSize: 11.5, minHeight: 28 }}>{a === "All" ? "Age: All" : a}</MenuItem>))}
+          </Select>
+          <Select size="small" value={filters.bloodGroup}
+            onChange={e => setFilters(p => ({ ...p, bloodGroup: e.target.value }))} sx={{ minWidth: 88 }}>
+            <MenuItem value="All" sx={{ fontSize: 11.5, minHeight: 28 }}>Blood: All</MenuItem>
+            {dropdowns.bloodGroups.map(b => (<MenuItem key={b.id} value={b.name} sx={{ fontSize: 11.5, minHeight: 28 }}>{b.name}</MenuItem>))}
+          </Select>
+          <TextField size="small" placeholder="Code / name" value={filters.employeeId}
+            onChange={e => setFilters(p => ({ ...p, employeeId: e.target.value }))}
+            sx={{ width: 130, "& input": { py: 0.25, fontSize: 11.5 } }} />
+          <Button variant="text" size="small"
+            onClick={() => { setFilters({ ...EMPTY_FILTERS, financialYearId: dropdowns.financialYears[0]?.id || "" }); setSelectedMonthFilter(new Date().getMonth() + 1); goCompany(); }}
+            sx={{ height: 28, minWidth: 0, px: 1, fontSize: 11.5, textTransform: "none", color: MUTED, "&:hover": { color: INK, bgcolor: "action.hover" } }}>
+            Reset
+          </Button>
+        </Stack>
+      </Box>
+
+      {/* KPI STRIP */}
+      <Box sx={{ maxWidth: 1600, mx: "auto", px: 1, pt: 0.5, pb: 1 }}>
+        <Grid container spacing={2} sx={{ mb: 0 }}>
+          {[
+            { label: "Employees", value: String(fallbackHeadcount), note: "paid in this period", color: "#2a78d6", bg: "#7ba8eb34", icon: "👥" },
+            { label: "Gross salary", value: compact(summary.grossSalary ?? 0), note: money(summary.grossSalary ?? 0), color: "#2ebe8c", bg: "#45de9c16", icon: "💰" },
+            { label: "Net salary", value: compact(summary.netSalary ?? 0), note: money(summary.netSalary ?? 0), color: "#f5a623", bg: "#f2d0961e", icon: "🏦" },
+            { label: "Total payroll cost", value: compact(summary.totalPayrollCost ?? 0), note: "incl. employer PF/ESI", color: "#9b6dff", bg: "#9878dd21", icon: "📊" },
+          ].map((kpi, i) => (
+            <Grid size={{ xs: 12, sm: 6, md: 3 }} key={i}>
+              <Card variant="outlined" sx={{
+                boxShadow: "none", width: "100%", height: "100%", boxSizing: "border-box",
+                borderColor: `${kpi.color}40`, borderLeft: `4px solid ${kpi.color}`,
+                background: `linear-gradient(135deg, ${kpi.bg} 0%, #9e93930f 65%)`, borderRadius: 1.5,
+                transition: "transform 0.15s ease, box-shadow 0.15s ease",
+                "&:hover": { transform: "translateY(-2px)", boxShadow: `0 4px 14px ${kpi.color}25` },
+              }}>
+                <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
+                  <Stack direction="row" spacing={0.75} sx={{ mb: 0.5, alignItems: "center" }}>
+                    <Box sx={{ width: 24, height: 24, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, bgcolor: `${kpi.color}18`, color: kpi.color, flexShrink: 0 }}>{kpi.icon}</Box>
+                    <Typography sx={{ fontSize: 11.5, color: MUTED, fontWeight: 500 }}>{kpi.label}</Typography>
+                  </Stack>
+                  <Typography sx={{ fontSize: 16, fontWeight: 800, lineHeight: 1.25, color: kpi.color, letterSpacing: -0.2 }}>{kpi.value}</Typography>
+                  <Typography sx={{ fontSize: 10.5, color: MUTED, mt: 0.25 }}>{kpi.note}</Typography>
                 </CardContent>
               </Card>
             </Grid>
+          ))}
+        </Grid>
+      </Box>
 
-            {/* ESI Contribution */}
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" sx={{ mb: 2 }} className="text-gray-800 !font-bold">
-                    ESI Contribution
-                  </Typography>
-                  <ChartRenderer option={overviewChartOptions.esiContribution || {}} height={200} />
-                </CardContent>
-              </Card>
-            </Grid>
-
-            {/* PF Contribution */}
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" sx={{ mb: 2 }} className="text-gray-800 !font-bold">
-                    PF Contribution
-                  </Typography>
-                  <ChartRenderer option={overviewChartOptions.pfContribution || {}} height={200} />
-                </CardContent>
-              </Card>
-            </Grid>
-
-            {/* Employee Strength */}
-            <Grid size={{ xs: 12 }}>
-              <Card
-                elevation={0}
-                className="bg-white border border-gray-200"
-                sx={{
-                  height: "100%",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: 3,
-                }}
-              >
-                <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-                  <Box
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 2,
-                      mb: 3,
-                    }}
-                  >
-                    <Box>
-                      <Typography variant="h6" className="text-gray-800 !font-bold">
-                        Employee strength
-                      </Typography>
-                      <Typography variant="body2" className="text-gray-500">
-                        Active employees across the selected period
-                      </Typography>
-                    </Box>
-                    <Box
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1.5,
-                        px: 2,
-                        py: 1,
-                        borderRadius: 2,
-                        color: "#fff",
-                        background: "linear-gradient(120deg, #4f46e5, #7c3aed)",
-                        boxShadow: "0 6px 18px rgba(79,70,229,0.2)",
-                      }}
-                    >
-                      <PeopleIcon />
-                      <Box>
-                        <Typography variant="h5" sx={{ fontWeight: 800, lineHeight: 1.1 }}>
-                          {formatCompactNumber(overviewChartOptions.employeeStrength.activeHeadcount)}
-                        </Typography>
-                        <Typography variant="caption" sx={{ opacity: 0.9 }}>
-                          Active employees
-                        </Typography>
-                      </Box>
-                    </Box>
+      <Box sx={{ maxWidth: 1600, mx: "auto", px: 1, pb: 6, overflow: "visible" }}>
+        {loading ? <Loading label="Loading analytics…" /> : error ? <Alert severity="error">{error}</Alert> : (
+          <>
+            {/* STEP 1: COMPANY */}
+            {drill.level === "COMPANY" && (
+              <ChartLayout>
+                <Box sx={{ width: "100%", flex: "0 0 100%", display: "flex", gap: 1, flexWrap: "wrap", alignItems: "stretch" }}>
+                  <Box sx={{ flex: "1 1 380px", minWidth: 0 }}>
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent title="Salary Distribution"
+                        hint={`FY: ${selectedFyName} · Month: ${MONTH_OPTIONS.find(m => m.value === selectedMonthFilter)?.label}`}>
+                        {hasData(monthRows) ? (
+                          <Chart3D chartKey={`salary-${drill.level}-${monthRows.length}`}
+                            options={salaryColumn3D(
+                              monthRows.map(m => m.month.slice(0, 3)),
+                              [
+                                { name: "Gross Salary", color: P_SALARY[0], data: monthRows.map(m => m.grossSalary ?? 0) },
+                                { name: "Net Pay", color: P_SALARY[1], data: monthRows.map(m => m.netSalary ?? 0) },
+                                { name: "Payroll Cost", color: P_SALARY[2], data: monthRows.map(m => m.totalPayrollCost ?? 0) },
+                              ],
+                              (i) => { const m = monthRows[i]; if (m && m.employeeCount > 0) goMonth(m.monthNumber); }
+                            )} />
+                        ) : <Loading label="No salary data for this period" />}
+                      </ChartCardContent>
+                    </ResizableCard>
                   </Box>
-                  {overviewChartOptions.employeeStrength.breakdowns.length > 0 ? (
-                    <Grid container spacing={2}>
-                      {overviewChartOptions.employeeStrength.breakdowns.map((breakdown) => (
-                        <Grid size={{ xs: 12, md: 6, lg: 4 }} key={breakdown.key}>
-                          <Card
-                            variant="outlined"
-                            sx={{
-                              height: "100%",
-                              borderRadius: 2.5,
-                            }}
-                            className="bg-white border border-gray-200"
-                          >
-                            <CardContent sx={{ pb: "12px !important" }}>
-                              <Typography variant="subtitle2" className="text-gray-800" sx={{ fontWeight: 700 }}>
-                                {breakdown.label}
-                              </Typography>
-                              <Typography variant="caption" className="text-gray-500">
-                                Active headcount
-                              </Typography>
-                              <ChartRenderer
-                                option={breakdown.option}
-                                height={Math.max(150, breakdown.data.length * 38 + 48)}
-                              />
-                            </CardContent>
-                          </Card>
-                        </Grid>
-                      ))}
-                    </Grid>
-                  ) : (
-                    <Box sx={{ py: 6, textAlign: "center" }}>
-                      <Typography className="text-gray-500">
-                        No employee strength data is available for this period.
-                      </Typography>
-                    </Box>
-                  )}
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
+                  <Box sx={{ flex: "1 1 380px", minWidth: 0 }}>
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent title="Salary Components by Month"
+                        hint="Earnings composition · 3D stacked columns">
+                        {hasData(monthRows) ? (
+                          <Chart3D chartKey={`components-${drill.level}-${monthRows.length}`}
+                            options={stackedBar3D(
+                              monthRows.map(m => m.month.slice(0, 3)),
+                              salaryComponentSeries,
+                              (i) => { const m = monthRows[i]; if (m && m.employeeCount > 0) goMonth(m.monthNumber); }
+                            )} />
+                        ) : <Loading label="No component data" />}
+                      </ChartCardContent>
+                    </ResizableCard>
+                  </Box>
+                </Box>
 
-          {/* Company Overview Table with Click */}
-          <Card className="bg-white border border-gray-200" elevation={0} sx={{ mt: 3, borderRadius: 3, border: "1px solid #e5e7eb" }}>
-            <CardContent>
-              <div className="flex justify-content-between items-center">
-                <Typography variant="subtitle1" sx={{ mb: 2 }} className="text-gray-800 !font-bold">
-                  Company Overview
-                  <Chip label="Click on a company to drilldown" size="small" color="info" variant="outlined" className="ml-2" />
-                </Typography>
-              </div>
-              <TableContainer className="border border-gray-200 rounded-md">
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700 }}>Company</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Net Pay</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Headcount</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>PF</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>ESI</TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 700 }}>Action</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {companyOverviewRows.map((row: any, index: number) => (
-                      <TableRow
-                        key={index}
-                        onClick={() => openCompanyDrilldown(row.company || row.branch)}
-                        sx={getRowColor(index)}
-                      >
-                        <TableCell sx={{ fontWeight: 600 }}>
-                          <div className="flex items-center gap-2">
-                            <Avatar sx={{ width: 28, height: 28, bgcolor: CHART_COLORS[index % CHART_COLORS.length] }}>
-                              <GroupIcon sx={{ fontSize: 16 }} />
-                            </Avatar>
-                            {row.company || row.branch}
-                          </div>
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
-                          {formatNumber(Number(row.netPay || row.amount || 0))}
-                        </TableCell>
-                        <TableCell align="right">{formatCompactNumber(Number(row.headcount || 0))}</TableCell>
-                        <TableCell align="right">{formatNumber(Number(row.pf || 0))}</TableCell>
-                        <TableCell align="right">{formatNumber(Number(row.esi || 0))}</TableCell>
-                        <TableCell align="center">
-                          <Tooltip title="View Company Details">
-                            <IconButton size="small" color="primary">
-                              <ArrowBackIcon sx={{ transform: "rotate(180deg)" }} />
-                            </IconButton>
-                          </Tooltip>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </CardContent>
-          </Card>
-        </Box>
-      )}
+                <Box sx={{ width: "100%", flex: "0 0 100%", display: "flex", gap: 1, flexWrap: "wrap", alignItems: "stretch" }}>
+                  <Box sx={{ flex: "1 1 380px", minWidth: 0 }}>
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent title="Headcount Trend" hint="Paid employees per month">
+                        {hasData(monthRows) ? (
+                          <Chart3D chartKey={`headcount-trend-${drill.level}-${monthRows.length}`}
+                            options={splineArea3D(
+                              monthRows.map(m => m.month.slice(0, 3)),
+                              headcountTrend
+                            )} />
+                        ) : <Loading label="No headcount data" />}
+                      </ChartCardContent>
+                    </ResizableCard>
+                  </Box>
 
-      {/* ============ TIER 2: COMPANY DRILLDOWN ============ */}
-      {selectedCompany && !drilldownType && (
-        <Box>
-          <div className="p-2 mb-3 border border-gray-200 rounded-lg bg-white">
-            {/* <div className="flex md:grid justify-between items-center gap-4"> */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Button
-                  startIcon={<ArrowBackIcon />}
-                  onClick={() => {
-                    setSelectedCompany(null);
-                    setCompanyData(null);
-                  }}
-                  size="small"
-                  className="!text-primary"
-                >
-                  Back to Overview
-                </Button>
-                <Divider orientation="vertical" flexItem sx={{ mx: 2 }} className="border border-gray-200" />
-                <Typography variant="h5">
-                  {selectedCompany}
-                </Typography>
-                <Chip label="Company Details" size="small" color="primary" variant="outlined" />
-              </div>
-              <div>
-                <Button
-                  variant="contained"
-                  size="small"
-                  className="!bg-primary"
-                  startIcon={<TableChartIcon className="!w-4" />}
-                  onClick={() => openEmployeeDrilldown()}
-                >
-                  View Employees
-                </Button>
-              </div>
-            </div>
+                  <Box sx={{ flex: "1 1 380px", minWidth: 0 }}>
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent title="Loss of Pay Trend" hint="Monthly LOP value">
+                        {hasData(monthRows) ? (
+                          <Chart3D chartKey={`lop-${drill.level}-${monthRows.length}`}
+                            options={column3D(
+                              monthRows.map(m => m.month.slice(0, 3)),
+                              lopSeries,
+                              undefined,
+                              { money: true }
+                            )} />
+                        ) : <Loading label="No LOP data" />}
+                      </ChartCardContent>
+                    </ResizableCard>
+                  </Box>
+                </Box>
 
-            {/* </div> */}
-          </div>
+                <Box sx={{ width: "100%", flex: "0 0 100%", display: "flex", gap: 1, flexWrap: "wrap", alignItems: "stretch" }}>
+                  <Box sx={{ flex: "1 1 480px", minWidth: 0 }}>
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent
+                        title="Payroll Cost Waterfall"
+                        hint={`Gross → deductions → Net → employer contributions → Total · ${MONTH_OPTIONS.find(m => m.value === (drill.selectedMonth ?? selectedMonthFilter))?.label}`}>
+                        {costWaterfall.categories.length ? (
+                          <Chart3D chartKey={`cost-wf-${drill.selectedMonth ?? selectedMonthFilter}-${costWaterfall.values.length}`}
+                            options={waterfall(
+                              costWaterfall.categories,
+                              costWaterfall.values,
+                              undefined,
+                              { colors: ["#ca3908", "#e3ff13", "#48f57c", "#9edef7", "#f59e0b", "#2ba89f", "#41bbdd", "#81b218", "#b563c8"] }
+                            )} />
+                        ) : <Loading label="No month data" />}
+                      </ChartCardContent>
+                    </ResizableCard>
+                  </Box>
 
-          {/* KPI Cards */}
-          <Grid container spacing={2} sx={{ mb: 3 }}>
-            <Grid size={{ xs: 6, md: 3 }}>
-              <Card className="bg-white border border-gray-200">
-                <CardContent>
-                  <Typography variant="caption" className="text-gray-500">Total Headcount</Typography>
-                  <Typography variant="h4" className="!font-bold" color="primary">
-                    {formatCompactNumber(companyTotals.headcount)}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 6, md: 3 }}>
-              <Card className="bg-white border border-gray-200">
-                <CardContent>
-                  <Typography variant="caption" className="text-gray-500">Total NetPay</Typography>
-                  <Typography variant="h4" className="!font-bold" color="info">
-                    {formatNumber(companyTotals.netPay)}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 6, md: 3 }}>
-              <Card className="bg-white border border-gray-200">
-                <CardContent>
-                  <Typography variant="caption" className="text-gray-500">Departments</Typography>
-                  <Typography variant="h4" className="!font-bold" color="secondary">
-                    {companyTotals.departmentCount}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 6, md: 3 }}>
-              <Card className="bg-white border border-gray-200">
-                <CardContent>
-                  <Typography variant="caption" className="text-gray-500">Overtime Wages</Typography>
-                  <Typography variant="h4" className="!font-bold" color="success">
-                    {formatNumber(companyTotals.overtime)}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
+                  <Box sx={{ flex: "1 1 360px", minWidth: 0 }}>
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent title="PF & ESI Contribution Split" hint="Employee vs Employer · 4-slice">
+                        <Chart3D chartKey={`pfesi-donut-${drill.level}`}
+                          options={pie3D(pfEsiSlices, { donut: true, colors: P_PFESI })} />
+                      </ChartCardContent>
+                    </ResizableCard>
+                  </Box>
+                </Box>
 
-          {/* Company Charts */}
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ borderRadius: 3, border: "1px solid #e5e7eb", height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" className="!font-bold !mb-2 !text-gray-800">
-                    Department wise
-                  </Typography>
-                  <ChartRenderer option={companyChartOptions.deptWise || {}} height={350} />
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ borderRadius: 3, border: "1px solid #e5e7eb", height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" className="!font-bold !mb-2 !text-gray-800">
-                    Overtime wages by department
-                  </Typography>
-                  <ChartRenderer option={companyChartOptions.overtimeWise || {}} height={350} />
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ borderRadius: 3, border: "1px solid #e5e7eb", height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" className="!font-bold !mb-2 !text-gray-800">
-                    Designation-wise net pay
-                  </Typography>
-                  <ChartRenderer option={companyChartOptions.designationWise || {}} height={350} />
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ borderRadius: 3, border: "1px solid #e5e7eb", height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" className="!font-bold !mb-2 !text-gray-800">
-                    Age wise
-                  </Typography>
-                  <ChartRenderer option={companyChartOptions.ageWise || {}} height={350} />
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ borderRadius: 3, border: "1px solid #e5e7eb", height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" className="!font-bold !mb-2 !text-gray-800">
-                    Employee Type wise
-                  </Typography>
-                  <ChartRenderer option={companyChartOptions.typeWise || {}} height={350} />
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Card className="bg-white border border-gray-200" elevation={0} sx={{ borderRadius: 3, border: "1px solid #e5e7eb", height: "100%" }}>
-                <CardContent>
-                  <Typography variant="subtitle1" className="!font-bold !mb-2 !text-gray-800">
-                    Month wise
-                  </Typography>
-                  <ChartRenderer option={companyChartOptions.monthWise || {}} height={350} />
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
+                <Box sx={{ width: "100%", flex: "0 0 100%", display: "flex", gap: 1, flexWrap: "wrap", alignItems: "stretch" }}>
+                  <Box sx={{ flex: "1 1 400px", minWidth: 0 }}>
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent title="Monthly Overtime Trend" hint="Hours per month · 3D spline area">
+                        {hasData(otMonthly) ? (
+                          <Chart3D chartKey={`ot-${drill.level}-${otMonthly.length}`}
+                            options={{
+                              ...splineArea3D(
+                                otMonthly.map(m => m.month.slice(0, 3)),
+                                [{ name: "OT Hours", color: P_OT[0], data: otMonthly.map(m => m.overtimeHours ?? 0) }]
+                              ),
+                              plotOptions: {
+                                ...(splineArea3D(
+                                  otMonthly.map(m => m.month.slice(0, 3)),
+                                  [{ name: "OT Hours", color: P_OT[0], data: otMonthly.map(m => m.overtimeHours ?? 0) }]
+                                ) as any).plotOptions,
+                                series: {
+                                  point: {
+                                    events: {
+                                      click: function (this: any) {
+                                        const row = otMonthly[this.index];
+                                        if (row && (row.overtimeHours > 0 || row.overtimeWages > 0)) goOvertime(row.monthNumber);
+                                      }
+                                    }
+                                  }
+                                },
+                              },
+                            } as any} />
+                        ) : <Loading label="No overtime data" />}
+                      </ChartCardContent>
+                    </ResizableCard>
+                  </Box>
 
-          {/* Department Table with Click */}
-          <Card className="bg-white border border-gray-200" elevation={0} sx={{ mt: 3, borderRadius: 3, border: "1px solid #e5e7eb" }}>
-            <CardContent>
-              <div className="flex justify-between items-center gap-4 mb-2">
-                <Typography variant="subtitle1" className="!font-bold !text-gray-800">
-                  Department-wise Breakdown
-                </Typography>
-                <Chip label="Click on department to view employees" size="small" color="info" variant="outlined" />
-              </div>
-              <TableContainer className="border border-gray-200 rounded-md">
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700 }}>Department</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Employees</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Total NetPay</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Overtime</TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 700 }}>Action</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {(companyData?.department_wise || companyData?.departments || companyData?.departmentWise || []).map((row: any, index: number) => (
-                      <TableRow
-                        key={index}
-                        onClick={() => openEmployeeDrilldown(row.department)}
-                        sx={getRowColor(index)}
-                      >
-                        <TableCell sx={{ fontWeight: 600 }}>{row.department}</TableCell>
-                        <TableCell align="right">{formatCompactNumber(Number(row.employees || row.count || 0))}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
-                          {formatNumber(Number(row.netTotal || row.netPay || row.amount || 0))}
-                        </TableCell>
-                        <TableCell align="right">{formatNumber(Number((companyData?.overtime_wages || []).find((overtime: any) => overtime.department === row.department)?.otTotal || 0))}</TableCell>
-                        <TableCell align="center">
-                          <Tooltip title="View Employees">
-                            <IconButton size="small" color="primary">
-                              <PeopleIcon className="!text-primary" />
-                            </IconButton>
-                          </Tooltip>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </CardContent>
-          </Card>
-        </Box>
-      )}
+                  <Box sx={{ flex: "1 1 400px", minWidth: 0 }}>
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent title="PF & ESI Contribution" hint="Employee vs Employer · 3D stacked">
+                        <Chart3D chartKey={`pfesi-${drill.level}`}
+                          options={stackedBar3D(
+                            ["PF", "ESI"],
+                            [
+                              { name: "Employee PF", color: P_PFESI[0], data: [pfEsi.employeePF ?? 0, 0] },
+                              { name: "Employer PF", color: P_PFESI[1], data: [pfEsi.employerPF ?? 0, 0] },
+                              { name: "Employee ESI", color: P_PFESI[2], data: [0, pfEsi.employeeESI ?? 0] },
+                              { name: "Employer ESI", color: P_PFESI[3], data: [0, pfEsi.employerESI ?? 0] },
+                            ],
+                            (categoryIndex) => goPfEsi(categoryIndex === 0 ? "PF" : "ESI")
+                          )} />
+                      </ChartCardContent>
+                    </ResizableCard>
+                  </Box>
+                </Box>
+              </ChartLayout>
+            )}
 
-      {/* Employee Dialog */}
-      {renderEmployeeDialog()}
-    </div>
+            {/* STEP 2: MONTH */}
+            {drill.level === "MONTH" && (
+              <>
+                <ChartLayout>
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Net Salary by Department" hint="Sorted descending · 3D cylinders · click to drill in">
+                      <Chart3D chartKey={`deptnet-${drill.level}-${deptByNet.length}`}
+                        options={cylinder3D(
+                          deptByNet.map(d => d.departmentName), "Net Salary", deptByNet.map(d => d.netSalary ?? 0),
+                          { money: true, colors: P_DEPT_NET, onClick: i => { const d = deptByNet[i]; if (d) goDept(d.departmentId, d.departmentName); } }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Headcount by Department" hint="Sorted by headcount · 3D horizontal bars · click to drill in">
+                      <Chart3D chartKey={`headcount-${drill.level}-${deptByHeadcount.length}`}
+                        options={headcountBar3D(
+                          deptByHeadcount.map(d => ({ label: d.departmentName, value: d.employeeCount ?? 0 })),
+                          i => { const d = deptByHeadcount[i]; if (d) goDept(d.departmentId, d.departmentName); },
+                          { colors: P_DEPT_HEADCOUNT }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Net Salary by Designation">
+                      <Chart3D chartKey={`designation-${drill.level}-${desigByNet.length}`}
+                        options={bar3D(
+                          desigByNet.map(d => ({ label: d.designationName, value: d.netSalary ?? 0 })),
+                          "Net Salary", undefined, { colors: P_DESIG_NET }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Overtime Wages by Department" hint="Click a bar to drill into that department">
+                      <Chart3D chartKey={`otwages-${drill.level}-${deptByOt.length}`}
+                        options={waterfall(
+                          deptByOt.map(d => d.departmentName),
+                          deptByOt.map(d => d.overtimeWages ?? 0),
+                          i => { const d = deptByOt[i]; if (d) goDept(d.departmentId, d.departmentName); },
+                          { colors: P_OT_WAGES }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+                </ChartLayout>
+
+                {/* Department Summary table */}
+                <Box sx={{ mt: 1, width: "100%" }}>
+                  <DashCard>
+                    <CardContent sx={{ p: 3 }}>
+                      <CardHead title="Department Summary" hint="Click a row to drill into demographics" />
+                      <TableContainer>
+                        <Table size="small" className="border border-gray-200 !rounded-lg"
+                          sx={{ borderCollapse: "separate", borderSpacing: 0, borderRadius: 1, overflow: "hidden" }}>
+                          <TableHead>
+                            <TableRow>
+                              {["Department", "Employees", "Gross", "Net", "Emp PF", "Er PF", "Emp ESI", "Er ESI", "OT Hrs", "OT Wages"].map(h => (
+                                <TableCell key={h} sx={{
+                                  fontWeight: 700, fontSize: 11, letterSpacing: 0.4, textTransform: "uppercase",
+                                  color: "#ffffff !important", bgcolor: "#7f1d1d !important", borderBottom: "2px solid #450a0a !important",
+                                  py: 1.25, whiteSpace: "nowrap", "&:first-of-type": { borderRadius: "6px 0 0 0" }, "&:last-of-type": { borderRadius: "0 6px 0 0" },
+                                }}>{h}</TableCell>
+                              ))}
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            {departmentRows.map((d, i) => (
+                              <TableRow key={d.departmentId} sx={{ ...getRowColor(i), cursor: "pointer", "&:hover": { bgcolor: "#ed07071d" }, "&:last-child td": { borderBottom: 0 } }}
+                                onClick={() => goDept(d.departmentId, d.departmentName)}>
+                                <TableCell sx={{ fontWeight: 700, fontSize: 12, color: "#7f1d1d !important" }}>{d.departmentName}</TableCell>
+                                <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>{d.employeeCount}</TableCell>
+                                <TableCell sx={{ fontSize: 12 }}>{money(d.grossSalary)}</TableCell>
+                                <TableCell sx={{ fontSize: 12, color: "#860f0f !important", fontWeight: 700 }}>{money(d.netSalary)}</TableCell>
+                                <TableCell sx={{ fontSize: 12 }}>{money(d.employeePF)}</TableCell>
+                                <TableCell sx={{ fontSize: 12 }}>{money(d.employerPF)}</TableCell>
+                                <TableCell sx={{ fontSize: 12 }}>{money(d.employeeESI)}</TableCell>
+                                <TableCell sx={{ fontSize: 12 }}>{money(d.employerESI)}</TableCell>
+                                <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>{d.overtimeHours}</TableCell>
+                                <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>{money(d.overtimeWages)}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
+                    </CardContent>
+                  </DashCard>
+                </Box>
+
+                {/* Designation Summary table */}
+                <Box sx={{ mt: 1, width: "100%" }}>
+                  <DashCard>
+                    <CardContent sx={{ p: 3 }}>
+                      <CardHead title="Designation Summary" hint="Click a row to drill into employees" />
+                      <TableContainer>
+                        <Table size="small" className="border border-gray-200 !rounded-lg"
+                          sx={{ borderCollapse: "separate", borderSpacing: 0, borderRadius: 1, overflow: "hidden" }}>
+                          <TableHead>
+                            <TableRow>
+                              {["Designation", "Employees", "Gross", "Net", "OT Hours", "OT Wages"].map(h => (
+                                <TableCell key={h} sx={{
+                                  fontWeight: 700, fontSize: 11, letterSpacing: 0.4, textTransform: "uppercase",
+                                  color: "#ffffff !important", bgcolor: "#312e81 !important", borderBottom: "2px solid #1e1b4b !important",
+                                  py: 1.25, whiteSpace: "nowrap", "&:first-of-type": { borderRadius: "6px 0 0 0" }, "&:last-of-type": { borderRadius: "0 6px 0 0" },
+                                }}>{h}</TableCell>
+                              ))}
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            {designationRows.map((d, i) => (
+                              <TableRow key={d.designationId}
+                                sx={{ ...getRowColor(i), cursor: "pointer", "&:hover": { bgcolor: "#312e811d" }, "&:last-child td": { borderBottom: 0 } }}
+                                onClick={() => goDesignationEmployees(d.designationId, d.designationName)}>
+                                <TableCell sx={{ fontWeight: 700, fontSize: 12, color: "#312e81 !important" }}>{d.designationName}</TableCell>
+                                <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>{d.employeeCount}</TableCell>
+                                <TableCell sx={{ fontSize: 12 }}>{money(d.grossSalary)}</TableCell>
+                                <TableCell sx={{ fontSize: 12, color: "#312e81 !important", fontWeight: 700 }}>{money(d.netSalary)}</TableCell>
+                                <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>{d.overtimeHours ?? 0}</TableCell>
+                                <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>{money(d.overtimeWages ?? 0)}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
+                    </CardContent>
+                  </DashCard>
+                </Box>
+              </>
+            )}
+
+            {/* STEP 2A: PF/ESI */}
+            {drill.level === "PF_ESI" && (
+              <>
+                <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center" }}>
+                  <Button size="small" onClick={goCompany} sx={{ textTransform: "none" }}>← Company overview</Button>
+                  <Typography sx={{ fontSize: 12, color: MUTED }}>· {drill.contributionType} contribution</Typography>
+                </Stack>
+
+                <ChartLayout>
+                  <ResizableCard initialHeight={350} fullWidth>
+                    <ChartCardContent title={`${drill.contributionType} by Department`}
+                      hint="Employee vs Employer share · click a bar for employee details">
+                      <Chart3D chartKey={`pfesi-dept-${drill.contributionType}-${departmentRows.length}`}
+                        options={groupedBar3D(
+                          departmentRows.map(r => r.departmentName),
+                          drill.contributionType === "PF"
+                            ? [
+                              { name: "Employee PF", color: P_DEPT_NET[0], data: departmentRows.map(r => r.employeePF ?? 0) },
+                              { name: "Employer PF", color: P_PFESI[0], data: departmentRows.map(r => r.employerPF ?? 0) },
+                            ]
+                            : [
+                              { name: "Employee ESI", color: P_DEPT_NET[2], data: departmentRows.map(r => r.employeeESI ?? 0) },
+                              { name: "Employer ESI", color: P_GENDER[4], data: departmentRows.map(r => r.employerESI ?? 0) },
+                            ],
+                          i => { const r = departmentRows[i]; if (r) goDept(r.departmentId, r.departmentName); },
+                          { money: true }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+
+                  <ResizableCard initialHeight={350} fullWidth>
+                    <ChartCardContent title={`${drill.contributionType} by Designation`}
+                      hint="Employee vs Employer share · click a bar for employee details">
+                      <Box sx={{ display: "flex", gap: 1, height: "100%", width: "100%", minHeight: 0 }}>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography sx={{ fontSize: 11, fontWeight: 600, color: P_GENDER[0], mb: 0.5 }}>Employee {drill.contributionType}</Typography>
+                          <Chart3D chartKey={`pfesi-desig-emp-${drill.contributionType}-${designationRows.length}`}
+                            options={bar3D(
+                              designationRows.map(r => ({
+                                label: r.designationName,
+                                value: drill.contributionType === "PF" ? r.employeePF ?? 0 : r.employeeESI ?? 0,
+                              })),
+                              `Employee ${drill.contributionType}`,
+                              i => { const r = designationRows[i]; if (r) goDesignationEmployees(r.designationId, r.designationName); },
+                              { colors: [P_GENDER[0]], money: true }
+                            )} />
+                        </Box>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography sx={{ fontSize: 11, fontWeight: 600, color: P_GENDER[3], mb: 0.5 }}>Employer {drill.contributionType}</Typography>
+                          <Chart3D chartKey={`pfesi-desig-er-${drill.contributionType}-${designationRows.length}`}
+                            options={bar3D(
+                              designationRows.map(r => ({
+                                label: r.designationName,
+                                value: drill.contributionType === "PF" ? r.employerPF ?? 0 : r.employerESI ?? 0,
+                              })),
+                              `Employer ${drill.contributionType}`,
+                              i => { const r = designationRows[i]; if (r) goDesignationEmployees(r.designationId, r.designationName); },
+                              { colors: [P_GENDER[3]], money: true }
+                            )} />
+                        </Box>
+                      </Box>
+                    </ChartCardContent>
+                  </ResizableCard>
+                </ChartLayout>
+
+                {!departmentRows.length && !designationRows.length && (
+                  <Alert severity="info" sx={{ mt: 1 }}>No contribution breakdown returned for this period.</Alert>
+                )}
+              </>
+            )}
+
+            {/* STEP 2B: OVERTIME */}
+            {drill.level === "OVERTIME" && (
+              <>
+                <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center" }}>
+                  <Button size="small" onClick={goCompany} sx={{ textTransform: "none" }}>← Company overview</Button>
+                  <Typography sx={{ fontSize: 12, color: MUTED }}>· {MONTH_OPTIONS.find(m => m.value === drill.selectedMonth)?.label ?? "Selected month"}</Typography>
+                </Stack>
+                <ChartLayout>
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Overtime by Department" hint="Approved overtime hours · click a bar for employee details">
+                      <Chart3D
+                        chartKey={`ot-dept-${drill.selectedMonth}-${otDepartmentRows.length}`}
+                        options={column3D(
+                          otDepartmentRows.map(r => r.departmentName),
+                          [{
+                            name: "OT Hours",
+                            color: P_OT[0],
+                            data: otDepartmentRows.map((r, idx) => ({ y: r.overtimeHours ?? 0, color: P_OT[idx % P_OT.length] })),
+                          }],
+                          i => { const r = otDepartmentRows[i]; if (r) goDept(r.departmentId, r.departmentName); },
+                          { money: false }
+                        )}
+                      />
+                    </ChartCardContent>
+                  </ResizableCard>
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Overtime by Designation" hint="Approved overtime hours · click a bar for employee details">
+                      <Chart3D chartKey={`ot-desig-${drill.selectedMonth}-${otDesignationRows.length}`}
+                        options={column3D(
+                          otDesignationRows.map(r => r.designationName),
+                          [{
+                            name: "OT Hours",
+                            color: P_DESIG_NET[0],
+                            data: otDesignationRows.map((r, idx) => ({ y: r.overtimeHours ?? 0, color: P_DESIG_NET[idx % P_DESIG_NET.length] })),
+                          }],
+                          i => { const r = otDesignationRows[i]; if (r) goDesignationEmployees(r.designationId, r.designationName); },
+                          { money: false }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Overtime Wages by Department" hint="Approved overtime wages">
+                      <Chart3D chartKey={`ot-wages-dept-${drill.selectedMonth}-${otDepartmentRows.length}`}
+                        options={bar3D(
+                          otDepartmentRows.map(r => ({ label: r.departmentName, value: r.overtimeWages ?? 0 })),
+                          "OT Wages",
+                          i => { const r = otDepartmentRows[i]; if (r) goDept(r.departmentId, r.departmentName); },
+                          { colors: P_OT_WAGES, money: true }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Overtime Wages by Designation" hint="Approved overtime wages">
+                      <Chart3D chartKey={`ot-wages-desig-${drill.selectedMonth}-${otDesignationRows.length}`}
+                        options={bar3D(
+                          otDesignationRows.map(r => ({ label: r.designationName, value: r.overtimeWages ?? 0 })),
+                          "OT Wages",
+                          i => { const r = otDesignationRows[i]; if (r) goDesignationEmployees(r.designationId, r.designationName); },
+                          { colors: P_GENDER, money: true }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+                </ChartLayout>
+                {!otDepartmentRows.length && !otDesignationRows.length && (
+                  <Alert severity="info" sx={{ mt: 1 }}>No overtime breakdown returned for this period.</Alert>
+                )}
+              </>
+            )}
+
+            {/* STEP 3: DEPARTMENT / SEGMENT */}
+            {(drill.level === "DEPARTMENT" || drill.level === "SEGMENT") && (
+              <>
+                <ChartLayout>
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Gender" hint="Click a slice to view employees">
+                      <Chart3D chartKey={`gender-${drill.level}-${genderRows.length}`}
+                        options={pie3D(
+                          genderRows.map(r => ({ label: r.label, value: r.count })),
+                          {
+                            onClick: i => { const r = genderRows[i]; if (r && r.count > 0) goSegment("GENDER", r.label); },
+                            colors: P_GENDER,
+                          }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Staff vs Labour" hint="Click a slice to view employees">
+                      <Chart3D chartKey={`group-${drill.level}-${groupRows.length}`}
+                        options={pie3D(
+                          groupRows.map(r => ({ label: r.label, value: r.count })),
+                          {
+                            donut: true,
+                            onClick: i => { const r = groupRows[i]; if (r && r.count > 0) goSegment("EMPLOYEE_GROUP", r.label); },
+                            colors: P_GROUP,
+                          }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Age Group" hint="Click a bar to view employees">
+                      <Chart3D chartKey={`age-${drill.level}-${ageRows.length}`}
+                        options={column3D(
+                          ageRows.map(r => r.label),
+                          [{
+                            name: "Employees",
+                            color: P_AGE[0],
+                            data: ageRows.map((r, idx) => ({ y: r.count, color: P_AGE[idx % P_AGE.length] })),
+                          }],
+                          i => { const r = ageRows[i]; if (r && r.count > 0) goSegment("AGE", r.label); },
+                          { money: false }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Blood Group" hint="Click a cylinder to view employees">
+                      <Chart3D chartKey={`blood-${drill.level}-${bloodRows.length}`}
+                        options={cylinder3D(
+                          bloodRows.map(r => r.label), "Employees", bloodRows.map(r => r.count),
+                          {
+                            money: false, colors: P_BLOOD,
+                            onClick: i => { const r = bloodRows[i]; if (r && r.count > 0) goSegment("BLOOD_GROUP", r.label); },
+                          }
+                        )} />
+                    </ChartCardContent>
+                  </ResizableCard>
+
+                  <ResizableCard initialHeight={350}>
+                    <ChartCardContent title="Employee Type" hint="Permanent / Contract / Trainee · click a slice for employees">
+                      {hasData(employeeTypeRows) ? (
+                        <Chart3D chartKey={`emptype-${drill.level}-${employeeTypeRows.length}`}
+                          options={pie3D(
+                            employeeTypeRows.map(r => ({ label: r.label, value: r.count })),
+                            {
+                              donut: true,
+                              onClick: i => { const r = employeeTypeRows[i]; if (r && r.count > 0) goSegment("EMPLOYEE_TYPE", r.label); },
+                              colors: P_EMPTYPE,
+                            }
+                          )} />
+                      ) : <Loading label="No employee type breakdown" />}
+                    </ChartCardContent>
+                  </ResizableCard>
+                </ChartLayout>
+
+                {/* Employee table */}
+                <Box sx={{ mt: 1, width: "100%" }}>
+                  <DashCard>
+                    <CardContent sx={{ p: 3, pb: 1 }}>
+                      <CardHead
+                        title={drill.designationName ? `${drill.designationName} Employees` : "Department Employees"}
+                        hint={`${employeesTotal} employees`}
+                      />
+                      <TableContainer sx={{ maxHeight: 420 }}>
+                        <Table size="small" stickyHeader className="border border-gray-200 !rounded-lg"
+                          sx={{ borderCollapse: "separate", borderSpacing: 0, borderRadius: 1, overflow: "hidden" }}>
+                          <TableHead>
+                            <TableRow>
+                              {["Code", "Name", "Designation", "Group", "Gender", "Age", "Gross", "Net", "OT Hrs"].map(h => (
+                                <TableCell key={h} sx={{
+                                  fontWeight: 700, fontSize: 11, letterSpacing: 0.4, textTransform: "uppercase",
+                                  color: "#ffffff !important", bgcolor: "#14532d !important", borderBottom: "2px solid #067432 !important",
+                                  py: 1.25, whiteSpace: "nowrap", "&:first-of-type": { borderRadius: "6px 0 0 0" }, "&:last-of-type": { borderRadius: "0 6px 0 0" },
+                                }}>{h}</TableCell>
+                              ))}
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            {employeeRows.map((e, i) => (
+                              <TableRow key={e.employeeId} sx={{ ...getRowColor(i), "&:hover": { bgcolor: "#07c9752d" }, "&:last-child td": { borderBottom: 0 } }}>
+                                <TableCell sx={{ fontFamily: "monospace", fontSize: 12, fontWeight: 600, color: "#14532d" }}>{e.employeeCode}</TableCell>
+                                <TableCell>{e.employeeName}</TableCell>
+                                <TableCell>{e.designation}</TableCell>
+                                <TableCell>{e.employeeGroup}</TableCell>
+                                <TableCell>{e.gender}</TableCell>
+                                <TableCell>{e.age}</TableCell>
+                                <TableCell>{money(e.grossSalary)}</TableCell>
+                                <TableCell sx={{ fontSize: 12, fontWeight: 700, color: "#0b813a !important" }}>{money(e.netSalary)}</TableCell>
+                                <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>{e.overtimeHours}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
+                    </CardContent>
+                  </DashCard>
+                </Box>
+              </>
+            )}
+          </>
+        )}
+      </Box>
+
+      <EmployeeDialog
+        open={isSegment}
+        onClose={closeDialog}
+        employees={employeeRows}
+        title={drill.dimension && drill.value ? `${drill.dimension.replace(/_/g, " ")}: ${drill.value}` : "Employees"}
+      />
+    </Box>
   );
 }

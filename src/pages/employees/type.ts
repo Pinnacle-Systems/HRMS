@@ -7,7 +7,7 @@ export interface TabPanelProps {
 export interface Employee {
   id: string;
   //   userId: string; // Internal system ID
-  employeeId: string; // Client-facing employee ID
+  employeeId: string;
   name: string;
   emailAddress: string;
   joiningDate: string;
@@ -71,12 +71,27 @@ export interface Employee {
   templateId: string;
   annualCtc: number;
   monthlyCtc: number;
+  subDepartment: any,
+  subDepartmentId: any,   
 }
 export interface Department {
   id: string;
   departmentName: string;
   departmentCode: string;
   branchName?: string;
+  subDepartments: SubDepartment[];
+  subDepartmentCount: number;
+}
+
+export interface SubDepartment {
+  id: string;
+  departmentId: string;
+  departmentName: string;
+  subDepartmentName: string;
+  subDepartmentCode: string;
+  createdAt: string;
+  updatedAt: string;
+  active: boolean;
 }
 
 export interface Designation {

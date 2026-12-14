@@ -416,6 +416,7 @@ export interface MusterQuery {
   branchId?: string;
   sortBy?: string;
   sortDir?: string;
+  format?: string;
 }
 
 export interface SummaryQuery {

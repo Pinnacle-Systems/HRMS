@@ -524,9 +524,9 @@ export default function StatutoryCompliance() {
         </Stack>
       </Box>
 
-      <Card sx={{ mb: 3, borderRadius: 2, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>
+      <Card sx={{ mb: 3, borderRadius: 2, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }} className="bg-white">
         <CardContent>
-          <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
+          <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }} className="text-gray-800">
             Statutory Reports
           </Typography>
           <Typography variant="body2" className="text-gray-500" sx={{ mb: 2 }}>
@@ -600,7 +600,7 @@ export default function StatutoryCompliance() {
             )}
             {reportType === "muster-roll" && (
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                <FormControl fullWidth size="small">
+                <FormControl fullWidth>
                   <InputLabel>Department</InputLabel>
                   <Select
                     value={reportDepartmentId}

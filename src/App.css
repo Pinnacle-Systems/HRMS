@@ -47,3 +47,15 @@
   background-color: white !important;
   min-width: 80px !important;
 }
+
+.payroll-3d-chart .apexcharts-bar-area {
+  filter: drop-shadow(3px 4px 3px rgba(0, 0, 0, 0.25));
+}
+
+.payroll-3d-chart .apexcharts-pie-area {
+  filter: drop-shadow(3px 4px 3px rgba(0, 0, 0, 0.25));
+}
+
+.payroll-3d-chart .apexcharts-radialbar-area {
+  filter: drop-shadow(3px 4px 3px rgba(0, 0, 0, 0.25));
+}

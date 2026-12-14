@@ -50,23 +50,14 @@ export const USE_MOCK_ATTENDANCE_SERVICE =
 export const attendanceService = {
   // ── GET ──
   async getToday(params?: Record<string, any>) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockToday(params), "Today's attendance loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_TODAY, { params });
   },
 
   async getSummary(params?: SummaryQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockSummary(params), "Summary loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_SUMMARY, { params });
   },
 
   async getDetailed(params?: AttendanceDetailedQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockDetailed(params), "Attendance records loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_DETAILED, { params });
   },
 
@@ -74,9 +65,6 @@ export const attendanceService = {
     employeeId: string,
     params?: { fromDate?: string; toDate?: string },
   ) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockEmployeeAttendance(employeeId, params), "Employee attendance loaded");
-    // }
     return apiService.get(
       API_ENDPOINTS.ATTENDANCE.GET_EMPLOYEE_ATTENDANCE(employeeId),
       { params },
@@ -84,76 +72,50 @@ export const attendanceService = {
   },
 
   async getRegister(params?: Record<string, any>) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockRegister(params), "Daily register loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_REGISTER, { params });
   },
 
   async getRecords(params?: Record<string, any>) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockRegister(params), "Daily register loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_RECORDS, { params });
   },
 
   async getMuster(params: MusterQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockMuster(params), "Muster register loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_MUSTER, { params });
   },
 
+   async getExportMuster(params: MusterQuery) {
+    return apiService.get(API_ENDPOINTS.ATTENDANCE.EXPORT_MUSTER, { params });
+  },
+
   async getMonthlyRegister(params?: Record<string, any>) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockMonthlyRegister(params as any), "Monthly register loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_MONTHLY_REGISTER, {
       params,
     });
   },
 
   async getAttendanceInfo(employeeId: string) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockAttendanceInfo(employeeId), "Attendance info loaded");
-    // }
     return apiService.get(
       API_ENDPOINTS.ATTENDANCE.GET_ATTENDANCE_INFO(employeeId),
     );
   },
 
   async getHolidays(params?: { year?: number; month?: number }) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockHolidays(params), "Holidays loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_HOLIDAYS, { params });
   },
 
   async getCorrections(params?: Record<string, any>) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockCorrections(params), "Correction requests loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_CORRECTIONS, { params });
   },
 
   async getCorrectionById(id: string) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockCorrectionById(id), "Correction request loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_CORRECTIONS_BYID(id));
   },
 
    async deleteCorrectionById(id: string) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockCorrectionById(id), "Correction request loaded");
-    // }
     return apiService.delete(API_ENDPOINTS.ATTENDANCE.DELETE_CORRECTIONS(id));
   },
 
   async getFinalisedPeriods(params?: { year?: number }) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockFinalisedPeriods(params), "Finalised periods loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.GET_FINALISED, { params });
   },
 
@@ -166,30 +128,18 @@ export const attendanceService = {
 
   // ── POST ──
   async postDailyStatus(payload: DailyStatusPayload) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.postMockDailyStatus(payload), "Daily status posted");
-    // }
     return apiService.post(API_ENDPOINTS.ATTENDANCE.POST_DAILY_STATUS, payload);
   },
 
   async checkIn(payload: CheckInPayload) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.mockCheckIn(payload), "Check-in recorded");
-    // }
     return apiService.post(API_ENDPOINTS.ATTENDANCE.POST_CHECKIN, payload);
   },
 
   async checkOut(payload: CheckOutPayload) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.mockCheckOut(payload), "Check-out recorded");
-    // }
     return apiService.post(API_ENDPOINTS.ATTENDANCE.POST_CHECKOUT, payload);
   },
 
   async requestCorrection(payload: CorrectionRequestPayload) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.postMockRequestCorrection(payload), "Correction request submitted");
-    // }
     return apiService.post(
       API_ENDPOINTS.ATTENDANCE.POST_CORRECTION_REQ,
       payload,
@@ -197,9 +147,6 @@ export const attendanceService = {
   },
 
   async approveCorrection(id: string, payload: CorrectionApprovePayload) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.postMockApproveCorrection(id, payload), "Correction request updated");
-    // }
     return apiService.post(
       API_ENDPOINTS.ATTENDANCE.POST_CORRECTION_APPROVE(id),
       payload,
@@ -230,26 +177,14 @@ export const attendanceService = {
   },
 
   async bulkProcess(payload: BulkProcessPayload) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(
-    //     Mock.postMockProcessResult({ fromDate: payload.processDate, toDate: payload.processDate, employeeIds: payload.employeeIds }),
-    //     "Bulk attendance processed"
-    //   );
-    // }
     return apiService.post(API_ENDPOINTS.ATTENDANCE.POST_BULK_PROCESS, payload);
   },
 
   async finalise(payload: FinalisePayload) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.postMockFinalise(payload), "Period finalised");
-    // }
     return apiService.post(API_ENDPOINTS.ATTENDANCE.POST_FINALISE, payload);
   },
 
   async unlock(payload: UnlockPayload) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.postMockUnlock(payload), "Period unlocked");
-    // }
     return apiService.post(API_ENDPOINTS.ATTENDANCE.POST_UNLOCK, payload);
   },
 
@@ -267,27 +202,18 @@ export const attendanceService = {
 
   // ── Reports ──
   async getReportMonthlySummary(params: MonthYearQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockReportMonthlySummary(params as any), "Monthly summary report loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.REPORT_MONTHLY_SUMMARY, {
       params,
     });
   },
 
   async getReportLateArrival(params: LateArrivalQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockReportLateArrival(params as any), "Late arrival report loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.REPORT_LATE_ARRIVAL, {
       params,
     });
   },
 
   async getReportOvertime(params: OvertimeQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockReportOvertime(params as any), "Overtime report loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.REPORT_OVERTIME, { params });
   },
 
@@ -296,45 +222,30 @@ export const attendanceService = {
   },
 
   async getReportAbsenteeism(params: AbsenteeismQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockReportAbsenteeism(params as any), "Absenteeism report loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.REPORT_ABSENTEEISM, {
       params,
     });
   },
 
   async getReportIrregularPunch(params: DateRangeQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockReportIrregularPunch(params as any), "Irregular punch report loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.REPORT_IRREGULAR_PUNCH, {
       params,
     });
   },
 
   async getReportDepartmentWise(params: DateRangeQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockReportDepartmentWise(), "Department-wise report loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.REPORT_DEPARTMENT_WISE, {
       params,
     });
   },
 
   async getReportEmployeeHistory(params: EmployeeHistoryQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockReportEmployeeHistory(params), "Employee history report loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.REPORT_EMPLOYEE_HISTORY, {
       params,
     });
   },
 
   async getReportLeaveUtilization(params: LeaveUtilizationQuery) {
-    // if (USE_MOCK_ATTENDANCE_SERVICE) {
-    //   return Mock.mockResponse(Mock.getMockReportLeaveUtilization(params as any), "Leave utilization report loaded");
-    // }
     return apiService.get(API_ENDPOINTS.ATTENDANCE.REPORT_LEAVE_UTILIZATION, {
       params,
     });

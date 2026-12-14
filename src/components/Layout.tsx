@@ -73,7 +73,7 @@ import {
 import Collapse from "@mui/material/Collapse";
 import ExpandLess from "@mui/icons-material/ExpandLess";
 import ExpandMore from "@mui/icons-material/ExpandMore";
-import { useTheme } from "../context/themeContext";
+import { useThemeApp } from "../context/themeContext";
 import { Chip, MenuList, Typography } from "@mui/material";
 import { companyService } from "../services/modules/company";
 import {
@@ -351,7 +351,7 @@ export default function Layout() {
   const [settingsAnchorEl, setSettingsAnchorEl] = useState<null | HTMLElement>(
     null,
   );
-  const { mode, toggleMode } = useTheme();
+  const { mode, toggleMode } = useThemeApp();
   const navigate = useNavigate();
   const location = useLocation();
   const { session, logout } = useAuth();

@@ -62,7 +62,6 @@ import {
   FolderOutlined,
   GroupOutlined,
   MoreVertOutlined,
-  Person2Outlined,
 } from "@mui/icons-material";
 import { CalendarIcon, ClockIcon } from "@mui/x-date-pickers";
 import { EmployeeSelector } from "../../../components/PolicyManagement/Common/EmployeeSelector";
@@ -590,604 +589,213 @@ export default function ManagerLeaveApprovalsPage() {
         open={Boolean(selectedRequest)}
         title={"Leave Approval Details"}
         onClose={() => setSelectedRequest(null)}
-        maxWidth="lg"
+        maxWidth="md"
         actions={
           <ApprovalActionBar
-            onClarify={
-              selectedPending && selectedRequest
-                ? () => openActionDialog("clarify", selectedRequest)
-                : undefined
-            }
-            onReject={
-              selectedPending && selectedRequest
-                ? () => openActionDialog("reject", selectedRequest)
-                : undefined
-            }
-            onApprove={
-              selectedPending && selectedRequest
-                ? () => openActionDialog("approve", selectedRequest)
-                : undefined
-            }
+            onClarify={selectedPending && selectedRequest ? () => openActionDialog("clarify", selectedRequest) : undefined}
+            onReject={selectedPending && selectedRequest ? () => openActionDialog("reject", selectedRequest) : undefined}
+            onApprove={selectedPending && selectedRequest ? () => openActionDialog("approve", selectedRequest) : undefined}
             onClose={() => setSelectedRequest(null)}
           />
         }
       >
         {selectedRequest && (
-          <div className="space-y-6">
-            {/* Status Banner */}
+          <div className="space-y-3">
+            {/* ── 1. Alert Banner (single compact line) ── */}
             {(detailCalculation?.insufficientBalance ||
-              (detailCalculation?.warnings &&
-                detailCalculation?.warnings?.length > 0)) && (
+              (detailCalculation?.warnings?.length ?? 0) > 0) && (
                 <div
-                  className={`p-3 rounded-lg border-l-4 ${detailCalculation?.insufficientBalance
-                      ? "bg-amber-50 border-amber-500"
-                      : "bg-blue-50 border-blue-500"
+                  className={`px-3 py-2 rounded border-l-4 text-[11px] ${detailCalculation?.insufficientBalance
+                      ? "bg-amber-50 border-amber-500 text-amber-800"
+                      : "bg-blue-50 border-blue-500 text-blue-800"
                     }`}
                 >
-                  <div className="flex items-start gap-3">
-                    {detailCalculation?.insufficientBalance ? (
-                      <span className="text-amber-500 text-sm font-bold">⚠️</span>
-                    ) : (
-                      <span className="text-blue-500 text-sm font-bold">ℹ️</span>
-                    )}
-                    <div className="flex-1">
-                      <div
-                        className={`text-xs font-semibold ${detailCalculation?.insufficientBalance
-                            ? "text-amber-800"
-                            : "text-blue-800"
-                          }`}
-                      >
-                        {detailCalculation?.insufficientBalance
-                          ? "Insufficient Balance Warning"
-                          : "Policy Information"}
-                      </div>
-                      {detailCalculation?.warnings?.map((warning, index) => (
-                        <div
-                          key={index}
-                          className={`text-[11px] mt-0.5 ${detailCalculation?.insufficientBalance
-                              ? "text-amber-700"
-                              : "text-blue-700"
-                            }`}
-                        >
-                          • {warning}
-                        </div>
-                      ))}
-                      {detailCalculation?.insufficientBalance && (
-                        <div className="text-[11px] text-amber-700 mt-1 font-medium">
-                          {detailCalculation.potentialLop} days may be converted
-                          to Loss of Pay (LOP)
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  {detailCalculation?.insufficientBalance ? "⚠️ " : "ℹ️ "}
+                  {detailCalculation?.warnings?.join(" • ")}
+                  {detailCalculation?.insufficientBalance &&
+                    ` • ${detailCalculation.potentialLop} day(s) may convert to LOP`}
                 </div>
               )}
 
-            {/* Quick Stats Row */}
-            <div className="grid grid-cols-4 gap-3">
-              <div className="bg-blue-50 rounded-lg p-3 border border-blue-100">
-                <div className="text-[12px] text-blue-600">Total Days</div>
-                <div className="text-lg font-bold text-blue-700 mt-0.5">
-                  {detailCalculation?.calculatedDays ||
-                    selectedRequest.days ||
-                    selectedRequest.totalDays ||
-                    0}
+            {/* ── 2. Unified Summary Grid (replaces Quick Stats + 3 cards) ── */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {[
+                { label: "Employee", value: selectedRequest.employeeName, sub: selectedRequest.employeeCode },
+                { label: "Department", value: selectedRequest.departmentName, sub: selectedRequest.location },
+                { label: "Leave Type", value: selectedRequest.leaveTypeName, sub: selectedRequest.leaveTypeCode },
+                { label: "Status", value: <LeaveStatusBadge status={selectedRequest.status || selectedRequest.currentStatus} />, sub: formatDate(selectedRequest.appliedOn || selectedRequest.submittedAt) },
+              ].map((item, i) => (
+                <div key={i} className="bg-gray-50 rounded-lg px-3 py-2 border border-gray-200">
+                  <div className="text-[10px] uppercase tracking-wide text-gray-500">{item.label}</div>
+                  <div className="text-[12px] font-semibold text-gray-800 truncate">{item.value}</div>
+                  <div className="text-[10px] text-gray-500 truncate">{item.sub}</div>
                 </div>
-              </div>
-              <div className="bg-green-50 rounded-lg p-3 border border-green-100">
-                <div className="text-[12px] text-green-600">
-                  Available Balance
-                </div>
-                <div className="text-lg font-bold mt-0.5 text-green-500"
-                // className={`text-lg font-bold mt-0.5 
-                //   ${(detailBalance?.closingBalance || 0) <
-                //   (detailCalculation?.currentBalance || 0)
-                //     ? "text-red-600"
-                //     : "text-green-700"}
-                // `}
-                >
-                  {detailCalculation?.currentBalance ?? 0}
-                </div>
-              </div>
-              <div className="bg-purple-50 rounded-lg p-3 border border-purple-100">
-                <div className="text-[12px] text-purple-600">Balance After</div>
-                <div
-                  className={`text-lg font-bold mt-0.5 ${(detailCalculation?.balanceAfter ?? 0) <= 0
-                      ? "text-red-600"
-                      : (detailCalculation?.balanceAfter ?? 0) > 0
-                        ? "text-purple-700"
-                        : "text-gray-600"
-                    }`}
-                >
-                  {displayBalanceAfter(detailCalculation?.balanceAfter)}
-                </div>
-              </div>
-              <div className="bg-amber-50 rounded-lg p-3 border border-amber-100">
-                <div className="text-[12px] text-amber-600">Potential LOP</div>
-                <div
-                  className={`text-lg font-bold mt-0.5 ${(detailCalculation?.potentialLop || 0) >= 0
-                      ? "text-amber-700"
-                      : "text-green-700"
-                    }`}
-                >
-                  {detailCalculation?.potentialLop || 0}
-                </div>
-              </div>
+              ))}
             </div>
 
-            {/* Main Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {/* Employee Summary */}
-              <div className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <Person2Outlined className="w-4 h-4 text-primary" />
-                  <h3 className="text-[12px] font-semibold text-gray-800">
-                    Employee Summary
-                  </h3>
+            {/* ── 3. Leave Metrics (single compact row) ── */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+              {[
+                { label: "Duration", value: `${formatDate(selectedRequest.fromDate)} → ${formatDate(selectedRequest.toDate)}`, tone: "text-gray-800" },
+                { label: "Days", value: detailCalculation?.calculatedDays || selectedRequest.days || selectedRequest.totalDays || 0, tone: "text-blue-700" },
+                { label: "Available", value: detailCalculation?.currentBalance ?? 0, tone: "text-green-600" },
+                { label: "After", value: displayBalanceAfter(detailCalculation?.balanceAfter), tone: (detailCalculation?.balanceAfter ?? 0) <= 0 ? "text-red-600" : "text-purple-700" },
+                { label: "LOP / Paid", value: `${detailCalculation?.lopDays || 0} / ${detailCalculation?.paidDays || 0}`, tone: "text-amber-700" },
+              ].map((item, i) => (
+                <div key={i} className="bg-white rounded-lg px-2.5 py-2 border border-gray-200">
+                  <div className="text-[9px] uppercase tracking-wide text-gray-500">{item.label}</div>
+                  <div className={`text-[12px] font-bold truncate ${item.tone}`}>{item.value}</div>
                 </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">Name</span>
-                    <span className="text-[11px] text-gray-800 font-medium">
-                      {selectedRequest.employeeName}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">
-                      Employee Code
-                    </span>
-                    <span className="text-[11px] text-gray-800">
-                      {selectedRequest.employeeCode}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">
-                      Department
-                    </span>
-                    <span className="text-[11px] text-gray-800">
-                      {selectedRequest.departmentName}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">Location</span>
-                    <span className="text-[11px] text-gray-800">
-                      {selectedRequest.location}
-                    </span>
-                  </div>
-                </div>
-              </div>
+              ))}
+            </div>
 
-              {/* Leave Request Details */}
-              <div className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <CalendarIcon className="w-4 h-4 text-primary" />
-                  <h3 className="text-[12px] font-semibold text-gray-800">
-                    Leave Details
-                  </h3>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">
-                      Leave Type
-                    </span>
-                    <span className="text-[11px] text-gray-800 font-medium">
-                      {selectedRequest.leaveTypeName} (
-                      {selectedRequest.leaveTypeCode})
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">Duration</span>
-                    <span className="text-[11px] text-gray-800">
-                      {formatDate(selectedRequest.fromDate)} -{" "}
-                      {formatDate(selectedRequest.toDate)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">
-                      Days Requested
-                    </span>
-                    <span className="text-[11px] text-gray-800 font-medium">
-                      {detailCalculation?.calculatedDays ||
-                        selectedRequest.days ||
-                        selectedRequest.totalDays ||
-                        0}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">Status</span>
-                    <LeaveStatusBadge
-                      status={
-                        selectedRequest.status || selectedRequest.currentStatus
-                      }
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Leave Balance */}
-              {/* <div className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <WorkOutlineOutlined className="w-4 h-4 text-primary" />
-                  <h3 className="text-[12px] font-semibold text-gray-800">
-                    Leave Balance
-                  </h3>
-                </div>
-                {detailBalance ? (
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center py-1">
-                      <span className="text-[11px] text-gray-500">
-                        Opening Balance
-                      </span>
-                      <span className="text-[11px] text-gray-800">
-                        {detailBalance.openingBalance}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center py-1">
-                      <span className="text-[11px] text-gray-500">Accrued</span>
-                      <span className="text-[11px] text-green-600">
-                        +{detailBalance.accruedDays}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center py-1">
-                      <span className="text-[11px] text-gray-500">
-                        Consumed
-                      </span>
-                      <span className="text-[11px] text-red-600">
-                        -{detailBalance.consumedDays}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center py-1 border-t border-gray-200 pt-2">
-                      <span className="text-[11px] font-medium text-gray-700">
-                        Available Balance
-                      </span>
-                      <span
-                        className={`text-sm font-bold ${
-                          detailBalance.closingBalance <
-                          (detailCalculation?.calculatedDays || 0)
-                            ? "text-red-600"
-                            : "text-green-600"
-                        }`}
-                      >
-                        {detailBalance.closingBalance}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-[11px] text-gray-500 text-center py-4">
-                    No balance information available
-                  </div>
-                )}
-              </div> */}
-
-              {/* Leave Impact */}
-              <div className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <ClockIcon className="w-4 h-4 text-primary" />
-                  <h3 className="text-[12px] font-semibold text-gray-800">
-                    Leave Impact
-                  </h3>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">
-                      Current Balance
-                    </span>
-                    <span className="text-[11px] text-gray-800 font-medium">
-                      {detailCalculation?.currentBalance ?? "N/A"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">
-                      Balance After Leave
-                    </span>
-                    <span
-                      className={`text-[11px] font-medium ${(detailCalculation?.balanceAfter ?? 0) <= 0
-                          ? "text-red-600"
-                          : (detailCalculation?.balanceAfter ?? 0) > 0
-                            ? "text-blue-400"
-                            : "text-gray-600"
-                        }`}
-                    >
-                      {displayBalanceAfter(detailCalculation?.balanceAfter)}
-                    </span>
-                  </div>
-                  {/* <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">
-                      Potential LOP
-                    </span>
-                    <span
-                      className={`text-[11px] font-medium ${(detailCalculation?.potentialLop || 0) >= 0
-                          ? "text-amber-600"
-                          : "text-green-600"
-                        }`}
-                    >
-                      {detailCalculation?.potentialLop || 0}
-                    </span>
-                  </div> */}
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-[11px] text-gray-500">
-                      LOP Days
-                    </span>
-                    <span
-                      className="text-[11px] font-medium text-red-500"
-                    >
-                      {detailCalculation?.lopDays || 0}
-                    </span>
-                  </div>
-                   <div className="flex justify-between items-center py-1 border-t border-gray-200 pt-2">
-                    <span className="text-[11px] text-gray-500">Paid Days</span>
-                    <span
-                      className="text-[11px] font-medium text-green-500"
-                    >
-                      {detailCalculation?.paidDays || 0}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-t border-gray-200 pt-2">
-                    <span className="text-[11px] text-gray-500">Pay Type</span>
-                    <span
-                      className={`text-[11px] font-medium px-2 py-0.5 rounded ${detailCalculation?.payrollTreatment === "PAID" ||
-                          selectedRequest.payrollTreatment === "PAID"
-                          ? "bg-green-100 text-green-700"
-                          : "bg-amber-100 text-amber-700"
-                        }`}
-                    >
-                      {detailCalculation?.payrollTreatment ||
-                        selectedRequest.payrollTreatment ||
-                        "N/A"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Day Breakdown - Full Width */}
-              {detailCalculation?.dayBreakdown &&
-                detailCalculation.dayBreakdown.length > 0 && (
-                  <div className="lg:col-span-2 border border-gray-200 rounded-lg p-4 bg-white">
-                    <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                      <CalendarIcon className="w-4 h-4 text-primary" />
-                      <h3 className="text-[12px] font-semibold text-gray-800">
-                        Day Breakdown
-                      </h3>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {detailCalculation.dayBreakdown.map((day, index) => (
-                        <div
-                          key={index}
-                          className={`p-2.5 rounded border ${day.holiday || day.weeklyOff
-                              ? "bg-gray-50 border-gray-200"
-                              : "bg-blue-100/50 border-blue-200"
-                            }`}
-                        >
-                          <div className="text-[11px] font-medium text-gray-800">
-                            {formatDate(day.date)}
-                          </div>
-                          <div className="text-[10px] text-gray-600 mt-0.5">
-                            {day.session} • {day.days} day
-                            {day.days > 1 ? "s" : ""}
-                          </div>
-                          {(day.holiday || day.weeklyOff) && (
-                            <div className="text-[10px] text-gray-500 mt-0.5">
-                              {day.holiday ? "🎉 Holiday" : "📅 Weekend"}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-3 p-2 bg-gray-50 rounded border border-gray-200">
-                      <div className="text-[10px] text-gray-600 flex items-center flex-wrap gap-3">
-                        <span className="font-medium">Policy:</span>
-                        <span className="bg-white px-2 py-0.5 rounded border border-gray-200">
-                          {detailCalculation.policyApplied
-                            ?.weeklyOffInclusion === "EXCLUDE"
-                            ? "Weekends excluded"
-                            : "Weekends included"}
-                        </span>
-                        <span className="bg-white px-2 py-0.5 rounded border border-gray-200">
-                          {detailCalculation.policyApplied?.holidayInclusion ===
-                            "EXCLUDE"
-                            ? "Holidays excluded"
-                            : "Holidays included"}
-                        </span>
-                        {detailCalculation.policyApplied?.sandwichRule ===
-                          true && (
-                            <span className="bg-white px-2 py-0.5 rounded border border-gray-200">
-                              Sandwich rule applied
-                            </span>
-                          )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-              {/* Team Overlap */}
-              <div className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <GroupOutlined className="w-4 h-4 text-primary" />
-                  <h3 className="text-[12px] font-semibold text-gray-800">
-                    Team Overlap
-                  </h3>
-                  {teamOverlap.length > 0 && (
-                    <span className="ml-auto text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">
-                      {teamOverlap.length}{" "}
-                      {teamOverlap.length === 1 ? "member" : "members"}
-                    </span>
-                  )}
-                </div>
-                {teamOverlap.length > 0 ? (
-                  <div className="space-y-2 max-h-32 overflow-y-auto pr-1">
-                    {teamOverlap.map((item) => (
-                      <div
-                        key={item.id}
-                        className="p-2 bg-amber-100/50 rounded border border-amber-200"
-                      >
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1 min-w-0">
-                            <div className="text-[11px] font-medium text-gray-800 truncate">
-                              {item.employeeName}
-                            </div>
-                            <div className="text-[10px] text-gray-600 mt-0.5">
-                              {item.leaveTypeCode} • {formatDate(item.fromDate)}{" "}
-                              - {formatDate(item.toDate)}
-                            </div>
-                          </div>
-                          <span className="text-amber-500 text-xs ml-2">
-                            ⚠️
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 text-gray-500 justify-center py-4">
-                    <CheckCircleOutlineOutlined className="w-4 h-4 text-green-500" />
-                    <span className="text-[11px]">
-                      No overlapping team leave found
-                    </span>
-                  </div>
-                )}
-              </div>
-
+            {/* ── 4. Middle Row: Reason | Team Overlap | Approval Timeline ── */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* Reason */}
-              <div className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <FolderOutlined className="w-4 h-4 text-primary" />
-                  <h3 className="text-[12px] font-semibold text-gray-800">
-                    Reason
-                  </h3>
+              <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
+                  <FolderOutlined className="w-3.5 h-3.5 text-primary" />
+                  <h3 className="text-[11px] font-semibold text-gray-800">Reason</h3>
                 </div>
-                <div className="text-[11px] text-gray-800 bg-gray-50 p-3 rounded min-h-[65px] leading-relaxed">
+                <div className="text-[11px] text-gray-700 bg-gray-50 p-2 rounded leading-snug max-h-16 overflow-hidden line-clamp-3">
                   {selectedRequest.appliedReason || "No reason provided"}
                 </div>
               </div>
 
-              {/* Approval Timeline */}
-              <div className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <ClockIcon className="w-4 h-4 text-primary" />
-                  <h3 className="text-[12px] font-semibold text-gray-800">
-                    Approval Timeline
-                  </h3>
+              {/* Team Overlap (compact, no scroll) */}
+              <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
+                  <GroupOutlined className="w-3.5 h-3.5 text-primary" />
+                  <h3 className="text-[11px] font-semibold text-gray-800">Team Overlap</h3>
+                  {teamOverlap.length > 0 && (
+                    <span className="ml-auto text-[9px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full font-medium">
+                      {teamOverlap.length}
+                    </span>
+                  )}
                 </div>
-                <div className="space-y-3">
-                  {selectedRequest.approvals &&
-                    selectedRequest.approvals.length > 0 &&
-                    selectedRequest.approvals.map((approval, index) => (
-                      <div key={index} className="flex items-start gap-3">
-                        <div
-                          className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${approval.actionTaken === "APPROVED"
-                              ? "bg-green-500 ring-2 ring-green-300"
-                              : approval.actionTaken === "SUBMITTED" ||
-                                approval.actionTaken === "RESUBMITTED"
-                                ? "bg-blue-500 ring-2 ring-blue-300"
-                                : approval.actionTaken === "REJECTED"
-                                  ? "bg-red-500 ring-2 ring-red-300"
-                                  : approval.actionTaken === "HR_VERIFIED"
-                                    ? "bg-green-500 ring-2 ring-green-300"
-                                    : approval.actionTaken === "SENT_TO_HR_VERIFICATION" ||
-                                      approval.actionTaken === "CLARIFICATION_REQUESTED"
-                                      ? "bg-yellow-500 ring-2 ring-yellow-300"
-                                      : "bg-gray-500 ring-2 ring-gray-300"
-                            }`}
-                        />
-                        <div>
-                          <div className="text-[10px] text-gray-500 uppercase tracking-wider">
-                            {approval.actionTaken}
-                          </div>
-                          <div className="text-[11px] text-gray-800 font-medium">
-                            {approval.approverName
-                              ? approval.approverName
-                              : "N/A"}{" "}
-                            - {formatDateTime(approval.actionAt)}
-                          </div>
-                          <div>{approval.actionComments}</div>
-                        </div>
-                      </div>
+                {teamOverlap.length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {teamOverlap.slice(0, 4).map((item) => (
+                      <span key={item.id} className="text-[10px] bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 text-amber-800 truncate max-w-full">
+                        ⚠️ {item.employeeName} ({item.leaveTypeCode})
+                      </span>
                     ))}
-                  {selectedRequest.approverRemarks && (
-                    <div className="flex items-start gap-3">
-                      <div className="w-2 h-2 rounded-full bg-gray-300 mt-1.5 flex-shrink-0"></div>
-                      <div>
-                        <div className="text-[10px] text-gray-500 uppercase tracking-wider">
-                          Remarks
-                        </div>
-                        <div className="text-[11px] text-gray-800 bg-gray-50 p-2 rounded mt-0.5">
-                          {selectedRequest.approverRemarks}
+                    {teamOverlap.length > 4 && (
+                      <span className="text-[10px] text-gray-500">+{teamOverlap.length - 4} more</span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 text-[10px] text-green-600 py-1">
+                    <CheckCircleOutlineOutlined className="w-3.5 h-3.5" /> No overlapping leave
+                  </div>
+                )}
+              </div>
+
+              {/* Approval Timeline (compact, last 3 only) */}
+              <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
+                  <ClockIcon className="w-3.5 h-3.5 text-primary" />
+                  <h3 className="text-[11px] font-semibold text-gray-800">Timeline</h3>
+                </div>
+                <div className="space-y-1.5">
+                  {(selectedRequest.approvals ?? []).slice(-3).map((approval, index) => (
+                    <div key={index} className="flex items-start gap-1.5">
+                      <div
+                        className={`w-1.5 h-1.5 rounded-full mt-1 flex-shrink-0 ${approval.actionTaken === "APPROVED" || approval.actionTaken === "HR_VERIFIED"
+                            ? "bg-green-500"
+                            : approval.actionTaken === "REJECTED"
+                              ? "bg-red-500"
+                              : approval.actionTaken === "CLARIFICATION_REQUESTED" ||
+                                approval.actionTaken === "SENT_TO_HR_VERIFICATION"
+                                ? "bg-yellow-500"
+                                : "bg-blue-500"
+                          }`}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[9px] uppercase text-gray-500 truncate">{approval.actionTaken}</div>
+                        <div className="text-[10px] text-gray-700 truncate">
+                          {approval.approverName || "N/A"} • {formatDateTime(approval.actionAt)}
                         </div>
                       </div>
                     </div>
+                  ))}
+                  {(!selectedRequest.approvals || selectedRequest.approvals.length === 0) && (
+                    <div className="text-[10px] text-gray-400 py-1">No timeline yet</div>
                   )}
                 </div>
               </div>
+            </div>
 
-              {/* Attachments */}
-              <div className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <AttachFileOutlined className="w-4 h-4 text-primary" />
-                  <h3 className="text-[12px] font-semibold text-gray-800">
-                    Attachments
-                  </h3>
-                  {selectedRequest.attachments &&
-                    selectedRequest.attachments.length > 0 && (
-                      <span className="ml-auto text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
-                        {selectedRequest.attachments.length} file(s)
-                      </span>
-                    )}
+            {/* ── 5. Day Breakdown as horizontal chip strip ── */}
+            {detailCalculation?.dayBreakdown && detailCalculation.dayBreakdown.length > 0 && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
+                  <CalendarIcon className="w-3.5 h-3.5 text-primary" />
+                  <h3 className="text-[11px] font-semibold text-gray-800">Day Breakdown</h3>
+                  <span className="ml-auto text-[9px] text-gray-500">
+                    {detailCalculation.policyApplied?.weeklyOffInclusion === "EXCLUDE" ? "Weekends excl." : "Weekends incl."} •{" "}
+                    {detailCalculation.policyApplied?.holidayInclusion === "EXCLUDE" ? "Holidays excl." : "Holidays incl."}
+                    {detailCalculation.policyApplied?.sandwichRule ? " • Sandwich" : ''}
+                  </span>
                 </div>
+                <div className="flex flex-wrap gap-1">
+                  {detailCalculation.dayBreakdown.map((day, index) => (
+                    <span
+                      key={index}
+                      className={`text-[10px] px-1.5 py-0.5 rounded border ${day.holiday || day.weeklyOff
+                          ? "bg-gray-50 border-gray-200 text-gray-500"
+                          : "bg-blue-50 border-blue-200 text-blue-800"
+                        }`}
+                      title={`${day.session} • ${day.days} day(s)`}
+                    >
+                      {formatDate(day.date)}
+                      {day.holiday ? " 🎉" : day.weeklyOff ? " 📅" : ""}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
-                {selectedRequest.attachments &&
-                  selectedRequest.attachments.length > 0 ? (
-                  <div className="space-y-2">
-                    {selectedRequest.attachments.map((attachment, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center justify-between p-2 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100 transition-colors"
-                      >
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <div className="w-8 h-8 bg-primary-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                            <span className="text-primary-600 text-xs">📄</span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-medium text-gray-800 truncate">
-                              {attachment.documentName ||
-                                `Attachment ${index + 1}`}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                          {attachment.fileUrl && (
-                            <Button
-                              size="small"
-                              variant="text"
-                              className="!text-primary !min-w-0 !p-1 !text-[11px]"
-                              href={attachment.fileUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              View
-                            </Button>
-                          )}
-                        </div>
+            {/* ── 6. Attachments + Audit compact side-by-side ── */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Attachments (compact list, capped at 3) */}
+              <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
+                  <AttachFileOutlined className="w-3.5 h-3.5 text-primary" />
+                  <h3 className="text-[11px] font-semibold text-gray-800">Attachments</h3>
+                  {selectedRequest.attachments && selectedRequest.attachments.length > 0 && (
+                    <span className="ml-auto text-[9px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">
+                      {selectedRequest.attachments.length}
+                    </span>
+                  )}
+                </div>
+                {selectedRequest.attachments && selectedRequest.attachments.length > 0 ? (
+                  <div className="space-y-1">
+                    {selectedRequest.attachments.slice(0, 3).map((attachment, index) => (
+                      <div key={index} className="flex items-center justify-between px-2 py-1 bg-gray-50 rounded border border-gray-200">
+                        <span className="text-[10px] text-gray-700 truncate">📄 {attachment.documentName || `Attachment ${index + 1}`}</span>
+                        {attachment.fileUrl && (
+                          <Button size="small" variant="text" className="!text-primary !min-w-0 !p-0.5 !text-[10px]" href={attachment.fileUrl} target="_blank" rel="noopener noreferrer">
+                            View
+                          </Button>
+                        )}
                       </div>
                     ))}
+                    {selectedRequest.attachments.length > 3 && (
+                      <div className="text-[10px] text-gray-500">+{selectedRequest.attachments.length - 3} more file(s)</div>
+                    )}
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center py-6 border-2 border-dashed border-gray-200 rounded bg-gray-50/50">
-                    <AttachFileOutlined className="w-6 h-6 text-gray-300 mb-1" />
-                    <span className="text-[11px] text-gray-500">
-                      No attachments uploaded
-                    </span>
-                  </div>
+                  <div className="text-[10px] text-gray-400 py-1">No attachments uploaded</div>
                 )}
-
-                {(selectedRequest.currentStatus === "PENDING" ||
-                  selectedRequest.status === "PENDING") &&
+                {(selectedRequest.currentStatus === "PENDING" || selectedRequest.status === "PENDING") &&
                   selectedRequest.attachments &&
                   selectedRequest.attachments.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-gray-200 flex items-center justify-center">
+                    <div className="mt-2 pt-2 border-t border-gray-200">
                       <Button
                         variant="contained"
                         size="small"
-                        className="!bg-blue-600 hover:!bg-blue-700 !text-white !text-[11px] !px-4 !py-1"
+                        className="!bg-blue-600 hover:!bg-blue-700 !text-white !text-[10px] !px-3 !py-0.5"
                         onClick={() => handleHrVerification(selectedRequest)}
                       >
                         Send to HR Verification
@@ -1195,67 +803,45 @@ export default function ManagerLeaveApprovalsPage() {
                     </div>
                   )}
               </div>
-            </div>
 
-            {/* Audit Trail */}
-            <div className="bg-white rounded-lg border border-gray-200 p-3">
-              <div className="flex items-center justify-between mb-3">
-                <div className="text-[10px] text-gray-800 uppercase tracking-wider">
-                  Audit Trail
+              {/* Audit Trail (compact, capped at 2, no scroll) */}
+              <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
+                  <h3 className="text-[11px] font-semibold text-gray-800">Audit Trail</h3>
+                  <span className="ml-auto text-[9px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">
+                    {auditEntries.length}
+                  </span>
                 </div>
-                <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
-                  {auditEntries.length} item(s)
-                </span>
-              </div>
-              {auditEntries.length === 0 ? (
-                <div className="text-sm text-gray-500">
-                  No audit history is available yet.
-                </div>
-              ) : (
-                <div className="space-y-3 max-h-72 overflow-auto pr-1">
-                  {auditEntries.map((entry, index) => (
-                    <div
-                      key={entry.id || `${entry.fieldName || "field"}-${index}`}
-                      className="rounded-lg border border-gray-200 bg-gray-50 p-3"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="text-[12px] font-medium text-gray-800">
-                          {entry.fieldName || entry.screen || "Record update"}
-                          <span className="rounded-full bg-white px-2 py-1 ml-2">
-                            {entry.actionType || "UPDATE"}
+                {auditEntries.length === 0 ? (
+                  <div className="text-[10px] text-gray-400 py-1">No audit history yet</div>
+                ) : (
+                  <div className="space-y-1">
+                    {auditEntries.slice(0, 2).map((entry, index) => (
+                      <div key={entry.id || index} className="rounded border border-gray-200 bg-gray-50 px-2 py-1">
+                        <div className="flex items-center justify-between text-[9px]">
+                          <span className="font-medium text-gray-700 truncate">
+                            {entry.fieldName || entry.screen || "Update"} • {entry.actionType || "UPDATE"}
                           </span>
-                        </div>
-                        <div className="text-[11px] text-gray-500">
-                          {entry.changedOn
-                            ? formatDateTime(entry.changedOn)
-                            : "—"}
-                          <span className="rounded-full bg-gray-200 px-2 py-1 ml-2">
+                          <span className="text-gray-500 ml-1 flex-shrink-0">
                             {entry.changedBy?.userName || "System"}
                           </span>
                         </div>
-                      </div>
-                      <div className="mt-3 grid gap-2 text-sm md:grid-cols-2">
-                        <div className="rounded-md border border-red-500 bg-red-100/50 dark:bg-head p-2">
-                          <div className="text-[10px] uppercase tracking-wide text-red-500">
-                            Previous
-                          </div>
-                          <div className="mt-1 break-words text-gray-700">
+                        <div className="flex gap-1 mt-0.5">
+                          <span className="text-[9px] bg-red-50 border border-red-200 text-red-600 rounded px-1 truncate flex-1">
                             {entry.oldValue || "—"}
-                          </div>
-                        </div>
-                        <div className="rounded-md border border-emerald-500 bg-emerald-100/50 dark:bg-head p-2">
-                          <div className="text-[10px] uppercase tracking-wide text-emerald-500">
-                            Current
-                          </div>
-                          <div className="mt-1 break-words text-gray-700">
+                          </span>
+                          <span className="text-[9px] bg-emerald-50 border border-emerald-200 text-emerald-600 rounded px-1 truncate flex-1">
                             {entry.newValue || "—"}
-                          </div>
+                          </span>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+                    {auditEntries.length > 2 && (
+                      <div className="text-[10px] text-gray-500">+{auditEntries.length - 2} more entries</div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}

@@ -874,6 +874,7 @@ export const API_ENDPOINTS = {
     GET_EMPLOYEE_ATTENDANCE: (employeeId: string) =>
       `/attendance/employee/${employeeId}`,
     GET_MUSTER: "/attendance/muster",
+    EXPORT_MUSTER: "/attendance/muster/export",
     GET_MONTHLY_REGISTER: "/attendance/monthly-register",
     GET_ATTENDANCE_INFO: (employeeId: string) =>
       `/attendance/info/${employeeId}`,
@@ -1051,6 +1052,7 @@ export const API_ENDPOINTS = {
       EMPLOYEES: "/v1/dashboard/payroll/employees",
       HEAD_COUNT: "/v1/dashboard/payroll/employee-strength",
       DRILLDOWN: "/v1/dashboard/payroll/drilldown/company",
+      ANALYTICS: "/payroll/analytics/dashboard"
     },
   },
 

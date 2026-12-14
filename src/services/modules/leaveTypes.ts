@@ -616,6 +616,8 @@ export interface TeamCalendarLeaveRequest {
   updatedAt: string;
   dates: TeamCalendarDate[];
   approvals: TeamCalendarApproval[];
+  employeeCode: string;
+  departmentName: string;
 }
 
 export interface TeamCalendarDate {

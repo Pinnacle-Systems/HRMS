@@ -292,6 +292,60 @@ export interface PayrollSettings {
   deductionRules: DeductionRule[];
 }
 
+export interface PayrollDashboardFilters {
+  branchIds?: string[];
+  departmentIds?: string[];
+  designationIds?: string[];
+  employeeGroup?: string;
+  gender?: string;
+  ageRange?: string;
+  bloodGroup?: string;
+  employeeType?: string;
+  employeeId?: string;
+}
+
+export interface PayrollDashboardDrillDown {
+  level: string;              // "MONTH" | "DEPARTMENT" | "SEGMENT"
+  departmentId?: string;
+  designationId?: string;
+  dimension?: string;         // "gender" | "group" | "age" | "bloodGroup" | ""
+  value?: string;
+}
+
+export interface PayrollDashboardInclude {
+  salaryDistribution?: boolean;
+  departmentAnalysis?: boolean;
+  branchAnalysis?: boolean;
+  pfEsiAnalysis?: boolean;
+  overtimeAnalysis?: boolean;
+  designationAnalysis?: boolean;
+  demographicAnalysis?: boolean;
+  employeeDetails?: boolean;
+}
+
+export interface PayrollDashboardRequest {
+  tenantId: string;
+  financialYearId: string;
+  calendarYear: number;
+  periodType: string;         // "MONTHLY" | "YEARLY"
+  viewBy: string;             // "MONTH" | "DEPARTMENT" | "DESIGNATION" | "BRANCH"
+  selectedMonth: number;
+  filters: PayrollDashboardFilters;
+  drillDown: PayrollDashboardDrillDown;
+  include: PayrollDashboardInclude;
+  page: number;
+  size: number;
+  sortBy: string;
+  sortDir: "ASC" | "DESC";
+}
+
+export interface PayrollDashboardResponse {
+  success: boolean;
+  message: string;
+  data: Record<string, unknown>;
+  timestamp: string;
+}
+
 export const payrollService = {
   async getPayrollOverview(params?: PayrollAnalyticsParams): Promise<PayrollAnalyticsResponse> {
     return apiService.get<PayrollAnalyticsResponse>(
@@ -335,6 +389,15 @@ export const payrollService = {
   async getDashboard() {
     return apiService.get(API_ENDPOINTS.PAYROLL.DASHBOARD);
   },
+
+  async getPayrollDashboard(
+  payload: PayrollDashboardRequest,
+): Promise<PayrollDashboardResponse> {
+  return apiService.post<PayrollDashboardResponse>(
+    API_ENDPOINTS.DASHBOARD.PAYROLL_DASHBOARD.ANALYTICS,
+    payload,
+  );
+},
 
   // async getPayrollRuns(params?: PayrollRunQuery) {
   //   return apiService.get(API_ENDPOINTS.PAYROLL.RUNS.BASE, { params });

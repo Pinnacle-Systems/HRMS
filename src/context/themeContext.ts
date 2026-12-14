@@ -16,7 +16,7 @@ export const ThemeContext = createContext<ThemeContextType | undefined>(
   undefined,
 );
 
-export const useTheme = () => {
+export const useThemeApp = () => {
   const context = useContext(ThemeContext);
   if (!context) {
     throw new Error("useTheme must be used within a ThemeProvider");

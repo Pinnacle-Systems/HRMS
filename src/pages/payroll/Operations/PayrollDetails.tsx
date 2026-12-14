@@ -3,11 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Box, Card, CardContent, Typography, Button, Paper, Grid, Table, TableBody,
   TableCell, TableHead, TableRow, TableContainer, Chip, IconButton, Stack,
-  useTheme, alpha, Tab, Tabs, Tooltip, LinearProgress, Divider,
+  useTheme, alpha, Tab, Tabs, Tooltip, Divider,
 } from "@mui/material";
 import {
   ArrowBack as ArrowLeftIcon,
-  Download as DownloadIcon,
   CheckCircle as CheckCircleIcon,
   People as UsersIcon,
   TrendingDown as TrendingDownIcon,
@@ -135,7 +134,7 @@ export default function PayrollDetails() {
   const failedCount = breakdown.filter((e) => e.status?.toLowerCase() === "failed").length;
 
   const sum = (key: string) => processedBreakdown.reduce((s, e) => s + (Number(e[key]) || 0), 0);
-  const avg = (key: string) => (processedBreakdown.length ? sum(key) / processedBreakdown.length : 0);
+  // const avg = (key: string) => (processedBreakdown.length ? sum(key) / processedBreakdown.length : 0);
 
   const totalBasic = sum("basic");
   const totalHRA = sum("hra");

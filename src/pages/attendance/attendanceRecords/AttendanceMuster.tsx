@@ -6,6 +6,7 @@ import {
 import {
   FileDownloadOutlined, PrintOutlined, ChevronLeftOutlined, ChevronRightOutlined,
   TableChartOutlined, ViewListOutlined, ArrowUpward, ArrowDownward,
+  PictureAsPdfOutlined,
 } from "@mui/icons-material";
 import { useUI } from "../../../context/Snackbar";
 import { GlobalPagination } from "../../../components/GlobalPagination";
@@ -516,22 +517,55 @@ export function AttendanceMuster() {
   const pagedRegisterRows = registerRows.slice((registerPage - 1) * registerLimit, registerPage * registerLimit);
   const pagedEmployees = employees.slice((musterPage - 1) * musterLimit, musterPage * musterLimit);
 
-  async function handleExport() {
+  // async function handleExport() {
+  //   showSpinner();
+  //   try {
+  //     const res = await attendanceService.exportMonthly({
+  //       month,
+  //       year,
+  //       departmentId: departmentId || undefined,
+  //       // branchId: branchId || undefined,
+  //       sortBy,
+  //       sortDir,
+  //       exportFormat: "excel",
+  //     });
+  //     await apiService.downloadFromPath(res.data.fileUrl, `attendance_${month}_${year}.xlsx`);
+  //     showSnackbar(`Muster exported successfully for ${MONTHS[month - 1]} ${year}`, "success");
+  //   } catch (err: any) {
+  //     showSnackbar(err?.message || "Export failed", "error");
+  //   } finally {
+  //     hideSpinner();
+  //   }
+  // }
+
+  async function handleExport(format: "excel" | "pdf" = "excel") {
     showSpinner();
     try {
-      const res = await attendanceService.exportMonthly({
+      const res: any = await attendanceService.getExportMuster({
         month,
         year,
-        departmentId: departmentId || undefined,
+        departmentId: departmentId && departmentId !== "All" ? departmentId : undefined,
         // branchId: branchId || undefined,
         sortBy,
         sortDir,
-        exportFormat: "excel",
+        format,
       });
-      await apiService.downloadFromPath(res.data.fileUrl, `attendance_${month}_${year}.xlsx`);
-      showSnackbar(`Muster exported successfully for ${MONTHS[month - 1]} ${year}`, "success");
+
+      // API returns { success, message, data: { fileUrl }, timestamp }
+      const fileUrl = res?.data?.fileUrl ?? res?.fileUrl;
+      if (!fileUrl) throw new Error("No file URL returned");
+
+      const ext = format === "pdf" ? "pdf" : "xlsx";
+      await apiService.downloadFromPath(
+        fileUrl,
+        `attendance_muster_${MONTHS[month - 1]}_${year}.${ext}`
+      );
+      showSnackbar(
+        `Muster exported as ${format.toUpperCase()} for ${MONTHS[month - 1]} ${year}`,
+        "success"
+      );
     } catch (err: any) {
-      showSnackbar(err?.message || "Export failed", "error");
+      showSnackbar(err?.message || `Export (${format}) failed`, "error");
     } finally {
       hideSpinner();
     }
@@ -573,7 +607,7 @@ export function AttendanceMuster() {
   const SortArrow = ({ field }: { field: string }) => {
     if (sortBy !== field) return null;
     return sortDir === "asc" ? (
-      <ArrowUpward className="!ml-2 !w-3 !h-3"/>
+      <ArrowUpward className="!ml-2 !w-3 !h-3" />
     ) : (
       <ArrowDownward className="!ml-2 !w-3 !h-3" />
     );
@@ -606,9 +640,9 @@ export function AttendanceMuster() {
     headerLeft1: 44,
     headerLeft2: 43,
     headerLeft3: 42,
-    bodyLeft1: 24, 
+    bodyLeft1: 24,
     bodyLeft2: 23,
-    bodyLeft3: 22,  
+    bodyLeft3: 22,
     footerLeft: 44,
   };
 
@@ -670,13 +704,27 @@ export function AttendanceMuster() {
             </Tooltip>
           </div>
           <Tooltip title="Export Excel">
-            <IconButton size="small" className="border border-gray-300" onClick={() => handleExport()}>
-              <FileDownloadOutlined fontSize="small" className="text-gray-800" />
+            <IconButton
+              size="small"
+              className="border border-gray-300"
+              onClick={() => handleExport("excel")}
+            >
+              <FileDownloadOutlined fontSize="small" className="text-green-700" />
+            </IconButton>
+          </Tooltip>
+
+          <Tooltip title="Export PDF">
+            <IconButton
+              size="small"
+              className="border border-gray-300"
+              onClick={() => handleExport("pdf")}
+            >
+              <PictureAsPdfOutlined fontSize="small" className="text-red-500" />
             </IconButton>
           </Tooltip>
           <Tooltip title="Print">
             <IconButton size="small" className="border border-gray-300" onClick={() => window.print()}>
-              <PrintOutlined fontSize="small" className="text-gray-800" />
+              <PrintOutlined fontSize="small" className="text-blue-600" />
             </IconButton>
           </Tooltip>
         </div>
