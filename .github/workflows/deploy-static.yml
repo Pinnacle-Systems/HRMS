@@ -1,0 +1,134 @@
+name: Deploy HRMS static website
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: GitHub environment
+        type: choice
+        required: true
+        default: QA
+        options:
+          - QA
+          - PROD
+      deploy:
+        description: Upload to Hostinger (unchecked = build only)
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hrms-static-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.target }}
+    steps:
+      - name: Validate deployment selection
+        env:
+          TARGET: ${{ inputs.target }}
+          DEPLOY: ${{ inputs.deploy }}
+        run: |
+          set -euo pipefail
+          case "$TARGET" in QA|PROD) ;; *) exit 1 ;; esac
+          if [[ "$DEPLOY" == true && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Hostinger uploads are allowed only from main."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Validate environment API URL
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          const value = process.env.VITE_API_URL;
+          let url;
+          try { url = new URL(value); } catch {}
+          if (!value || value !== value.trim() || !url ||
+              url.protocol !== 'https:' || url.username || url.password ||
+              url.search || url.hash || !/\/api\/?$/.test(url.pathname)) {
+            console.error('Set environment variable VITE_API_URL to an absolute HTTPS API base URL ending in /api (or /api/).');
+            process.exit(1);
+          }
+          NODE
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build selected environment
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_USE_MOCK_LEAVE_SERVICE: 'false'
+          VITE_USE_MOCK_ATTENDANCE_SERVICE: 'false'
+        run: pnpm build
+
+      - name: Validate build output
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test -d dist/assets
+          grep -rFq --include='*.js' -- "$VITE_API_URL" dist/assets || {
+            echo "::error::Configured API URL was not found in the generated JS."
+            exit 1
+          }
+
+      - name: Retain build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hrms-${{ inputs.target }}-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload to Hostinger over SSH
+        if: ${{ inputs.deploy }}
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${SSH_HOST:?Missing SSH_HOST}" "${SSH_PORT:?Missing SSH_PORT}" "${SSH_USER:?Missing SSH_USER}"
+          : "${DEPLOY_PATH:?Missing DEPLOY_PATH}" "${SSH_PRIVATE_KEY:?Missing SSH_PRIVATE_KEY}"
+          : "${SSH_KNOWN_HOSTS:?Missing SSH_KNOWN_HOSTS}"
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$SSH_USER" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$SSH_PORT >= 1 && 10#$SSH_PORT <= 65535 ))
+          [[ "$DEPLOY_PATH" =~ ^/home/[A-Za-z0-9_-]+/domains/[A-Za-z0-9.-]+/public_html(/[A-Za-z0-9_.-]+)*/?$ ]]
+          [[ "/${DEPLOY_PATH#/}/" != */../* && "/${DEPLOY_PATH#/}/" != */./* ]]
+
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh_opts=(-p "$SSH_PORT" -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15)
+          target="$SSH_USER@$SSH_HOST"
+          ssh "${ssh_opts[@]}" "$target" "test -d '$DEPLOY_PATH' && test -w '$DEPLOY_PATH' && command -v rsync >/dev/null"
+          # Upload assets first, then index.html. Preserve existing server files and old hashed assets.
+          rsync_shell="ssh -p $SSH_PORT -i $ssh_dir/key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15"
+          rsync -az --delay-updates --exclude='/index.html' --exclude='/.htaccess' -e "$rsync_shell" dist/ "$target:${DEPLOY_PATH%/}/"
+          rsync -az --delay-updates -e "$rsync_shell" dist/index.html "$target:${DEPLOY_PATH%/}/index.html"
+          echo "Upload completed. Verify the selected website and its API in a browser."
