@@ -11,11 +11,6 @@ on:
         options:
           - QA
           - PROD
-      deploy:
-        description: Upload to Hostinger (unchecked = build only)
-        type: boolean
-        required: true
-        default: false
 
 permissions:
   contents: read
@@ -33,11 +28,10 @@ jobs:
       - name: Validate deployment selection
         env:
           TARGET: ${{ inputs.target }}
-          DEPLOY: ${{ inputs.deploy }}
         run: |
           set -euo pipefail
           case "$TARGET" in QA|PROD) ;; *) exit 1 ;; esac
-          if [[ "$DEPLOY" == true && "$GITHUB_REF" != refs/heads/main ]]; then
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
             echo "::error::Hostinger uploads are allowed only from main."
             exit 1
           fi
@@ -100,7 +94,6 @@ jobs:
           retention-days: 14
 
       - name: Upload to Hostinger over SSH
-        if: ${{ inputs.deploy }}
         env:
           SSH_HOST: ${{ vars.SSH_HOST }}
           SSH_PORT: ${{ vars.SSH_PORT }}
