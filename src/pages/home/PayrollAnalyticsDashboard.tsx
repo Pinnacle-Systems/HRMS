@@ -9,7 +9,7 @@ import { ChevronRight, Close, Download } from "@mui/icons-material";
 import {
   payrollService,
   type PayrollDashboardRequest,
-} from "../../services/modules/payrollServices/payroll";
+} from "../../services/modules/payroll-services/payroll";
 import { departmentService } from "../../services/modules/department";
 import { categoryService } from "../../services/modules/category";
 import { fiscalYearService } from "../../services";
@@ -28,7 +28,7 @@ import {
   salaryColumn3D,
   headcountBar3D,
   groupedBar3D,
-} from "./payroll3DCharts";
+} from "./Payroll3DCharts";
 
 /* ============================================================
    TYPES

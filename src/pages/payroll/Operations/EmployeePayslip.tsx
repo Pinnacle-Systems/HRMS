@@ -24,7 +24,7 @@ import {
 } from "@mui/icons-material";
 import { formatCurrency } from "../const";
 import { useUI } from "../../../context/Snackbar";
-import { payslipsService } from "../../../services/modules/payrollServices/payslips";
+import { payslipsService } from "../../../services/modules/payroll-services/payslips";
 import { getRowColor } from "../../const";
 import { useAuth } from "../../../auth/authContext";
 import { formatDate } from "../../leave/leaveFormatters";

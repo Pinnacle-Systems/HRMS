@@ -65,7 +65,7 @@ import type {
 } from "../../../services/modules/leaveTypes";
 import type { EmployeeSummaryResponse } from "../../../services/modules/employees";
 import { useAuth } from "../../../auth/authContext";
-import { formatCurrency } from "../../payroll/const";
+import { formatCurrency } from "../const";
 import { dialogsx } from "../../../const";
 import { getRowColor } from "../../const";
 

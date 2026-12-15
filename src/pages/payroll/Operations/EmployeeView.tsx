@@ -45,12 +45,12 @@ import {
   Legend,
 } from "recharts";
 import { formatCurrency, getCurrentMonthYear } from "../const";
-import { salaryViewService } from "../../../services/modules/payrollServices/salaryView";
+import { salaryViewService } from "../../../services/modules/payroll-services/salaryView";
 import { useUI } from "../../../context/Snackbar";
-import { EmployeeSelector } from "../../../components/PolicyManagement/Common/EmployeeSelector";
+import { EmployeeSelector } from "../../../components/policy-management/common/EmployeeSelector";
 import { formatDate } from "../../leave/leaveFormatters";
 import { apiService } from "../../../services";
-import SalaryHistory from "../AdvancedFeature/SalaryHistory";
+import SalaryHistory from "../advanced-feature/SalaryHistory";
 
 interface TabPanelProps {
   children?: React.ReactNode;

@@ -1385,6 +1385,15 @@ export const API_ENDPOINTS = {
         BASE: "/payroll/assign",
       },
     },
+    BONUS: {
+      BASE: "/payroll/bonuses",
+      GET_BY_ID: (id: string) => `/payroll/bonuses/${id}`,
+      CREATE: "/payroll/bonuses",
+      UPDATE: (id: string) => `/payroll/bonuses/${id}`,
+      DELETE: (id: string) => `/payroll/bonuses/${id}`,
+      TYPES: "/payroll/bonuses/types",
+      APPROVE: "/payroll/bonuses/approve",
+    },
     // EMPLOYEES: {
     //   BASE: "/employees",
     //   GET_ALL: "/employees",

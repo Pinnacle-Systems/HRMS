@@ -11,7 +11,7 @@ import {
   ATTENDANCE_STATUS_LABELS, ATTENDANCE_STATUS_BG,
   formatTime, formatMinutes,
 } from "../const";
-import { EmployeeSelector } from "../../../components/PolicyManagement/Common/EmployeeSelector";
+import { EmployeeSelector } from "../../../components/policy-management/common/EmployeeSelector";
 import dayjs from "dayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";

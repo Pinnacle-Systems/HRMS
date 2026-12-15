@@ -132,18 +132,6 @@ export type ControlOpts = {
     rotateSpeed?: number;
 };
 
-const btnStyle: React.CSSProperties = {
-    border: "1px solid rgba(122,43,70,0.2)",
-    background: "#ffffff",
-    color: "#7a2b46",
-    borderRadius: 4,
-    padding: "4px 6px",
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-};
-
 /* ============================================================
    3D ANGLE HELPERS
    ============================================================ */
@@ -813,26 +801,41 @@ const ChartControls: React.FC<{
 
     /* ---------- toolbar styles ---------- */
 
+    // const groupStyle: React.CSSProperties = {
+    //     display: "flex",
+    //     alignItems: "center",
+    //     // gap: 3,
+    //     border: "1px solid rgba(133, 15, 56, 0.66)",
+    //     borderRadius: 5,
+    //     // padding: 2,
+    //     background: "var(--bg-primary)",
+    //     height: "25px"
+    // };
+
+    const buttonStyle: React.CSSProperties = {
+        width: 26,
+        height: 24,
+        minWidth: 26,
+        padding: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        // border: "1px solid rgba(243, 27, 99, 0.79)",
+        borderRadius: 5,
+        background: "var(--bg-primary)",
+        color: "#a72c57",
+        cursor: "pointer",
+        transition: "all 0.2s ease",
+    };
+
     const groupStyle: React.CSSProperties = {
         display: "flex",
         alignItems: "center",
-        // gap: 3,
-        border: "1px solid rgba(133, 15, 56, 0.66)",
-        borderRadius: 5,
-        // padding: 2,
-        background: "var(--bg-primary)",
-        height: "25px"
-    };
-
-    const buttonStyle: React.CSSProperties = {
-        ...btnStyle,
-        border: "none",
-        background: "transparent",
-        padding: "5px 7px",
-        minWidth: 30,
-        minHeight: 29,
-        borderRadius: 3,
-        transition: "background 150ms ease, color 150ms ease",
+        gap: 2,
+        padding: 2,
+        borderRadius: 6,
+        background: "rgba(122, 43, 70, 0.045)",
+        border: "1px solid var(--border-color)",
     };
 
     /* ---------- toolbar UI ---------- */
@@ -842,9 +845,11 @@ const ChartControls: React.FC<{
             style={{
                 display: "flex",
                 flexWrap: "wrap",
-                gap: 2,
-                alignItems: "right",
+                gap: 4,
+                alignItems: "center",
+                justifyContent: "flex-end",
                 width: "100%",
+                // border:"1px solid red"
             }}
         >
             {opts.enable2D !== false && (
@@ -889,7 +894,7 @@ const ChartControls: React.FC<{
                         aria-label="Rotate Left"
                     >
                         {/* <Icon d={Icons.Left} size={17} /> */}
-                        <KeyboardArrowLeft />
+                        <KeyboardArrowLeft className="!w-4" />
                     </button>
 
                     <button
@@ -900,7 +905,7 @@ const ChartControls: React.FC<{
                         aria-label="Rotate Right"
                     >
                         {/* <Icon d={Icons.Right} size={17} /> */}
-                        <KeyboardArrowRight />
+                        <KeyboardArrowRight className="!w-4" />
                     </button>
 
                     <button
@@ -911,7 +916,7 @@ const ChartControls: React.FC<{
                         aria-label="Tilt Up"
                     >
                         {/* <Icon d={Icons.Up} size={17} /> */}
-                        <KeyboardArrowUp />
+                        <KeyboardArrowUp className="!w-4" />
                     </button>
 
                     <button
@@ -922,7 +927,7 @@ const ChartControls: React.FC<{
                         aria-label="Tilt Down"
                     >
                         {/* <Icon d={Icons.Down} size={17} /> */}
-                        <KeyboardArrowDown />
+                        <KeyboardArrowDown className="!w-4" />
                     </button>
                 </div>
             )}
@@ -936,7 +941,7 @@ const ChartControls: React.FC<{
                     aria-label="Zoom In"
                 >
                     {/* <Icon d={Icons.ZoomIn} size={16} /> */}
-                    <ZoomInOutlined />
+                    <ZoomInOutlined className="!w-4" />
                 </button>
 
                 <button
@@ -947,7 +952,7 @@ const ChartControls: React.FC<{
                     aria-label="Zoom Out"
                 >
                     {/* <Icon d={Icons.ZoomOut} size={16} /> */}
-                    <ZoomOutOutlined />
+                    <ZoomOutOutlined className="!w-4" />
                 </button>
             </div>
 
@@ -1000,74 +1005,43 @@ const ChartControls: React.FC<{
    ============================================================ */
 
 export const Chart3D: React.FC<{
-    chartKey: string;
-    options: Highcharts.Options;
-    controlOpts?: ControlOpts;
-    height?: number | string;
-}> = ({
-    chartKey,
-    options,
-    controlOpts,
-    height = "100%",
-}) => {
-        const chartRef =
-            useRef<HighchartsReactRefObject | null>(null);
+  chartKey: string;
+  options: Highcharts.Options;
+  controlOpts?: ControlOpts;
+  height?: number | string;
+}> = ({ chartKey, options, controlOpts, height = "100%" }) => {
+  const chartRef = useRef<HighchartsReactRefObject | null>(null);
+  const chartHostRef = useRef<HTMLDivElement | null>(null);
+  const zoomLayerRef = useRef<HTMLDivElement | null>(null);
 
-        const chartHostRef =
-            useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const svg = zoomLayerRef.current?.querySelector("svg");
+    if (svg) { svg.style.transform = ""; svg.style.transformOrigin = ""; }
+  }, [chartKey]);
 
-        // The layer that gets scaled by the zoom buttons.
-        const zoomLayerRef =
-            useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const host = chartHostRef.current;
+    if (!host) return;
 
-        // New chart => back to 100% zoom.
-        useEffect(() => {
-            const svg = zoomLayerRef.current?.querySelector("svg");
-            if (svg) {
-                svg.style.transform = "";
-                svg.style.transformOrigin = "";
-            }
-        }, [chartKey]);
+    let animationFrame = 0;
+    const resizeChart = () => {
+      cancelAnimationFrame(animationFrame);
+      animationFrame = requestAnimationFrame(() => {
+        const chart = chartRef.current?.chart;
+        if (!chart) return;
+        const width = host.clientWidth;
+        const h = host.clientHeight;
+        if (width > 0 && h > 0) chart.setSize(width, h, false);
+      });
+    };
 
-        useEffect(() => {
-            const host = chartHostRef.current;
+    const observer = new ResizeObserver(resizeChart);
+    observer.observe(host);
+    resizeChart();
 
-            if (!host) return;
+    return () => { observer.disconnect(); cancelAnimationFrame(animationFrame); };
+  }, [chartKey, height]);
 
-            let animationFrame = 0;
-
-            const resizeChart = () => {
-                cancelAnimationFrame(animationFrame);
-
-                animationFrame = requestAnimationFrame(() => {
-                    const chart = chartRef.current?.chart;
-
-                    if (!chart) return;
-
-                    const width = host.clientWidth;
-                    const chartHeight = host.clientHeight;
-
-                    if (width > 0 && chartHeight > 0) {
-                        chart.setSize(
-                            width,
-                            chartHeight,
-                            false
-                        );
-                    }
-                });
-            };
-
-            const observer = new ResizeObserver(resizeChart);
-
-            observer.observe(host);
-
-            resizeChart();
-
-            return () => {
-                observer.disconnect();
-                cancelAnimationFrame(animationFrame);
-            };
-        }, [chartKey]);
 
         return (
             <div

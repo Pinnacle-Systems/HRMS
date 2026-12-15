@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { policyService } from "../services/modules/policy";
-import type { Deduction } from "../components/PolicyManagement/types";
+import type { Deduction } from "../components/policy-management/types";
 import { useUI } from "../context/Snackbar";
 
 export const useDeductionList = (enabled: boolean) => {

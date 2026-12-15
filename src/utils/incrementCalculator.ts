@@ -1,4 +1,4 @@
-import type { RevisionTemplate, SalaryComponentValue } from "../services/modules/payrollServices/salaryRevision";
+import type { RevisionTemplate, SalaryComponentValue } from "../services/modules/payroll-services/salaryRevision";
 
 const round = (value: number, rule?: string) => {
   switch (rule) {

@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Typography, Breadcrumbs, Link } from '@mui/material';
 import { NavigateNext as NavigateNextIcon } from '@mui/icons-material';
-import { PolicyWizard } from '../../components/PolicyManagement/policyWizard/policyWizard';
+import { PolicyWizard } from '../../components/policy-management/policy-wizard/PolicyWizard';
 
 export default function CreatePolicy() {
   const navigate = useNavigate();

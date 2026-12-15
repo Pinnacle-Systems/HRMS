@@ -17,7 +17,7 @@ import {
     Tooltip,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import { salaryRevisionService, type RevisionTemplate, type RevisionTemplateType } from "../../../services/modules/payrollServices/salaryRevision";
+import { salaryRevisionService, type RevisionTemplate, type RevisionTemplateType } from "../../../services/modules/payroll-services/salaryRevision";
 import { CloseOutlined, Delete, Edit, TrendingDownOutlined, TrendingUpOutlined } from "@mui/icons-material";
 import { useUI } from "../../../context/Snackbar";
 import { getRowColor } from "../../const";

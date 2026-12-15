@@ -1,4 +1,4 @@
-import type { ShiftCategoryConfig } from "../../pages/attendance/shiftSettings/types";
+import type { ShiftCategoryConfig } from "../../pages/attendance/shift-settings/types";
 import { apiService } from "../api/api.config";
 import { API_ENDPOINTS } from "../api/endpoints";
 

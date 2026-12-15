@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { policyService } from "../services/modules/policy";
-import type { ExpenseCat } from "../components/PolicyManagement/types";
+import type { ExpenseCat } from "../components/policy-management/types";
 import { useUI } from "../context/Snackbar";
 
 export const useExpenseCategoriesList = (enabled?: boolean) => {

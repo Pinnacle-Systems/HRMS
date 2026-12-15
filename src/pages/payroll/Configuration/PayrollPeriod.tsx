@@ -43,12 +43,12 @@ import {
   ArrowDownward,
   // DeleteOutlined,
 } from "@mui/icons-material";
-import { periodsService } from "../../../services/modules/payrollServices/period";
+import { periodsService } from "../../../services/modules/payroll-services/period";
 import type {
   PeriodUpdatePayload,
   PeriodSortBy,
   PeriodSortDirection,
-} from "../../../services/modules/payrollServices/period";
+} from "../../../services/modules/payroll-services/period";
 import { useUI } from "../../../context/Snackbar";
 import { dialogsx } from "../../../const";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";

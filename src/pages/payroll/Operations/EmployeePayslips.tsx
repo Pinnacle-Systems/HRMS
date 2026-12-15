@@ -31,10 +31,10 @@ import {
   RefreshOutlined,
 } from "@mui/icons-material";
 import { formatCurrency } from "../const";
-import { payslipsService, type PayslipListItem, type PayslipSummary } from "../../../services/modules/payrollServices/payslips";
+import { payslipsService, type PayslipListItem, type PayslipSummary } from "../../../services/modules/payroll-services/payslips";
 import { useUI } from "../../../context/Snackbar";
 import { departmentService } from "../../../services/modules/department";
-import { periodsService, type Period } from "../../../services/modules/payrollServices/period";
+import { periodsService, type Period } from "../../../services/modules/payroll-services/period";
 import { getRowColor } from "../../const";
 import { apiService } from "../../../services";
 import { GlobalPagination } from "../../../components/GlobalPagination";

@@ -91,15 +91,15 @@ import {
 } from "@mui/material";
 import { policyService } from "../../services";
 import { PolicyDomain, type Employee } from "../../types/policy";
-import { EmployeeSelector } from "../../components/PolicyManagement/Common/EmployeeSelector";
-import { WebcamCapture } from "./webCam";
+import { EmployeeSelector } from "../../components/policy-management/common/EmployeeSelector";
+import { WebcamCapture } from "./WebCam";
 import { useAuth } from "../../auth/authContext";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges";
-import { ProfileCompletionProgress } from "./useProfileCompletion";
+import { ProfileCompletionProgress } from "./UseProfileCompletion";
 import { attendanceService } from "../../services/modules/attendance";
 import type { EmployeeAttendanceInfo } from "../../services/modules/attendanceTypes";
 import { loadCompanyDetails } from "../../utils/companyDetails";
-import { salaryViewService, type SalaryViewResponse } from "../../services/modules/payrollServices/salaryView";
+import { salaryViewService, type SalaryViewResponse } from "../../services/modules/payroll-services/salaryView";
 import { formatCurrency } from "../payroll/const";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 

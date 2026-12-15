@@ -18,10 +18,10 @@ import {
   Chip,
 } from '@mui/material';
 import { NavigateNext as NavigateNextIcon } from '@mui/icons-material';
-import { PolicyWizard } from '../../components/PolicyManagement/policyWizard/policyWizard';
-import { PolicyVersionHistory } from '../../components/PolicyManagement/PolicyVersionHistory';
-import { PolicyAssignmentGrid } from '../../components/PolicyManagement/PolicyAssignmentGrid';
-import { PolicyPreviewSimulator } from '../../components/PolicyManagement/PolicyPreviewSimulator';
+import { PolicyWizard } from '../../components/policy-management/policy-wizard/PolicyWizard';
+import { PolicyVersionHistory } from '../../components/policy-management/PolicyVersionHistory';
+import { PolicyAssignmentGrid } from '../../components/policy-management/PolicyAssignmentGrid';
+import { PolicyPreviewSimulator } from '../../components/policy-management/PolicyPreviewSimulator';
 import type { PolicyDefinition, PolicyVersion, PolicyAssignment } from '../../types/policy';
 import { useUI } from '../../context/Snackbar';
 import { getStatusColor, type TabPanelProps } from './const';
@@ -30,7 +30,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { DatePicker } from '@mui/x-date-pickers';
 import dayjs from 'dayjs';
-import ConfigurationViewer from '../../components/PolicyManagement/ConfigurationViewer';
+import ConfigurationViewer from '../../components/policy-management/ConfigurationViewer';
 // import { useAuth } from '../../auth/authContext';
 
 const TabPanel: React.FC<TabPanelProps> = ({ children, index, value }) => {

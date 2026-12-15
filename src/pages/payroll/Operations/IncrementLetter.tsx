@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { Box, Button, Chip } from "@mui/material";
 import { formatDate } from "../../../utils/dateFormatter";
-import { salaryRevisionService } from "../../../services/modules/payrollServices/salaryRevision";
+import { salaryRevisionService } from "../../../services/modules/payroll-services/salaryRevision";
 import { useUI } from "../../../context/Snackbar";
 import BackButton from "../../../components/BackButton";
 import { apiService } from "../../../services";

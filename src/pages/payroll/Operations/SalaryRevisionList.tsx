@@ -19,9 +19,9 @@ import AddIcon from "@mui/icons-material/Add";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import {
   salaryRevisionService,
-} from "../../../services/modules/payrollServices/salaryRevision.ts";
-import { formatDate } from "../../../utils/dateFormatter";
-import type { SalaryRevision } from "../../../services/modules/payrollServices/salaryRevision.ts";
+} from "../../../services/modules/payroll-services/salaryRevision.ts";
+import { formatDate } from "../../../utils/dateFormatter.ts";
+import type { SalaryRevision } from "../../../services/modules/payroll-services/salaryRevision.ts";
 import {
   CheckCircleOutlineOutlined,
   Delete,

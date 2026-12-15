@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Box } from "@mui/material";
-import { salaryRevisionService } from "../../../services/modules/payrollServices/salaryRevision";
+import { salaryRevisionService } from "../../../services/modules/payroll-services/salaryRevision";
 import { useUI } from "../../../context/Snackbar";
 import CreateRevision from "./CreateRevision";
 

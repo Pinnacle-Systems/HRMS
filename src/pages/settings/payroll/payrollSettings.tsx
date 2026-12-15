@@ -55,7 +55,7 @@ import {
   type TaxSlab,
   type Schedule,
   type PFESISettings,
-} from "../../../services/modules/payrollServices/payroll";
+} from "../../../services/modules/payroll-services/payroll";
 import { useUI } from "../../../context/Snackbar";
 import { getRowColor } from "../../const";
 

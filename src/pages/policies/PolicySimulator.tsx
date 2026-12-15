@@ -22,7 +22,7 @@ import {
   Error as ErrorIcon,
   Info as InfoIcon,
 } from '@mui/icons-material';
-import { EmployeeSelector } from '../../components/PolicyManagement/Common/EmployeeSelector';
+import { EmployeeSelector } from '../../components/policy-management/common/EmployeeSelector';
 import { PolicyDomain, type PolicyEvaluationResponse } from '../../types/policy';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';

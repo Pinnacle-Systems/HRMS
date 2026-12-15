@@ -92,6 +92,8 @@ import { useAuth } from "../../auth/authContext";
 import PayrollAnalyticsDashboard from "./PayrollAnalyticsDashboard";
 import AnalyticsDashboard from "./analyticsDashboard";
 import { useThemeApp } from "../../context/themeContext";
+import { Chart3D, column3D, bar3D, pie3D, funnel3D, area3D, cylinder3D } from "./Payroll3DCharts";
+
 
 // ============================================================================
 // UTILITIES
@@ -137,186 +139,138 @@ const CHART_COLORS = [
 // HIGHCHARTS 3D RENDERER
 // ============================================================================
 
-const HighchartsRenderer = ({ data, type, is3D = true }: { data: any; type: string; is3D?: boolean }) => {
-  const chartRef = useRef<HTMLDivElement>(null);
-  const theme = useTheme();
 
+const HighchartsRenderer = ({
+  data,
+  type,
+  widgetId,
+}: {
+  data: any;
+  type: string;
+  widgetId?: string;
+}) => {
   const rows = data?.data || [];
   const columns = data?.columns || [];
   const meta = data?.meta || {};
   const palette = meta?.palette || CHART_COLORS;
-
   const typeLower = type?.toLowerCase() || "";
 
-  // Find numeric & string columns
-  const numericColumns = columns.filter((col: any) => ["int", "float", "double", "decimal", "number"].includes(col.type));
-  const stringColumns = columns.filter((col: any) => ["string", "text", "varchar"].includes(col.type));
+  // Column detection (same as before)
+  const numericColumns = columns.filter((c: any) =>
+    ["int", "float", "double", "decimal", "number"].includes(c.type)
+  );
+  const stringColumns = columns.filter((c: any) =>
+    ["string", "text", "varchar"].includes(c.type)
+  );
 
   const xAxisCol = stringColumns[0]?.id || columns[0]?.id;
-  const yAxisCols = numericColumns.slice(0, 3).map((c: any) => c.id); // Max 3 series
+  const yAxisCols = numericColumns.slice(0, 3).map((c: any) => c.id);
   const labelDim = stringColumns[0]?.id || columns[0]?.id;
   const valueMetric = numericColumns[0]?.id || columns[1]?.id;
 
-  const categories = rows.map((r: any) => safeDisplayValue(r[xAxisCol]));
-
-  useEffect(() => {
-    if (!chartRef.current || rows.length === 0) return;
-
-    let series: Highcharts.SeriesOptionsType[] = [];
-
-    // Build Series based on type
-    if (["bar", "column", "stacked-bar", "grouped-bar", "composed"].includes(typeLower)) {
-      series = yAxisCols.map((col: string, idx: number) => ({
-        type: typeLower === "composed" && idx > 0 ? "spline" : "column",
-        name: col.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase()),
-        data: rows.map((r: any) => Number(r[col]) || 0),
-        color: palette[idx % palette.length],
-      }));
-    } else if (["line", "area"].includes(typeLower)) {
-      series = yAxisCols.map((col: string, idx: number) => ({
-        type: typeLower === "area" ? "areaspline" : "spline",
-        name: col.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase()),
-        data: rows.map((r: any) => Number(r[col]) || 0),
-        color: palette[idx % palette.length],
-      }));
-    } else if (["pie", "donut"].includes(typeLower)) {
-      // Group by label
-      const grouped: Record<string, number> = {};
-      rows.forEach((r: any) => {
-        const key = safeDisplayValue(r[labelDim]);
-        grouped[key] = (grouped[key] || 0) + (Number(r[valueMetric]) || 0);
-      });
-      series = [{
-        type: "pie",
-        name: "Total",
-        data: Object.entries(grouped).map(([name, y], i) => ({ name, y, color: palette[i % palette.length] })),
-      }];
-    } else if (typeLower === "funnel") {
-      series = [{
-        type: "funnel3d",
-        name: "Value",
-        data: rows.map((r: any, i: number) => ({ name: safeDisplayValue(r[labelDim]), y: Number(r[valueMetric]) || 0, color: palette[i % palette.length] })),
-      }];
-    } else if (typeLower === "scatter") {
-      series = [{
-        type: "scatter3d",
-        name: "Data",
-        data: rows.map((r: any, i: number) => ({
-          x: i,
-          y: Number(r[yAxisCols[0]]) || 0,
-          z: Math.max(1, Number(r[yAxisCols[1]]) || 10),
-          name: safeDisplayValue(r[xAxisCol]),
-          color: palette[i % palette.length],
-        })),
-      }];
-    } else {
-      // Fallback to column
-      series = [{
-        type: "column",
-        name: "Value",
-        data: rows.map((r: any) => Number(r[valueMetric]) || 0),
-        color: palette[0],
-      }];
-    }
-
-    const options: Highcharts.Options = {
-      chart: {
-        type: typeLower === "pie" || typeLower === "donut" ? "pie" : undefined,
-        backgroundColor: "transparent",
-        options3d: {
-          enabled: is3D,
-          alpha: 15,
-          beta: 15,
-          depth: 70,
-          viewDistance: 25,
-        },
-        style: { fontFamily: "system-ui,-apple-system,'Segoe UI',sans-serif" },
-        animation: { duration: 500 },
-      },
-      title: { text: undefined },
-      credits: { enabled: false },
-      legend: {
-        enabled: yAxisCols.length > 1 || typeLower === "pie" || typeLower === "donut" || typeLower === "funnel",
-        align: "right",
-        verticalAlign: "top",
-        itemStyle: { color: "#6b7280", fontSize: "10px", fontWeight: "500" },
-      },
-      xAxis: typeLower === "pie" || typeLower === "donut" || typeLower === "funnel" ? undefined : {
-        categories,
-        labels: { style: { color: "#6b7280", fontSize: "10px" } },
-      },
-      yAxis: typeLower === "pie" || typeLower === "donut" || typeLower === "funnel" ? undefined : {
-        title: { text: undefined },
-        labels: { style: { color: "#6b7280", fontSize: "10px" } },
-        gridLineColor: "rgba(20,38,58,0.06)",
-      },
-      tooltip: {
-        outside: true,
-        backgroundColor: "rgba(255,255,255,0.95)",
-        borderColor: "#e5e7eb",
-        borderWidth: 1,
-        style: { color: "#1f2937", fontSize: "12px" },
-        shared: true,
-      },
-      plotOptions: {
-        series: {
-          animation: { duration: 500 },
-        },
-        column: {
-          depth: 30,
-          groupZPadding: 10,
-          borderWidth: 0,
-          edgeWidth: 1,
-          edgeColor: "rgba(255,255,255,0.35)",
-          stacking: typeLower === "stacked-bar" ? "normal" : undefined,
-        },
-        spline: {
-          lineWidth: 3,
-          marker: { enabled: true, radius: 4 },
-        },
-        areaspline: {
-          fillOpacity: 0.5,
-          lineWidth: 3,
-          marker: { enabled: true, radius: 4 },
-        },
-        pie: {
-          depth: 45,
-          innerSize: typeLower === "donut" ? "55%" : "0%",
-          allowPointSelect: true,
-          cursor: "pointer",
-          dataLabels: {
-            enabled: true,
-            format: "{point.name}: {point.y:,.0f}",
-            style: { fontSize: "10px", fontWeight: "600", color: "#1f2937", textOutline: "none" },
-          },
-          showInLegend: true,
-        },
-        funnel3d: {
-          depth: 45,
-          width: "80%",
-          height: "80%",
-          // center: ["50%", "50%"],
-          dataLabels: {
-            enabled: true,
-            format: "{point.name}: {point.y:,.0f}",
-            style: { fontSize: "10px", fontWeight: "600", color: "#fff", textOutline: "1px rgba(0,0,0,0.3)" },
-          },
-        },
-        scatter3d: {
-          marker: { radius: 8, enabled: true, states: { hover: { radius: 12 } } },
-        },
-      },
-      series: series,
-    };
-
-    Highcharts.chart(chartRef.current, options);
-  }, [rows, type, is3D, theme, columns, palette, xAxisCol, yAxisCols, labelDim, valueMetric, categories, typeLower]);
-
   if (rows.length === 0) {
-    return <div className="flex h-[220px] items-center justify-center text-[11px] text-gray-400">No data available</div>;
+    return (
+      <div className="flex h-[220px] items-center justify-center text-[11px] text-gray-400">
+        No data available
+      </div>
+    );
   }
 
-  return <div ref={chartRef} style={{ width: "100%", height: 220 }} />;
+  const categories = rows.map((r: any) => safeDisplayValue(r[xAxisCol]));
+  const firstSeries = rows.map((r: any) => Number(r[valueMetric]) || 0);
+
+  // Build Highcharts options using the shared factories
+  let options: Highcharts.Options;
+
+  if (["pie", "donut"].includes(typeLower)) {
+    const grouped: Record<string, number> = {};
+    rows.forEach((r: any) => {
+      const key = safeDisplayValue(r[labelDim]);
+      grouped[key] = (grouped[key] || 0) + (Number(r[valueMetric]) || 0);
+    });
+    options = pie3D(
+      Object.entries(grouped).map(([label, value]) => ({ label, value })),
+      { donut: typeLower === "donut", colors: palette }
+    );
+  } else if (typeLower === "funnel") {
+    options = funnel3D(
+      rows.map((r: any) => ({
+        label: safeDisplayValue(r[labelDim]),
+        value: Number(r[valueMetric]) || 0,
+      })),
+      { colors: palette }
+    );
+  } else if (["bar", "grouped-bar", "stacked-bar"].includes(typeLower)) {
+    options = bar3D(
+      rows.map((r: any) => ({
+        label: safeDisplayValue(r[xAxisCol]),
+        value: Number(r[valueMetric]) || 0,
+      })),
+      "Value",
+      undefined,
+      { colors: palette, money: false }
+    );
+  } else if (typeLower === "area") {
+    options = area3D(categories, firstSeries);
+  } else if (typeLower === "cylinder") {
+    options = cylinder3D(categories, "Value", firstSeries, { colors: palette, money: false });
+  } else if (["line", "scatter"].includes(typeLower)) {
+    // Map line → column with spline series via column3D, or use a small custom builder
+    options = {
+      ...column3D(
+        categories,
+        yAxisCols.map((col: any, idx: any) => ({
+          name: col.replace(/([A-Z])/g, " $1").replace(/^./, (s: any) => s.toUpperCase()),
+          data: rows.map((r: any) => Number(r[col]) || 0),
+          color: palette[idx % palette.length],
+        })),
+        undefined,
+        { money: false, colorByPoint: false }
+      ),
+      chart: {
+        type: typeLower === "line" ? "spline" : "scatter",
+        options3d: { enabled: true, alpha: 15, beta: 15, depth: 70, viewDistance: 25 },
+      },
+    };
+  } else {
+    // default: column (also covers composed/stacked)
+    options = column3D(
+      categories,
+      yAxisCols.length > 0
+        ? yAxisCols.map((col: any, idx: any) => ({
+          name: col.replace(/([A-Z])/g, " $1").replace(/^./, (s: any) => s.toUpperCase()),
+          data: rows.map((r: any) => Number(r[col]) || 0),
+          color: palette[idx % palette.length],
+        }))
+        : [{ name: "Value", data: firstSeries, color: palette[0] }],
+      undefined,
+      { money: false, colorByPoint: false }
+    );
+    if (typeLower === "stacked-bar") {
+      (options.plotOptions as any) = {
+        ...(options.plotOptions as any),
+        column: { ...(options.plotOptions as any)?.column, stacking: "normal" },
+      };
+    }
+  }
+
+  return (
+    <div className="h-[260px] w-full">   {/* resize host — both axes */}
+      <Chart3D
+        chartKey={`${widgetId || "widget"}-${type}-${rows.length}`}
+        options={options}
+        height="100%"
+        controlOpts={{
+          enable2D: true,
+          play: true,
+          reset: true,
+          rotateSpeed: 3,
+          initialAlpha: 15,
+          initialBeta: 15,
+        }}
+      />
+    </div>
+  );
 };
 
 // ============================================================================
@@ -386,7 +340,7 @@ const SummaryBoxWidget = ({ data }: { data: any }) => {
   return (
     <div className="grid grid-cols-2 gap-2">
       {entries.map(([key, value]) => (
-        <div key={key} className="rounded-md border border-gray-100 bg-gray-50/60 px-2 py-2 text-center">
+        <div key={key} className="rounded-md border border-gray-200 bg-gray-50/60 px-2 py-2 text-center">
           <div className="text-base font-bold text-blue-600 tabular-nums">{safeDisplayValue(value)}</div>
           <div className="mt-0.5 text-[9px] uppercase tracking-wider text-gray-400">
             {key.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase())}
@@ -447,7 +401,7 @@ function EmployeeCardList({ data, widgetId, onDrilldown, actions }: EmployeeCard
           <div
             key={index}
             onClick={() => handleClick(record)}
-            className={`flex items-center justify-between rounded-md border border-gray-100 bg-white px-2 py-1.5 transition hover:border-blue-300 hover:shadow-sm ${onDrilldown ? "cursor-pointer" : ""}`}
+            className={`flex items-center justify-between rounded-md border border-gray-200 bg-white px-2 py-1.5 transition hover:border-blue-300 hover:shadow-sm ${onDrilldown ? "cursor-pointer" : ""}`}
           >
             <div className="flex min-w-0 items-center gap-2">
               <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100">
@@ -533,6 +487,7 @@ export default function Home() {
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [canvasVisuals, setCanvasVisuals] = useState<Record<string, any>>({});
 
   const [clock, setClock] = useState(() => new Date());
   const userName = user?.email?.split("@")[0] || "Admin";
@@ -541,8 +496,6 @@ export default function Home() {
   const greeting = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : hour < 21 ? "Good Evening" : "Good Night";
   const emoji = hour < 12 ? "🌅" : hour < 17 ? "☀️" : hour < 21 ? "🌆" : "🌙";
   const getHeaderTheme = (hour: number, isDark: boolean) => {
-    console.log(isDark);
-
     // One image per time-of-day (no separate dark variants)
     const morning = "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1600&auto=format&fit=crop&q=70";
     const afternoon = "https://images.unsplash.com/photo-1513002749550-c59d786b8e6c?w=1600&auto=format&fit=crop&q=70";
@@ -585,13 +538,16 @@ export default function Home() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  useEffect(() => { loadPages(); }, []);
+  useEffect(() => { loadPages(); loadCanvasVisuals() }, []);
   useEffect(() => {
     if (selectedPage && selectedPage !== "payroll-analytics" && selectedPage !== "analytics-dashboard") {
-      loadDashboard(selectedPage);
-      loadPreferences(selectedPage);
-      loadCatalogWidgets(selectedPage);
-      loadPageContext(selectedPage);
+      (async () => {
+        await loadCanvasVisuals();   // ensure map is populated
+        await loadDashboard(selectedPage);
+        await loadPreferences(selectedPage);
+        await loadCatalogWidgets(selectedPage);
+        await loadPageContext(selectedPage);
+      })();
     }
   }, [selectedPage]);
 
@@ -610,6 +566,24 @@ export default function Home() {
       showSnackbar("Failed to load dashboard pages", "error");
     } finally {
       hideSpinner();
+    }
+  };
+
+  const loadCanvasVisuals = async () => {
+    try {
+      const res: any = await dashboardService.listBIReports();
+      const reports = res?.data ?? [];
+      const canvasReport = reports.find((r: any) => r.visualizationType === "canvas");
+      if (!canvasReport) return;
+      const full: any = await dashboardService.getBIReport(canvasReport.id);
+      const visuals = full?.data?.visualization?.config?.visuals ?? [];
+      const map: Record<string, any> = {};
+      visuals.forEach((v: any) => {
+        map[`canvas-${v.id}`] = v;
+      });
+      setCanvasVisuals(map);
+    } catch (e) {
+      console.warn("No canvas report to load:", e);
     }
   };
 
@@ -637,10 +611,27 @@ export default function Home() {
       const response = await dashboardService.getDashboard(pageKey, { ...filterValues });
       const data = response?.data;
       if (data) {
-        setDashboardData({
-          ...data,
-          widgets: data.widgets?.map((w: any) => ({ ...w, data: w.data || {}, actions: w.actions || [], visible: w.visible !== false })) || [],
-        });
+        const hydrated = await Promise.all(
+          (data.widgets || []).map(async (w: any) => {
+            const cv = canvasVisuals[w.id];
+            if (!cv) return { ...w, data: w.data || {}, actions: w.actions || [], visible: w.visible !== false };
+
+            // run the canvas visual's query
+            try {
+              const q = {
+                dimensions: (cv.fields || []).filter((f: any) => f.role === "axis" || f.role === "legend").map((f: any) => f.fieldId),
+                metrics: (cv.fields || []).filter((f: any) => f.role === "value").map((f: any) => f.fieldId),
+                limit: cv.config?.limit ?? 100,
+                includeTotals: true,
+              };
+              const qres: any = await dashboardService.runBIQuery(cv.datasetId, q);
+              return { ...w, title: cv.title || w.title, type: cv.type || w.type, data: qres?.data, actions: [], visible: true };
+            } catch (err: any) {
+              return { ...w, error: err?.message || "Query failed", visible: true };
+            }
+          })
+        );
+        setDashboardData({ ...data, widgets: hydrated });
       }
     } catch {
       showSnackbar("Failed to load dashboard", "error");
@@ -796,6 +787,20 @@ export default function Home() {
       .catch(() => showSnackbar("Failed to save new order", "error"));
   };
 
+  const KpiFromData = ({ data, title }: { data: any; title: string }) => {
+    const row = data?.data?.[0] || {};
+    const numericKey = Object.keys(row).find(k => typeof row[k] === "number");
+    if (!numericKey) return <div className="py-4 text-center text-[11px] text-gray-400">No numeric data</div>;
+    const label = numericKey.replace(/([A-Z])/g, " $1").replace(/^./, s => s.toUpperCase());
+    return (
+      <div className="flex flex-col items-center justify-center py-3 text-center">
+        <div className="text-2xl font-bold text-blue-600 tabular-nums">{safeDisplayValue(row[numericKey])}</div>
+        <div className="text-[10px] uppercase tracking-wider text-gray-400">{label}</div>
+        <div className="text-[9px] text-gray-400">{title}</div>
+      </div>
+    );
+  };
+
   const isPayrollAnalytics = selectedPage === "payroll-analytics";
   const isAnalytics = selectedPage === "analytics-dashboard";
 
@@ -803,6 +808,31 @@ export default function Home() {
     const widgetData = widget.data || {};
     const type = widget.type?.toLowerCase() || "";
     const id = widget.id || "";
+
+    const canvasVisual = canvasVisuals[id];
+    if (canvasVisual) {
+      const fields = canvasVisual.fields || [];
+      const xAxis = fields.find((f: any) => f.role === "axis")?.fieldId;
+      const yAxis = fields.filter((f: any) => f.role === "value").map((f: any) => f.fieldId);
+
+      // Reuse existing chart types
+      if (["table"].includes(canvasVisual.type)) {
+        return <TableWidget data={widgetData} />;
+      }
+      if (["kpi", "gauge"].includes(canvasVisual.type)) {
+        return <KpiFromData data={widgetData} title={canvasVisual.title} />;
+      }
+      const chartTypes = ["line", "area", "bar", "column", "stacked-bar", "grouped-bar", "donut", "pie", "funnel", "scatter", "radar", "treemap", "sankey", "sunburst", "heatmap", "gauge"];
+      if (chartTypes.includes(canvasVisual.type)) {
+        return (
+          <HighchartsRenderer
+            data={widgetData}
+            type={canvasVisual.type}
+          // is3D={!!canvasVisual.config?.is3D}
+          />
+        );
+      }
+    }
 
     if (widget.error) {
       return (
@@ -864,12 +894,13 @@ export default function Home() {
             <div className="mt-0.5 text-[9px] text-gray-400">Configure dimensions & metrics</div>
           </div>
         );
+        // return <HighchartsRenderer data={widgetData} type={type} widgetId={widget.id} />;
       }
       return (
         <HighchartsRenderer
           data={widgetData}
           type={type}
-          is3D={true} // Force 3D
+        // is3D={true}
         />
       );
     }
@@ -893,7 +924,8 @@ export default function Home() {
   function WidgetCard({ widget }: { widget: DashboardWidget }) {
     const isVisible = widget.visible !== false;
     const hasError = !!widget.error;
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: widget.id });
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+      useSortable({ id: widget.id });
     const style = {
       transform: CSS.Transform.toString(transform),
       transition,
@@ -902,20 +934,56 @@ export default function Home() {
     };
     const colors = getWidgetColor(widget.type);
 
+    // --- resize state ---
+    const cardRef = useRef<HTMLDivElement | null>(null);
+    const [size, setSize] = useState<{ w?: number; h?: number }>({
+      w: (widget as any).width ?? undefined,
+      h: (widget as any).height ?? undefined,
+    });
+
+    const onResizeStart = (e: React.PointerEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startW = cardRef.current?.offsetWidth ?? 0;
+      const startH = cardRef.current?.offsetHeight ?? 0;
+
+      const onMove = (ev: PointerEvent) => {
+        const w = Math.max(220, startW + (ev.clientX - startX));
+        const h = Math.max(180, startH + (ev.clientY - startY));
+        setSize({ w, h });
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        // persist (optional): update widget.size / preferences here
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    };
+
     return (
       <div
-        ref={setNodeRef}
-        style={style}
+        ref={(el) => { setNodeRef(el); cardRef.current = el; }}
+        style={{
+          ...style,
+          width: size.w ? `${size.w}px` : undefined,
+          height: size.h ? `${size.h}px` : undefined,
+          gridColumn: size.w ? "span 2" : undefined,
+          display: "flex",
+          flexDirection: "column",
+        }}
         className={`group relative overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-md ${hasError ? "border-red-200" : "border-gray-200"}`}
       >
-        <div className="flex items-center justify-between border-b border-gray-100 px-2.5 py-1.5">
+        <div className="flex items-center justify-between border-b border-gray-200 px-2.5 py-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: colors.color }} />
             <span className="truncate text-[11px] font-semibold text-gray-800">{widget.title}</span>
             {hasError && <Chip label="Error" size="small" color="error" variant="outlined" sx={{ height: 14, fontSize: "0.5rem" }} />}
             {widget.locked && <Chip label="🔒" size="small" color="info" sx={{ height: 14, fontSize: "0.5rem", minWidth: 18 }} />}
           </div>
-          <div className="flex items-center gap-0.5">
+          <div className="flex items-center">
             {widget.actions?.length > 0 && !editingMode && !hasError && (
               <Tooltip title="Drilldown">
                 <IconButton size="small" onClick={() => handleDrilldown(widget.id, widget.actions[0].id)} sx={{ p: 0.5 }}>
@@ -928,26 +996,26 @@ export default function Home() {
                 {isVisible ? (
                   <Tooltip title="Hide">
                     <IconButton size="small" color="info" onClick={() => handleToggleVisibility(widget.id)} sx={{ p: 0.5 }}>
-                      <VisibilityIcon sx={{ fontSize: 12 }} />
+                      <VisibilityIcon className="!w-3 text-primary" />
                     </IconButton>
                   </Tooltip>
                 ) : (
                   <Tooltip title="Show">
                     <IconButton size="small" color="info" onClick={() => handleToggleVisibility(widget.id)} sx={{ p: 0.5 }}>
-                      <VisibilityOffIcon sx={{ fontSize: 12 }} />
+                      <VisibilityOffIcon className="!w-3 text-gray-500" />
                     </IconButton>
                   </Tooltip>
                 )}
                 {!widget.locked && (
                   <Tooltip title="Remove">
                     <IconButton size="small" color="error" onClick={() => { setWidgetToRemove(widget.id); setConfirmDialogOpen(true); }} sx={{ p: 0.5 }}>
-                      <DeleteIcon sx={{ fontSize: 12 }} />
+                      <DeleteIcon className="!w-3" />
                     </IconButton>
                   </Tooltip>
                 )}
                 <Tooltip title="Drag">
-                  <IconButton size="small" color="primary" sx={{ p: 0.5, cursor: "grab" }} {...attributes} {...listeners}>
-                    <DragIndicatorIcon sx={{ fontSize: 12 }} />
+                  <IconButton size="small" color="success" sx={{ p: 0.5, cursor: "grab" }} {...attributes} {...listeners}>
+                    <DragIndicatorIcon className="!w-3" />
                   </IconButton>
                 </Tooltip>
               </>
@@ -955,12 +1023,12 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="px-2.5 py-2" style={{ opacity: isVisible ? 1 : 0.35 }}>
+        <div className="px-2.5 py-2 flex-1 min-h-0" style={{ opacity: isVisible ? 1 : 0.35 }}>
           {renderWidgetContent(widget)}
         </div>
 
         {widget.actions?.length > 0 && !editingMode && !hasError && (
-          <div className="flex flex-wrap gap-1 border-t border-gray-100 px-2.5 py-1.5">
+          <div className="flex flex-wrap gap-1 border-t border-gray-200 px-2.5 py-1.5">
             {widget.actions.slice(0, 3).map((action, idx) => (
               <button
                 key={idx}
@@ -970,6 +1038,23 @@ export default function Home() {
                 {action.label}
               </button>
             ))}
+          </div>
+        )}
+        {editingMode && (
+          <div
+            onPointerDown={onResizeStart}
+            title="Drag to resize"
+            style={{
+              position: "absolute",
+              right: 2, bottom: 2,
+              width: 14, height: 14,
+              cursor: "nwse-resize",
+              color: "#9ca3af",
+              fontSize: 12, lineHeight: "14px", textAlign: "center",
+              userSelect: "none",
+            }}
+          >
+            ⤡
           </div>
         )}
       </div>
@@ -1109,13 +1194,13 @@ export default function Home() {
 
       {/* ── CONTEXT STRIP ────────────────────────────────────────── */}
       {!isPayrollAnalytics && !isAnalytics && dashboardData?.context && Object.keys(dashboardData.context).length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-blue-100 bg-blue-50/40 px-3 py-1.5 text-[10px] text-gray-600">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-blue-500 bg-blue-50/10 px-3 py-1.5 text-[10px] text-gray-600">
           <AssessmentIcon sx={{ fontSize: 12, color: "#3b82f6" }} />
           <span className="font-semibold text-blue-700">Context:</span>
           {preferences?.usingRoleDefault && <Chip label="Default Layout" size="small" color="info" variant="outlined" sx={{ height: 16, fontSize: "0.55rem" }} />}
           {!preferences?.usingRoleDefault && preferences && <Chip label="Customized" size="small" color="warning" variant="outlined" sx={{ height: 16, fontSize: "0.55rem" }} />}
           {Object.entries(dashboardData.context).map(([key, value]) => (
-            <Chip key={key} label={`${key}: ${safeDisplayValue(value)}`} size="small" variant="outlined" sx={{ height: 16, fontSize: "0.55rem" }} />
+            <Chip key={key} label={`${key}: ${safeDisplayValue(value)}`} size="small" variant="outlined" className="text-gray-800" sx={{ height: 16, fontSize: "0.55rem" }} />
           ))}
         </div>
       )}
@@ -1154,10 +1239,10 @@ export default function Home() {
       {/* ── EDIT MODE FOOTER ─────────────────────────────────────── */}
       {editingMode && !isPayrollAnalytics && (
         <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-sm">
-          <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setAddWidgetDialogOpen(true)} className="!text-[10px]">
+          <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setAddWidgetDialogOpen(true)} className="!text-[10px] !bg-primary">
             Add Widget
           </Button>
-          <Button size="small" variant="outlined" color="info" startIcon={<RestoreIcon />} onClick={handleResetPreferences} className="!text-[10px]">
+          <Button size="small" variant="outlined" color="info" startIcon={<RestoreIcon />} onClick={handleResetPreferences} className="!text-[10px] !text-gray-800 !border-gray-200">
             Reset to Default
           </Button>
         </div>
@@ -1165,8 +1250,8 @@ export default function Home() {
 
       {/* ── RECENT ACTIVITY ──────────────────────────────────────── */}
       {!isPayrollAnalytics && !isAnalytics && (
-        <div className="rounded-lg border border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-gray-100 px-3 py-1.5">
+        <div className="rounded-lg border border-gray-200 bg-white shadow-sm !mb-4">
+          <div className="flex items-center justify-between border-b border-gray-200 px-3 py-1.5">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Recent Activity</div>
             <button
               onClick={() => navigate("/leaves/my-requests")}
@@ -1240,7 +1325,7 @@ export default function Home() {
           <div className="text-[11px] text-gray-600">Are you sure you want to remove this widget?</div>
         </DialogContent>
         <DialogActions className="border-t border-gray-200 !p-2">
-          <Button size="small" variant="outlined" onClick={() => setConfirmDialogOpen(false)} className="!text-[10px]">Cancel</Button>
+          <Button size="small" variant="outlined" onClick={() => setConfirmDialogOpen(false)} className="!text-[10px] !text-gray-800 !border-gray-200">Cancel</Button>
           <Button size="small" variant="contained" color="error" onClick={() => widgetToRemove && handleRemoveWidget(widgetToRemove)} className="!text-[10px]">Remove</Button>
         </DialogActions>
       </Dialog>
@@ -1290,7 +1375,7 @@ export default function Home() {
                 </Table>
               </TableContainer>
               {drilldownData.totals && Object.keys(drilldownData.totals).length > 0 && (
-                <div className="mt-2 rounded-md border border-gray-100 bg-gray-50 px-2 py-1.5">
+                <div className="mt-2 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5">
                   <div className="mb-1 text-[10px] font-semibold text-gray-600">Totals</div>
                   <div className="flex flex-wrap gap-1">
                     {Object.entries(drilldownData.totals).map(([key, value]) => (

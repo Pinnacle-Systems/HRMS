@@ -27,7 +27,7 @@ import {
   Payments as BanknoteIcon,
 } from "@mui/icons-material";
 import { useUI } from "../../context/Snackbar";
-import { payrollService } from "../../services/modules/payrollServices/payroll";
+import { payrollService } from "../../services/modules/payroll-services/payroll";
 import { useEffect, useState } from "react";
 import { formatCurrency, type DashboardData } from "./const";
 import { useNavigate } from "react-router-dom";

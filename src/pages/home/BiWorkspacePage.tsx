@@ -84,12 +84,12 @@ import dayjs from "dayjs";
 import type { TabPanelProps } from "../employees/type";
 import { getRowColor } from "../const";
 import { formatDate } from "../leave/leaveFormatters";
-import { DashboardBuilderFull } from "./dashboardBuiler";
+import { DashboardBuilderFull } from "./DashboardBuiler";
 import type { QueryJson, QuerySet } from "./const";
 import { apiService } from "../../services";
 import { useNavigate, useParams } from "react-router-dom";
 // ✅ FIXED: Missing import for the Power BI canvas tab
-import PowerBIStyleWorkspace from "./powerBI";
+import PowerBIStyleWorkspace from "./PowerBI";
 
 // ============ Utility Functions ============
 

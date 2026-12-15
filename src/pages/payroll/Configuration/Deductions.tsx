@@ -60,10 +60,10 @@ import {
   type EmployeeDeduction,
   type EmployeeDeductionOverview,
   type EmployeeDeductionQuery,
-} from "../../../services/modules/payrollServices/deductions";
+} from "../../../services/modules/payroll-services/deductions";
 import { useUI } from "../../../context/Snackbar";
 import { useNavigate, useParams } from "react-router-dom";
-import { EmployeeSelector } from "../../../components/PolicyManagement/Common/EmployeeSelector";
+import { EmployeeSelector } from "../../../components/policy-management/common/EmployeeSelector";
 import { dialogsx } from "../../../const";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";

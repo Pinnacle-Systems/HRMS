@@ -24,7 +24,7 @@ import {
     type EmployeeRevision,
     type RevisionReason,
     type RevisionTemplate,
-} from "../../../services/modules/payrollServices/salaryRevision";
+} from "../../../services/modules/payroll-services/salaryRevision";
 import {
     calculateIncrement,
     distributeAcrossComponents,

@@ -20,7 +20,7 @@ import { formatDate } from "../../../utils/dateFormatter";
 import {
     salaryRevisionService,
     type SalaryRevision,
-} from "../../../services/modules/payrollServices/salaryRevision";
+} from "../../../services/modules/payroll-services/salaryRevision";
 import { statusColor } from "../const";
 import { getRowColor } from "../../const";
 import { ArrowLeftIcon } from "@mui/x-date-pickers";

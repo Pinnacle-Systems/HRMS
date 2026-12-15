@@ -28,8 +28,8 @@ import {
   PictureAsPdfOutlined as PdfIcon,
 } from "@mui/icons-material";
 import { formatCurrency, getApiStatus, PROFESSIONAL_PALETTE, shortenHeader } from "../const";
-import { assignmentService } from "../../../services/modules/payrollServices/salaryAssignments";
-import { salaryStructureService } from "../../../services/modules/payrollServices/salarystructure";
+import { assignmentService } from "../../../services/modules/payroll-services/salaryAssignments";
+import { salaryStructureService } from "../../../services/modules/payroll-services/salarystructure";
 import { useUI } from "../../../context/Snackbar";
 import { dialogSx, dialogsx, formatName, selectSx } from "../../../const";
 import { getRowColor } from "../../const";

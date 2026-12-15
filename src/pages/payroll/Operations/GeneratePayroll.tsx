@@ -46,9 +46,9 @@ import { useUI } from "../../../context/Snackbar";
 import {
     periodsService,
     type Period,
-} from "../../../services/modules/payrollServices/period";
+} from "../../../services/modules/payroll-services/period";
 import { employeeService } from "../../../services/modules/employees";
-import { payrollRunsService } from "../../../services/modules/payrollServices/payrollRuns";
+import { payrollRunsService } from "../../../services/modules/payroll-services/payrollRuns";
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import dayjs from "dayjs";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";

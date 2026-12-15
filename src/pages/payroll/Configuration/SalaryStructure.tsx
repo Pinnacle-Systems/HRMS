@@ -52,11 +52,11 @@ import {
   Info as InfoIcon,
 } from "@mui/icons-material";
 import { calcLabel, formatCurrency, STATUS_CHIP_OPTIONS, statusConfig, steps } from "../const";
-import { salaryStructureService } from "../../../services/modules/payrollServices/salarystructure";
+import { salaryStructureService } from "../../../services/modules/payroll-services/salarystructure";
 import { useUI } from "../../../context/Snackbar";
 import { getRowColor } from "../../const";
 import { formatDate } from "../../leave/leaveFormatters";
-import type { StructureItem } from "../../../services/modules/payrollServices/masters";
+import type { StructureItem } from "../../../services/modules/payroll-services/masters";
 import { useNavigate, useParams } from "react-router-dom";
 import { categoryService } from "../../../services/modules/category";
 

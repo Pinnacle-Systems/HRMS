@@ -39,7 +39,7 @@ import { useNavigate } from "react-router-dom";
 import { PermissionGuard } from "../../../auth/PermissionGuard";
 import { PERMISSIONS } from "../../../auth/Permissions";
 import { formatCurrency } from "../const";
-import { payrollRunsService } from "../../../services/modules/payrollServices/payrollRuns";
+import { payrollRunsService } from "../../../services/modules/payroll-services/payrollRuns";
 import { useUI } from "../../../context/Snackbar";
 import { selectSx } from "../../../const";
 import { formatDate } from "../../leave/leaveFormatters";

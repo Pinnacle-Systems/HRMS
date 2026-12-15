@@ -9,11 +9,11 @@ import {
   type BulkUploadResponse,
   type EmployeeSummaryResponse,
   type EmployeeStatsSummary,
-} from "../../services/modules/employees";
-import { departmentService } from "../../services/modules/department";
-import { categoryService } from "../../services/modules/category";
-import { useUI } from "../../context/Snackbar";
-import { GlobalPagination } from "../../components/GlobalPagination";
+} from "../../services/modules/employees.ts";
+import { departmentService } from "../../services/modules/department.ts";
+import { categoryService } from "../../services/modules/category.ts";
+import { useUI } from "../../context/Snackbar.tsx";
+import { GlobalPagination } from "../../components/GlobalPagination.tsx";
 import FilterPopup from "../../components/FilterPopup.tsx";
 import {
   type Branches,
@@ -21,7 +21,7 @@ import {
   type Designation,
   type Employee,
   type SubDepartment,
-} from "./type";
+} from "./type.ts";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
@@ -36,16 +36,16 @@ import {
   stickyHeaderLeftOffsetSx,
   stickyHeaderLeftSx,
   stickyHeaderRightSx,
-} from "../const";
+} from "../const.ts";
 import { useNavigate } from "react-router-dom";
-import { branchService } from "../../services/modules/branch";
-import { formatDate } from "../../utils/dateFormatter";
+import { branchService } from "../../services/modules/branch.ts";
+import { formatDate } from "../../utils/dateFormatter.ts";
 import type { FilterConfig } from "../../types/filter.ts";
-import { operatorLabels } from "../../types/filterOperators";
+import { operatorLabels } from "../../types/filterOperators.ts";
 import {
   getEmployeeFilterFields,
   serializeEmployeeFilters,
-} from "./employeeFilterConfig";
+} from "./EmployeeFilterConfig.ts";
 import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
 import type { Category } from "../../services/modules/shifts.ts";
 import {

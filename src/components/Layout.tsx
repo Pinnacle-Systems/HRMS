@@ -565,6 +565,12 @@ export default function Layout() {
       permissions: [],
     },
     {
+      text: "Bonus Entry",
+      path: "/payroll/bonuses",
+      icon: <AttachMoney className="!w-4" />,
+      permissions: [],
+    },
+    {
       text: "Generate Payroll",
       path: "/payroll/generate",
       icon: <WorkOutlineOutlined className="!w-4" />,
@@ -726,7 +732,7 @@ export default function Layout() {
         ...(user?.roles.includes("ADMIN")
           ? [{ text: "Leave Settings", path: "/leaves/admin/leave-types" }]
           : []),
-        ...(user?.roles.some((role) => ["EMPLOYEE","MANAGER", "HR", "ADMIN"].includes(role))
+        ...(user?.roles.some((role) => ["EMPLOYEE", "MANAGER", "HR", "ADMIN"].includes(role))
           ? [{ text: "Permission Requests", path: "/leaves/permission-requests" }]
           : []),
       ],

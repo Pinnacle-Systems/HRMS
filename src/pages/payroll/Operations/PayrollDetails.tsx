@@ -24,7 +24,7 @@ import {
   LocalHospital as HospitalIcon,
 } from "@mui/icons-material";
 import { formatCurrency } from "../const";
-import { payrollRunsService } from "../../../services/modules/payrollServices/payrollRuns";
+import { payrollRunsService } from "../../../services/modules/payroll-services/payrollRuns";
 import { useUI } from "../../../context/Snackbar";
 import { getRowColor } from "../../const";
 import { GlobalPagination } from "../../../components/GlobalPagination";

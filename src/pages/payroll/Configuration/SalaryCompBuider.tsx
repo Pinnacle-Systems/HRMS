@@ -46,7 +46,7 @@ import {
   CheckCircle as CheckCircleIcon,
   Error as ErrorIcon,
 } from "@mui/icons-material";
-import { salaryComponentsService, type SalaryComponent } from "../../../services/modules/payrollServices/components";
+import { salaryComponentsService, type SalaryComponent } from "../../../services/modules/payroll-services/components";
 import { useUI } from "../../../context/Snackbar";
 import { getRowColor, handleEnterAsTab } from "../../const";
 import { calcLabel, typeConfig } from "../const";

@@ -33,13 +33,13 @@ import {
 } from '@mui/icons-material';
 import { useParams, useNavigate } from 'react-router-dom';
 import type { PolicyDefinition, PolicyVersion, PolicyAssignment, PolicyAuditLog } from '../../types/policy';
-import { PolicyPreviewSimulator } from '../../components/PolicyManagement/PolicyPreviewSimulator';
+import { PolicyPreviewSimulator } from '../../components/policy-management/PolicyPreviewSimulator';
 import { useUI } from '../../context/Snackbar';
 import { policyService } from '../../services';
 import { formatDate, formatDateTime } from '../../utils/dateFormatter';
 import { getStatusColor } from './const';
 import { getRowColor } from '../const';
-import ConfigurationViewer from '../../components/PolicyManagement/ConfigurationViewer';
+import ConfigurationViewer from '../../components/policy-management/ConfigurationViewer';
 
 export default function PolicyDetails() {
   const { id, tab: tabPath } = useParams<{ id: string; tab?: string }>();

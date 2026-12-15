@@ -17,100 +17,101 @@ import { PERMISSIONS } from '../auth/Permissions.ts';
 import BranchFiscalYearSelectPage from "../pages/auth/BranchFYSelect.tsx";
 import WorkspaceGuard from "../auth/workSpaceGuard.tsx";
 import type { AppRole, Permission } from "../auth/authTypes.ts";
-import PayrollDashboard from "../pages/payroll/payroll.tsx";
-import EditRevision from "../pages/payroll/Operations/EditRevision.tsx";
+import PayrollDashboard from "../pages/payroll/Payroll.tsx";
+import EditRevision from "../pages/payroll/operations/EditRevision.tsx";
+import BonusEntryPage from "../pages/payroll/operations/BonusEntry.tsx";
 
 // Lazy imports (keeping your existing imports)
-const Employees = lazy(() => import("../pages/employees/employeeManagement"));
-const ForgotPassword = lazy(() => import("../pages/auth/ForgotPassword/ForgotPassword"));
-const Home = lazy(() => import("../pages/home/home"));
-const EmployeeHome = lazy(() => import("../pages/home/employeeHome"));
+const Employees = lazy(() => import("../pages/employees/EmployeeManagement.tsx"));
+const ForgotPassword = lazy(() => import("../pages/auth/forgot-password/ForgotPassword.tsx"));
+const Home = lazy(() => import("../pages/home/Home.tsx"));
+const EmployeeHome = lazy(() => import("../pages/home/EmployeeHome.tsx"));
 const BIWorkspacePage = lazy(() => import("../pages/home/BiWorkspacePage.tsx"));
-const ApplyLeavePage = lazy(() => import("../pages/leave/EmployeeComponents/ApplyLeavePage"));
+const ApplyLeavePage = lazy(() => import("../pages/leave/employee-components/ApplyLeavePage.tsx"));
 const PermissionRequestPage = lazy(() => import("../pages/permission/PermissionRequestPage"));
-const CompOffsPage = lazy(() => import("../pages/leave/EmployeeComponents/CompOffsPage"));
-const HolidayCalendarPage = lazy(() => import("../pages/leave/EmployeeComponents/HolidayCalendarPage"));
+const CompOffsPage = lazy(() => import("../pages/leave/employee-components/CompOffsPage.tsx"));
+const HolidayCalendarPage = lazy(() => import("../pages/leave/employee-components/HolidayCalendarPage.tsx"));
 const LeavePlaceholderPage = lazy(() => import("../pages/leave/LeavePlaceholderPage"));
-const ManagerLeaveApprovalsPage = lazy(() => import("../pages/leave/ManagerComponents/ManagerLeaveApprovalsPage"));
-const MyLeaveDashboard = lazy(() => import("../pages/leave/EmployeeComponents/MyLeaveDashboard"));
-const MyLeaveRequestsPage = lazy(() => import("../pages/leave/EmployeeComponents/MyLeaveRequestsPage"));
-const UpcomingEventsPage = lazy(() => import("../pages/leave/HrComponents/UpcomingEventsPage"));
-const TeamCalendarPage = lazy(() => import("../pages/leave/ManagerComponents/TeamCalendarPage"));
-const TeamSummaryPage = lazy(() => import("../pages/leave/ManagerComponents/TeamSummaryPage"));
-const HrLeaveRequestsPage = lazy(() => import("../pages/leave//HrComponents/HrLeaveRequestsPage"));
-const HrLeaveBalancesPage = lazy(() => import("../pages/leave/HrComponents/HrLeaveBalancesPage"));
-const HrLeaveAdjustmentsPage = lazy(() => import("../pages/leave/HrComponents/HrLeaveAdjustmentsPage"));
-const HrLopReviewPage = lazy(() => import("../pages/leave/HrComponents/HrLopReviewPage"));
-const HrPayrollInputsPage = lazy(() => import("../pages/payroll/Operations/HrPayrollInputsPage"));
-const HrLeaveReportsPage = lazy(() => import("../pages/leave/HrComponents/HrLeaveReportsPage"));
-const AdminLeaveTypesPage = lazy(() => import("../pages/leave/AdminComponents/AdminLeaveTypesPage"));
-const AdminLeavePoliciesPage = lazy(() => import("../pages/leave/AdminComponents/AdminLeavePoliciesPage"));
-const AdminHolidayCalendarsPage = lazy(() => import("../pages/leave/AdminComponents/AdminHolidayCalendarsPage"));
-const AdminWorkCalendarsPage = lazy(() => import("../pages/leave/AdminComponents/AdminWorkCalendarsPage"));
-const AdminWorkflowsPage = lazy(() => import("../pages/leave/AdminComponents/AdminWorkflowsPage"));
-const Login = lazy(() => import("../pages/auth/Login/Login"));
-const Signup = lazy(() => import("../pages/auth/signUp.tsx"));
+const ManagerLeaveApprovalsPage = lazy(() => import("../pages/leave/manager-components/ManagerLeaveApprovalsPage.tsx"));
+const MyLeaveDashboard = lazy(() => import("../pages/leave/employee-components/MyLeaveDashboard.tsx"));
+const MyLeaveRequestsPage = lazy(() => import("../pages/leave/employee-components/MyLeaveRequestsPage.tsx"));
+const UpcomingEventsPage = lazy(() => import("../pages/leave/hr-components/UpcomingEventsPage.tsx"));
+const TeamCalendarPage = lazy(() => import("../pages/leave/manager-components/TeamCalendarPage.tsx"));
+const TeamSummaryPage = lazy(() => import("../pages/leave/manager-components/TeamSummaryPage.tsx"));
+const HrLeaveRequestsPage = lazy(() => import("../pages/leave/hr-components/HrLeaveRequestsPage.tsx"));
+const HrLeaveBalancesPage = lazy(() => import("../pages/leave/hr-components/HrLeaveBalancesPage.tsx"));
+const HrLeaveAdjustmentsPage = lazy(() => import("../pages/leave/hr-components/HrLeaveAdjustmentsPage.tsx"));
+const HrLopReviewPage = lazy(() => import("../pages/leave/hr-components/HrLopReviewPage.tsx"));
+const HrPayrollInputsPage = lazy(() => import("../pages/payroll/operations/HrPayrollInputsPage.tsx"));
+const HrLeaveReportsPage = lazy(() => import("../pages/leave/hr-components/HrLeaveReportsPage.tsx"));
+const AdminLeaveTypesPage = lazy(() => import("../pages/leave/admin-components/AdminLeaveTypesPage.tsx"));
+const AdminLeavePoliciesPage = lazy(() => import("../pages/leave/admin-components/AdminLeavePoliciesPage.tsx"));
+const AdminHolidayCalendarsPage = lazy(() => import("../pages/leave/admin-components/AdminHolidayCalendarsPage.tsx"));
+const AdminWorkCalendarsPage = lazy(() => import("../pages/leave/admin-components/AdminWorkCalendarsPage.tsx"));
+const AdminWorkflowsPage = lazy(() => import("../pages/leave/admin-components/AdminWorkflowsPage.tsx"));
+const Login = lazy(() => import("../pages/auth/login/Login.tsx"));
+const Signup = lazy(() => import("../pages/auth/SignUp.tsx"));
 const MfaPage = lazy(() => import("../pages/auth/MfaPage"));
-const ResetPassword = lazy(() => import("../pages/auth/ResetPassword/ResetPassword"));
-const Settings = lazy(() => import("../pages/settings/settings"));
+const ResetPassword = lazy(() => import("../pages/auth/reset-password/ResetPassword.tsx"));
+const Settings = lazy(() => import("../pages/settings/Settings.tsx"));
 const TenantSelectPage = lazy(() => import("../pages/auth/TenantSelectPage"));
 const UnauthorizedPage = lazy(() => import("../pages/UnauthorizedPage"));
-const VerifyOTP = lazy(() => import("../pages/auth/VerifyOTP/otp"));
-const PasswordConfig = lazy(() => import("../pages/settings/general/passwordConfig"));
-const ApprovalWorkflowSettings = lazy(() => import("../pages/settings/general/approvalWorkflow/approvalWorkflowHome"));
-const CompanySettings = lazy(() => import("../pages/settings/general/companySettings"));
-const Profile = lazy(() => import("../pages/myProfile/myprofile"));
-const BranchSettings = lazy(() => import("../pages/settings/general/branchSettings"));
-const DepartmentSettings = lazy(() => import("../pages/settings/employee/depSettings"));
-const CategoryItems = lazy(() => import("../pages/settings/employee/categoryItems"));
-const CategorySettings = lazy(() => import("../pages/settings/employee/otherCategory"));
-const EmployeeDetails = lazy(() => import("../pages/employees/employeeDetails"));
-const OnBoardingProcess = lazy(() => import("../pages/settings/employee/onBoardingProcess/onboard"));
-const Documentation = lazy(() => import("../pages/Documentation/doc.tsx"));
-const ShiftSettings = lazy(() => import("../pages/attendance/shiftSettings/shiftSettings"));
-const AttendanceReports = lazy(() => import("../pages/attendance/attendanceReport"));
+const VerifyOTP = lazy(() => import("../pages/auth/verify-otp/otp.tsx"));
+const PasswordConfig = lazy(() => import("../pages/settings/general/PasswordConfig.tsx"));
+const ApprovalWorkflowSettings = lazy(() => import("../pages/settings/general/approval-workflow/ApprovalWorkflowHome.tsx"));
+const CompanySettings = lazy(() => import("../pages/settings/general/CompanySettings.tsx"));
+const Profile = lazy(() => import("../pages/my-profile/MyProfile.tsx"));
+const BranchSettings = lazy(() => import("../pages/settings/general/BranchSettings.tsx"));
+const DepartmentSettings = lazy(() => import("../pages/settings/employee/DepSettings.tsx"));
+const CategoryItems = lazy(() => import("../pages/settings/employee/CategoryItems.tsx"));
+const CategorySettings = lazy(() => import("../pages/settings/employee/OtherCategory.tsx"));
+const EmployeeDetails = lazy(() => import("../pages/employees/EmployeeDetails.tsx"));
+const OnBoardingProcess = lazy(() => import("../pages/settings/employee/onboarding-process/Onboard.tsx"));
+const Documentation = lazy(() => import("../pages/documentation/DocFile.tsx"));
+const ShiftSettings = lazy(() => import("../pages/attendance/shift-settings/ShiftSettings.tsx"));
+const AttendanceReports = lazy(() => import("../pages/attendance/AttendanceReport.tsx"));
 const PolicyDashboard = lazy(() => import("../pages/policies/PolicyDashboard"));
 const CreatePolicy = lazy(() => import("../pages/policies/CreatePolicy"));
 const EditPolicy = lazy(() => import("../pages/policies/EditPolicy"));
 const PolicyDetails = lazy(() => import("../pages/policies/PolicyDetails"));
 const PolicySimulator = lazy(() => import("../pages/policies/PolicySimulator"));
 const PolicyReports = lazy(() => import("../pages/policies/PolicyReports"));
-const AuditLogs = lazy(() => import("../pages/settings/general/auditLogs"));
-const AllowanceComponents = lazy(() => import("../pages/settings/policy/allowanceComponents"));
-const DeductionComponents = lazy(() => import("../pages/settings/policy/deductionComponents"));
-const ExpenseCategory = lazy(() => import("../pages/settings/policy/expenseCategory"));
-const AttendanceOverview = lazy(() => import("../pages/attendance/attendanceOverview"));
-const AttendanceManagement = lazy(() => import("../pages/attendance/attendanceManagement"));
-const AttendanceProcessing = lazy(() => import("../pages/attendance/attendanceProcessing"));
-const AttendanceRecords = lazy(() => import("../pages/attendance/attendanceRecords"));
+const AuditLogs = lazy(() => import("../pages/settings/general/AuditLogs.tsx"));
+const AllowanceComponents = lazy(() => import("../pages/settings/policy/AllowanceComponents.tsx"));
+const DeductionComponents = lazy(() => import("../pages/settings/policy/DeductionComponents.tsx"));
+const ExpenseCategory = lazy(() => import("../pages/settings/policy/ExpenseCategory.tsx"));
+const AttendanceOverview = lazy(() => import("../pages/attendance/attendance-overview/index.tsx"));
+const AttendanceManagement = lazy(() => import("../pages/attendance/attendance-management/index.tsx"));
+const AttendanceProcessing = lazy(() => import("../pages/attendance/attendance-processing/index.tsx"));
+const AttendanceRecords = lazy(() => import("../pages/attendance/attendance-records/index.tsx"));
 const MfaSetupPage = lazy(() => import("../pages/auth/MfaSetupPage.tsx"));
-const PayrollRuns = lazy(() => import("../pages/payroll/Operations/PayrollRuns.tsx"));
-const GeneratePayroll = lazy(() => import("../pages/payroll/Operations/GeneratePayroll"));
-const PayrollDetails = lazy(() => import("../pages/payroll/Operations/PayrollDetails.tsx"));
-const EmployeePayslips = lazy(() => import("../pages/payroll/Operations/EmployeePayslips.tsx"));
-const EmployeePayslip = lazy(() => import("../pages/payroll/Operations/EmployeePayslip.tsx"));
-const EmployeeSalaryView = lazy(() => import("../pages/payroll/Operations/EmployeeView.tsx"));
-const SalaryComponentBuilder = lazy(() => import("../pages/payroll/Configuration/SalaryCompBuider.tsx"));
-const SalaryStructureTemplate = lazy(() => import("../pages/payroll/Configuration/SalaryStructure.tsx"));
-const AssignSalaryStructure = lazy(() => import("../pages/payroll/Configuration/AssignSalary.tsx"));
-const DeductionConfiguration = lazy(() => import("../pages/payroll/Configuration/Deductions.tsx"));
-const PayrollPeriodConfig = lazy(() => import("../pages/payroll/Configuration/PayrollPeriod.tsx"));
-const LoanAdvanceRequestPage = lazy(() => import("../pages/payroll/AdvancedFeature/LoanAdvanceRequestPage.tsx"));
-const StatutoryCompliance = lazy(() => import("../pages/payroll/AdvancedFeature/StatutoryCompliance.tsx"));
-const BankAdvice = lazy(() => import("../pages/payroll/AdvancedFeature/BankAdvice.tsx"));
-const PayrollSettings = lazy(() => import("../pages/settings/payroll/payrollSettings.tsx"));
-const PayrollReports = lazy(() => import("../pages/payroll/AdvancedFeature/PayrollReports.tsx"));
-const PayrollAudit = lazy(() => import("../pages/payroll/AdvancedFeature/PayrolAudit.tsx"));
-const EmployeePortal = lazy(() => import("../pages/payroll/AdvancedFeature/EmployeePortal"));
+const PayrollRuns = lazy(() => import("../pages/payroll/operations/PayrollRuns.tsx"));
+const GeneratePayroll = lazy(() => import("../pages/payroll/operations/GeneratePayroll.tsx"));
+const PayrollDetails = lazy(() => import("../pages/payroll/operations/PayrollDetails.tsx"));
+const EmployeePayslips = lazy(() => import("../pages/payroll/operations/EmployeePayslips.tsx"));
+const EmployeePayslip = lazy(() => import("../pages/payroll/operations/EmployeePayslip.tsx"));
+const EmployeeSalaryView = lazy(() => import("../pages/payroll/operations/EmployeeView.tsx"));
+const SalaryComponentBuilder = lazy(() => import("../pages/payroll/configuration/SalaryCompBuider.tsx"));
+const SalaryStructureTemplate = lazy(() => import("../pages/payroll/configuration/SalaryStructure.tsx"));
+const AssignSalaryStructure = lazy(() => import("../pages/payroll/configuration/AssignSalary.tsx"));
+const DeductionConfiguration = lazy(() => import("../pages/payroll/configuration/Deductions.tsx"));
+const PayrollPeriodConfig = lazy(() => import("../pages/payroll/configuration/PayrollPeriod.tsx"));
+const LoanAdvanceRequestPage = lazy(() => import("../pages/payroll/advanced-feature/LoanAdvanceRequestPage.tsx"));
+const StatutoryCompliance = lazy(() => import("../pages/payroll/advanced-feature/StatutoryCompliance.tsx"));
+const BankAdvice = lazy(() => import("../pages/payroll/advanced-feature/BankAdvice.tsx"));
+const PayrollSettings = lazy(() => import("../pages/settings/payroll/PayrollSettings.tsx"));
+const PayrollReports = lazy(() => import("../pages/payroll/advanced-feature/PayrollReports.tsx"));
+const PayrollAudit = lazy(() => import("../pages/payroll/advanced-feature/PayrolAudit.tsx"));
+const EmployeePortal = lazy(() => import("../pages/payroll/advanced-feature/EmployeePortal.tsx"));
 const SubscriptionBillingPage = lazy(() => import("../pages/subscription/SubscriptionBillingPage"));
-const UserManagement = lazy(() => import("../pages/userManagement/userMangement"));
-const MusterSettings = lazy(() => import("../pages/settings/attendance/musterSettings.tsx"));
-const SalaryRevisionList = lazy(() => import("../pages/payroll/Operations/SalaryRevisionList"));
-const CreateRevision = lazy(() => import("../pages/payroll/Operations/CreateRevision"));
-const RevisionDetails = lazy(() => import("../pages/payroll/Operations/RevisionDetails"));
-const IncrementLetter = lazy(() => import("../pages/payroll/Operations/IncrementLetter"));
-const RevisionTemplates = lazy(() => import("../pages/payroll/Configuration/RevisionTemplates"));
-const SalaryHistory = lazy(() => import("../pages/payroll/AdvancedFeature/SalaryHistory"));
+const UserManagement = lazy(() => import("../pages/user-management/UserMangement.tsx"));
+const MusterSettings = lazy(() => import("../pages/settings/attendance/MusterSettings.tsx"));
+const SalaryRevisionList = lazy(() => import("../pages/payroll/operations/SalaryRevisionList.tsx"));
+const CreateRevision = lazy(() => import("../pages/payroll/operations/CreateRevision.tsx"));
+const RevisionDetails = lazy(() => import("../pages/payroll/operations/RevisionDetails.tsx"));
+const IncrementLetter = lazy(() => import("../pages/payroll/operations/IncrementLetter.tsx"));
+const RevisionTemplates = lazy(() => import("../pages/payroll/configuration/RevisionTemplates.tsx"));
+const SalaryHistory = lazy(() => import("../pages/payroll/advanced-feature/SalaryHistory.tsx"));
 
 // ============================================================================
 // ROUTE CONFIGURATION - Single Source of Truth
@@ -367,6 +368,13 @@ const routeConfigs: RouteConfig[] = [
   {
     path: "payroll/generate",
     element: <GeneratePayroll />,
+    allowedRoles: ["ADMIN", "HR"],
+    requiredPermissions: [PERMISSIONS.PAYROLL_WRITE],
+    requiresWorkspace: true,
+  },
+  {
+    path: "payroll/bonuses",
+    element: <BonusEntryPage />,
     allowedRoles: ["ADMIN", "HR"],
     requiredPermissions: [PERMISSIONS.PAYROLL_WRITE],
     requiresWorkspace: true,
