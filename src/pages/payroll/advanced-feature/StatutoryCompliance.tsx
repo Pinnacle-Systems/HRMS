@@ -485,7 +485,7 @@ export default function StatutoryCompliance() {
   return (
     <div className="bg-white-50">
       {/* Header */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 600 }}>
             Statutory Compliance
@@ -514,7 +514,7 @@ export default function StatutoryCompliance() {
           </Button>
           <Button
             variant="contained"
-            className="!bg-primary"
+            color="success"
             startIcon={<DownloadIcon fontSize="small" />}
             onClick={handleGenerateReport}
             sx={{ textTransform: "none" }}
@@ -524,7 +524,7 @@ export default function StatutoryCompliance() {
         </Stack>
       </Box>
 
-      <Card sx={{ mb: 3, borderRadius: 2, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }} className="bg-white">
+      <Card sx={{ mb: 2, borderRadius: 2, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }} className="bg-white">
         <CardContent>
           <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }} className="text-gray-800">
             Statutory Reports
@@ -636,7 +636,7 @@ export default function StatutoryCompliance() {
             <Grid size={{ xs: 12, sm: "auto" }}>
               <Button
                 variant="contained"
-                className="!bg-primary"
+               color="success"
                 startIcon={<DownloadIcon fontSize="small" />}
                 onClick={handleGenerateStatutoryReport}
                 disabled={reportOptionsLoading && reportType === "time-card"}
@@ -650,7 +650,7 @@ export default function StatutoryCompliance() {
       </Card>
 
       {/* Compliance Stats */}
-      <Grid container spacing={3} sx={{ mb: 2 }}>
+      <Grid container spacing={2} sx={{ mb: 1 }}>
         {[
           { label: "Compliant", value: overview?.summary?.compliant || 0, color: "#10b981" },
           { label: "Pending", value: overview?.summary?.pending || 0, color: "#f59e0b" },

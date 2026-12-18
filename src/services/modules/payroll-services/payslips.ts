@@ -74,9 +74,17 @@ export const payslipsService = {
     return apiService.get(API_ENDPOINTS.PAYROLL.PAYSLIPS.VIEW_PAYSLIP(id));
   },
 
-  async downloadPayslip(id: string) {
-    return apiService.get(API_ENDPOINTS.PAYROLL.PAYSLIPS.DOWNLOAD(id));
-  },
+  async downloadPayslip(
+  id: string,
+  params?: { layout?: "full" | "half"; lang?: string }
+) {
+  return apiService.get(API_ENDPOINTS.PAYROLL.PAYSLIPS.DOWNLOAD(id), {
+    params: {
+      ...(params?.layout ? { layout: params.layout } : {}),
+      ...(params?.lang ? { lang: params.lang } : {}),
+    },
+  });
+},
 
   async getPayslipSummary(params: { year: number; month: number }) {
     return apiService.get(API_ENDPOINTS.PAYROLL.PAYSLIPS.SUMMARY, { params });

@@ -15,6 +15,7 @@ export type RevisionReason =
   | "MARKET_CORRECTION"
   | "RETENTION"
   | "OTHER"
+  | "PROBATION_CONFIRMATION"
   | "PERFORMANCE";
 
 export type RevisionTemplateType = "PERCENT" | "FLAT" | "SLAB" | "CTC_BASED";

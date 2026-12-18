@@ -90,6 +90,28 @@ export type UpdatePermissionRequestPayload = {
   hours?: number | string;
 };
 
+export type PermissionLimitQuery = {
+  month?: number;
+  year?: number;
+  employeeId?: string;
+};
+
+export type PermissionLimitExceededDto = {
+  employeeId: string;
+  employeeCode?: string;
+  employeeName?: string;
+  month: number;
+  year: number;
+  usedMinutes: number;
+  allowedMinutes: number;
+  excessMinutes: number;
+  usedDays: number;
+  allowedDays: number;
+  excessDays: number;
+  message?: string;
+  memoPath?: string;
+};
+
 type ApiEnvelope<T> = {
   success: boolean;
   message?: string;
@@ -181,5 +203,27 @@ export const permissionRequestService = {
     if (!response.success) {
       throw new Error(response.message || "Could not delete permission request.");
     }
+  },
+
+    async getLimitExceeded(
+    query: PermissionLimitQuery = {},
+  ): Promise<PermissionLimitExceededDto[]> {
+    const response = await apiService.get<ApiEnvelope<PermissionLimitExceededDto[]>>(
+      API_ENDPOINTS.PERMISSION_REQUESTS.LIMIT,
+      { params: query },
+    );
+    return unwrap(response);
+  },
+
+  async downloadLimitMemo(
+    employeeId: string,
+    query: Pick<PermissionLimitQuery, "month" | "year"> = {},
+    // filename = `permission-limit-memo-${employeeId}.pdf`,
+  ): Promise<void> {
+    await apiService.get(
+      API_ENDPOINTS.PERMISSION_REQUESTS.LIMIT_BY_ID(employeeId),
+      // filename,
+      { params: query },
+    );
   },
 };

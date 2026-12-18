@@ -297,6 +297,7 @@ export const API_ENDPOINTS = {
       `/leaves/${id}/actions/request-clarification`,
     REVOKE: (id: string) => `/leaves/${id}/actions/revoke`,
     FORCE_APPROVE: (id: string) => `/leaves/${id}/actions/force-approve`,
+    DELEGATE: (id: string) => `/leaves/${id}/actions/delegate`,
     CONVERT_TO_LOP: (id: string) => `/leaves/${id}/actions/convert-to-lop`,
     WITHDRAW: (id: string) => `/leaves/${id}/withdraw`,
     // CANCEL_REQUEST: (id: string) => `/leaves/${id}/actions/revoke`,
@@ -348,6 +349,12 @@ export const API_ENDPOINTS = {
       GET_EXPORTS: (id: string) => `/reports/exports/${id}`,
       DOWNLOAD_EXPORT: (id: string) => `/reports/exports/${id}/download`,
       POST_EXPORT: "/reports/exports",
+    },
+    LEAVE_DELEGATION: {
+      BASE: "/leave-delegations",
+      GET_ALL: "/leave-delegations",
+      CREATE: "/leave-delegations",
+      REVOKE: (id: string) => `/leave-delegations/${id}`,
     },
   },
 
@@ -1386,14 +1393,30 @@ export const API_ENDPOINTS = {
       },
     },
     BONUS: {
-      BASE: "/payroll/bonuses",
-      GET_BY_ID: (id: string) => `/payroll/bonuses/${id}`,
-      CREATE: "/payroll/bonuses",
-      UPDATE: (id: string) => `/payroll/bonuses/${id}`,
-      DELETE: (id: string) => `/payroll/bonuses/${id}`,
-      TYPES: "/payroll/bonuses/types",
-      APPROVE: "/payroll/bonuses/approve",
+      BASE: "v1/payroll/bonuses",
+      GET_BY_ID: (id: string) => `v1/payroll/bonuses/${id}`,
+      CREATE: "v1/payroll/bonuses",
+      UPDATE: (id: string) => `v1/payroll/bonuses/${id}`,
+      DELETE: (id: string) => `v1/payroll/bonuses/${id}`,
+      TYPES: "v1/payroll/bonuses/types",
+      APPROVE: "v1/payroll/bonuses/approve",
     },
+    ARREARS: {
+      BASE: "v1/payroll/arrears",
+      GET_BY_ID: (id: string) => `v1/payroll/arrears/${id}`,
+      UPDATE: (id: string) => `v1/payroll/arrears/${id}`,
+      DELETE: (id: string) => `v1/payroll/arrears/${id}`,
+      PENDING: "v1/payroll/arrears/pending",
+      MANUAL: "v1/payroll/arrears/manual",
+      CALCULATE: "v1/payroll/arrears/calculate",
+      APPROVE: "v1/payroll/arrears/approve",
+    },
+    SALARY_HOLD: {
+      BASE: "v1/payroll/salary-holds",
+      PROBATION_ENDING: "v1/payroll/salary-holds/probation-ending",
+      RELEASE: "v1/payroll/salary-holds/release",
+      DELETE: (id: string) => `v1/payroll/salary-holds/${id}`,
+    }
     // EMPLOYEES: {
     //   BASE: "/employees",
     //   GET_ALL: "/employees",
@@ -1413,6 +1436,8 @@ export const API_ENDPOINTS = {
 
   PERMISSION_REQUESTS: {
     BASE: "/permission-requests",
+    LIMIT: "/permission-requests/limit-exceeded",
+    LIMIT_BY_ID: (id: string) => `/permission-requests/limit-exceeded/${id}/memo`,
     MY: "/permission-requests/my",
     BY_ID: (id: string) => `/permission-requests/${id}`,
     SLIP: (id: string) => `/permission-requests/${id}/slip`,
@@ -1468,5 +1493,79 @@ export const API_ENDPOINTS = {
     BY_EMPLOYEE: (employeeId: string) => `/v1/employees/${employeeId}/salary-history`,
     GET_BY_ID: (id: string) => `/v1/salary-history/${id}`,
     BULK: "/v1/payroll/salary-history"
+  },
+
+  COMPLIANCE: {
+    // ============ Rules (Phase 1) ============
+    RULES: {
+      LIST: "/compliance/rules",
+      UPDATE: (id: string) => `/compliance/rules/${id}`,
+      APPROVE: (id: string) => `/compliance/rules/${id}/approve`,
+      HISTORY: (id: string) => `/compliance/rules/${id}/history`,
+    },
+
+    // ============ State tables (Phase 2) ============
+    STATE_RATES: {
+      LIST: "/compliance/state-rates",
+      CREATE: "/compliance/state-rates",
+      UPDATE: (id: string) => `/compliance/state-rates/${id}`,
+      APPROVE: (id: string) => `/compliance/state-rates/${id}/approve`,
+      APPROVE_ALL: "/compliance/state-rates/approve-all",
+      DELETE: (id: string) => `/compliance/state-rates/${id}`,
+    },
+
+    // ============ PF / ESI decisions (Phase 4) ============
+    PF_ESI: {
+      DECISIONS: "/compliance/pf-esi/decisions",
+      DELETE_DECISION: (id: string) => `/compliance/pf-esi/decisions/${id}`,
+    },
+
+    // ============ Statutory form layouts (V219) ============
+    FORMS: {
+      FIELDS: "/compliance/forms/fields",
+      LIST: "/compliance/forms",
+      CREATE: "/compliance/forms",
+      UPDATE: (id: string) => `/compliance/forms/${id}`,
+      APPROVE: (id: string) => `/compliance/forms/${id}/approve`,
+      DELETE: (id: string) => `/compliance/forms/${id}`,
+      EXPORT: "/compliance/forms/export",
+    },
+
+    // ============ Controls & wage payment (Phase 3) ============
+    CONTROLS: {
+      OT_HEADROOM: "/compliance/ot-headroom",
+      OT_POLICY_CHECK: "/compliance/ot-policy-check",
+      DASHBOARD: "/compliance/dashboard",
+      ROSTER_CHECK: "/compliance/roster-check",
+      WAGE_PAYMENT_STATUS: "/compliance/wage-payment-status",
+      WAGE_PAYMENT: "/compliance/wage-payment",
+    },
+
+    // ============ Reports (GET /compliance/reports/<name>) ============
+    REPORTS: {
+      OVERTIME: "/compliance/reports/overtime",
+      OVERTIME_REGISTER: "/compliance/reports/overtime-register",
+      EXCEPTIONS: "/compliance/reports/exceptions",
+      PROFESSIONAL_TAX: "/compliance/reports/professional-tax",
+      PT_RETURN: "/compliance/reports/pt-return",
+      LWF: "/compliance/reports/lwf",
+      DATA_QUALITY: "/compliance/reports/data-quality",
+      PF_ESI_APPLICABILITY: "/compliance/reports/pf-esi-applicability",
+      CASH_REGISTER: "/compliance/reports/cash-register",
+      ROSTER_CHECK: "/compliance/reports/roster-check",
+      SHIFT_ROSTER_PLAN: "/compliance/reports/shift-roster-plan",
+      DEDUCTION_CAP: "/compliance/reports/deduction-cap",
+      EQUAL_PAY: "/compliance/reports/equal-pay",
+      GRATUITY: "/compliance/reports/gratuity",
+      DEDUCTIONS_REGISTER: "/compliance/reports/deductions-register",
+      MINIMUM_WAGE_CHECK: "/compliance/reports/minimum-wage-check",
+      LEAVE_WITH_WAGES: "/compliance/reports/leave-with-wages",
+      LEAVE_ENCASHMENT: "/compliance/reports/leave-encashment",
+      ANNUAL_SUMMARY: "/compliance/reports/annual-summary",
+      BONUS_STATEMENT: "/compliance/reports/bonus-statement",
+      WORKERS_REGISTER: "/compliance/reports/workers-register",
+      ATTENDANCE_MONTHLY: "/compliance/reports/attendance-monthly",
+      ATTENDANCE_DAILY: "/compliance/reports/attendance-daily",
+    },
   },
 };

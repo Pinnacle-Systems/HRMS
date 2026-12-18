@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  Autocomplete,
   Button,
   Dialog,
   DialogActions,
@@ -32,7 +33,6 @@ import { useAuth } from "../../../auth/authContext";
 import { resolveEmployeeIdFromSession } from "../../../auth/sessionIdentity";
 import { leaveService } from "../../../services/modules/leave";
 import type {
-  // LeaveBalance,
   LeaveCalculationResult,
   LeaveRequest,
   LeaveRequestStatus,
@@ -62,16 +62,24 @@ import {
   FolderOutlined,
   GroupOutlined,
   MoreVertOutlined,
+  PersonAddAltOutlined,
 } from "@mui/icons-material";
 import { CalendarIcon, ClockIcon } from "@mui/x-date-pickers";
 import { EmployeeSelector } from "../../../components/policy-management/common/EmployeeSelector";
 import { formatDateTime } from "../../../utils/dateFormatter";
+import { employeeService } from "../../../services/modules/employees";
 
-type ActionKind = "approve" | "reject" | "clarify" | "hrVerify";
+type ActionKind = "approve" | "reject" | "clarify" | "hrVerify" | "delegate";
 type ActionDialogState = {
   kind: ActionKind;
   request: LeaveRequest;
 } | null;
+
+interface EmployeeOption {
+  id: string;
+  label: string;
+  code?: string;
+}
 
 export default function ManagerLeaveApprovalsPage() {
   const { session } = useAuth();
@@ -93,7 +101,6 @@ export default function ManagerLeaveApprovalsPage() {
   const [selectedRequest, setSelectedRequest] = useState<LeaveRequest | null>(
     null,
   );
-  // const [detailBalance, setDetailBalance] = useState<LeaveBalance | null>(null);
   const [detailCalculation, setDetailCalculation] =
     useState<LeaveCalculationResult | null>(null);
   const [teamOverlap, setTeamOverlap] = useState<LeaveRequest[]>([]);
@@ -108,6 +115,31 @@ export default function ManagerLeaveApprovalsPage() {
   const isAdmin = session?.user.roles.includes("ADMIN");
   const [manager, setManager] = useState<any>(null);
   const [auditEntries, setAuditEntries] = useState<any[]>([]);
+
+  // ─── Delegation state ───────────────────────────────────────────────
+  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [delegateEmployeeId, setDelegateEmployeeId] = useState<string>("");
+
+  const loadEmployees = async () => {
+    try {
+      const res: any = await employeeService.getEmployees({
+        includeActive: true,
+        branch: session?.branchId || undefined,
+      });
+      const list = res?.data?.content || res?.data || res || [];
+      setEmployees(
+        Array.isArray(list)
+          ? list.map((e: any) => ({
+              id: e.id,
+              label: e.name,
+              code: e.employeeId,
+            }))
+          : [],
+      );
+    } catch {
+      /* silent — delegation still usable if list empty */
+    }
+  };
 
   const loadRequests = async () => {
     setLoading(true);
@@ -141,13 +173,11 @@ export default function ManagerLeaveApprovalsPage() {
     try {
       const [typeResponse, managerResponse]: any = await Promise.all([
         leaveService.getLeaveTypes({ page: 0, size: 50, sort: "name,ASC" }),
-        leaveService.getMyManagerLeaveApprovals(
-          {
-            page: 0,
-            size: 100,
-            sort: "createdAt,DESC",
-          },
-        ),
+        leaveService.getMyManagerLeaveApprovals({
+          page: 0,
+          size: 100,
+          sort: "createdAt,DESC",
+        }),
       ]);
       setLeaveTypes(typeResponse.data ?? []);
       setAllManagerRequests(managerResponse.data?.content ?? []);
@@ -158,6 +188,7 @@ export default function ManagerLeaveApprovalsPage() {
 
   useEffect(() => {
     loadLookups();
+    loadEmployees();
   }, [currentManagerEmployeeId]);
 
   useEffect(() => {
@@ -194,37 +225,15 @@ export default function ManagerLeaveApprovalsPage() {
     setTeamOverlap(getTeamOverlap(request, allManagerRequests));
 
     try {
-      // Fetch calculation data
       const calculationResponse: any = await leaveService.calculateLeaveDays({
         employeeId: request.employeeId,
         leaveTypeId: request.leaveTypeId,
         fromDate: request.fromDate,
         toDate: request.toDate,
       });
-
-
-      // Set calculation result
       setDetailCalculation(calculationResponse.data ?? null);
-
-      // Optionally fetch balance data if you have the API
-      // try {
-      //   const balanceResponse: any = await leaveService.getEmployeeLeaveBalances(
-      //     request.employeeId
-      //   );
-      //   if (balanceResponse.data?.content) {
-      //     const balance = balanceResponse.data.content.find(
-      //       (b: any) => b.leaveTypeId === request.leaveTypeId,
-      //     );
-      //     setDetailBalance(balance ?? null);
-      //   }
-      // } catch (balanceError) {
-      //   console.error("Failed to load balance:", balanceError);
-      //   setDetailBalance(null);
-      // }
-
     } catch (error) {
       console.error("Failed to load details:", error);
-      // setDetailBalance(null);
       setDetailCalculation(null);
       setAuditEntries([]);
     }
@@ -234,12 +243,16 @@ export default function ManagerLeaveApprovalsPage() {
     setActionDialog({ kind, request });
     setActionComments("");
     setActionError("");
+    setDelegateEmployeeId("");
+    // close any open menu
+    closeActionMenu();
   };
 
   const closeActionDialog = () => {
     setActionDialog(null);
     setActionComments("");
     setActionError("");
+    setDelegateEmployeeId("");
   };
 
   const handleHrVerification = async (request: LeaveRequest) => {
@@ -252,7 +265,18 @@ export default function ManagerLeaveApprovalsPage() {
     if (!actionDialog) return;
 
     const comments = actionComments.trim();
-    if (
+
+    // ─── Validation ────────────────────────────────────────────────────
+    if (actionDialog.kind === "delegate") {
+      if (!delegateEmployeeId) {
+        setActionError("Please select an employee to delegate to");
+        return;
+      }
+      if (delegateEmployeeId === actionDialog.request.employeeId) {
+        setActionError("Cannot delegate to the same employee");
+        return;
+      }
+    } else if (
       actionDialog.kind !== "approve" &&
       actionDialog.kind !== "hrVerify" &&
       !comments
@@ -291,12 +315,20 @@ export default function ManagerLeaveApprovalsPage() {
       } else if (actionDialog.kind === "hrVerify") {
         response = await leaveService.sendToHrVerification(
           actionDialog.request.id,
-          payload
+          payload,
         );
+      } else if (actionDialog.kind === "delegate") {
+        response = await leaveService.delegateLeave(actionDialog.request.id, {
+          delegateEmployeeId,
+          comments: comments || undefined,
+        });
       }
 
-      if (response.success) {
-        showSnackbar(response.message || "Leave request updated", "success");
+      if (response?.success !== false) {
+        showSnackbar(
+          response?.message || "Leave request updated",
+          "success",
+        );
         closeActionDialog();
         setSelectedRequest(null);
         await loadLookups();
@@ -332,6 +364,7 @@ export default function ManagerLeaveApprovalsPage() {
   };
 
   const selectedPending = selectedRequest?.currentStatus === "PENDING";
+
   const actionTitle =
     actionDialog?.kind === "approve"
       ? "Approve Leave Request"
@@ -339,7 +372,10 @@ export default function ManagerLeaveApprovalsPage() {
         ? "Reject Leave Request"
         : actionDialog?.kind === "clarify"
           ? "Request Clarification"
-          : "Send to HR Verification";
+          : actionDialog?.kind === "delegate"
+            ? "Delegate Leave Request"
+            : "Send to HR Verification";
+
   const actionConfirmText =
     actionDialog?.kind === "approve"
       ? "Approve"
@@ -347,20 +383,30 @@ export default function ManagerLeaveApprovalsPage() {
         ? "Reject"
         : actionDialog?.kind === "clarify"
           ? "Request Clarification"
-          : "Send to HR";
+          : actionDialog?.kind === "delegate"
+            ? "Delegate"
+            : "Send to HR";
 
   const handleManagerChange = (selectedManager: any) => {
     setManager(selectedManager);
     setPage(1);
   };
 
-  // Helper function to safely display balance after
   const displayBalanceAfter = (value: number | undefined | null) => {
     if (value === undefined || value === null) {
       return "N/A";
     }
     return value;
   };
+
+  // Filter out the request's own employee from delegate options
+  const delegateOptions = useMemo(
+    () =>
+      employees.filter(
+        (e) => e.id !== actionDialog?.request?.employeeId,
+      ),
+    [employees, actionDialog?.request?.employeeId],
+  );
 
   return (
     <LeavePageShell
@@ -418,7 +464,7 @@ export default function ManagerLeaveApprovalsPage() {
                 renderValue: (value: unknown) =>
                   value
                     ? leaveTypes.find((leaveType) => leaveType.id === value)
-                      ?.name
+                        ?.name
                     : "All Leave Types",
               },
             }}
@@ -583,6 +629,15 @@ export default function ManagerLeaveApprovalsPage() {
           onReject={() => openActionDialog("reject", actionRequest)}
           onClarify={() => openActionDialog("clarify", actionRequest)}
         />
+        {/* Per-request delegation */}
+        <MenuItem
+          dense
+          onClick={() => openActionDialog("delegate", actionRequest)}
+          sx={{ fontSize: 12, gap: 1 }}
+        >
+          <PersonAddAltOutlined fontSize="small" className="!text-primary" />
+          Delegate
+        </MenuItem>
       </Menu>
 
       <DetailsDialog
@@ -591,82 +646,183 @@ export default function ManagerLeaveApprovalsPage() {
         onClose={() => setSelectedRequest(null)}
         maxWidth="md"
         actions={
-          <ApprovalActionBar
-            onClarify={selectedPending && selectedRequest ? () => openActionDialog("clarify", selectedRequest) : undefined}
-            onReject={selectedPending && selectedRequest ? () => openActionDialog("reject", selectedRequest) : undefined}
-            onApprove={selectedPending && selectedRequest ? () => openActionDialog("approve", selectedRequest) : undefined}
-            onClose={() => setSelectedRequest(null)}
-          />
+          <div className="flex items-center gap-2 flex-wrap">
+            {selectedPending && selectedRequest && (
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<PersonAddAltOutlined fontSize="small" />}
+                onClick={() =>
+                  openActionDialog("delegate", selectedRequest)
+                }
+                className="!text-[11px] !normal-case !border-gray-300 !text-gray-800"
+              >
+                Delegate
+              </Button>
+            )}
+            <ApprovalActionBar
+              onClarify={
+                selectedPending && selectedRequest
+                  ? () => openActionDialog("clarify", selectedRequest)
+                  : undefined
+              }
+              onReject={
+                selectedPending && selectedRequest
+                  ? () => openActionDialog("reject", selectedRequest)
+                  : undefined
+              }
+              onApprove={
+                selectedPending && selectedRequest
+                  ? () => openActionDialog("approve", selectedRequest)
+                  : undefined
+              }
+              onClose={() => setSelectedRequest(null)}
+            />
+          </div>
         }
       >
         {selectedRequest && (
           <div className="space-y-3">
-            {/* ── 1. Alert Banner (single compact line) ── */}
+            {/* ── 1. Alert Banner ── */}
             {(detailCalculation?.insufficientBalance ||
               (detailCalculation?.warnings?.length ?? 0) > 0) && (
-                <div
-                  className={`px-3 py-2 rounded border-l-4 text-[11px] ${detailCalculation?.insufficientBalance
-                      ? "bg-amber-50 border-amber-500 text-amber-800"
-                      : "bg-blue-50 border-blue-500 text-blue-800"
-                    }`}
-                >
-                  {detailCalculation?.insufficientBalance ? "⚠️ " : "ℹ️ "}
-                  {detailCalculation?.warnings?.join(" • ")}
-                  {detailCalculation?.insufficientBalance &&
-                    ` • ${detailCalculation.potentialLop} day(s) may convert to LOP`}
-                </div>
-              )}
+              <div
+                className={`px-3 py-2 rounded border-l-4 text-[11px] ${
+                  detailCalculation?.insufficientBalance
+                    ? "bg-amber-50 border-amber-500 text-amber-800"
+                    : "bg-blue-50 border-blue-500 text-blue-800"
+                }`}
+              >
+                {detailCalculation?.insufficientBalance ? "⚠️ " : "ℹ️ "}
+                {detailCalculation?.warnings?.join(" • ")}
+                {detailCalculation?.insufficientBalance &&
+                  ` • ${detailCalculation.potentialLop} day(s) may convert to LOP`}
+              </div>
+            )}
 
-            {/* ── 2. Unified Summary Grid (replaces Quick Stats + 3 cards) ── */}
+            {/* ── 2. Unified Summary Grid ── */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {[
-                { label: "Employee", value: selectedRequest.employeeName, sub: selectedRequest.employeeCode },
-                { label: "Department", value: selectedRequest.departmentName, sub: selectedRequest.location },
-                { label: "Leave Type", value: selectedRequest.leaveTypeName, sub: selectedRequest.leaveTypeCode },
-                { label: "Status", value: <LeaveStatusBadge status={selectedRequest.status || selectedRequest.currentStatus} />, sub: formatDate(selectedRequest.appliedOn || selectedRequest.submittedAt) },
+                {
+                  label: "Employee",
+                  value: selectedRequest.employeeName,
+                  sub: selectedRequest.employeeCode,
+                },
+                {
+                  label: "Department",
+                  value: selectedRequest.departmentName,
+                  sub: selectedRequest.location,
+                },
+                {
+                  label: "Leave Type",
+                  value: selectedRequest.leaveTypeName,
+                  sub: selectedRequest.leaveTypeCode,
+                },
+                {
+                  label: "Status",
+                  value: (
+                    <LeaveStatusBadge
+                      status={
+                        selectedRequest.status ||
+                        selectedRequest.currentStatus
+                      }
+                    />
+                  ),
+                  sub: formatDate(
+                    selectedRequest.appliedOn ||
+                      selectedRequest.submittedAt,
+                  ),
+                },
               ].map((item, i) => (
-                <div key={i} className="bg-gray-50 rounded-lg px-3 py-2 border border-gray-200">
-                  <div className="text-[10px] uppercase tracking-wide text-gray-500">{item.label}</div>
-                  <div className="text-[12px] font-semibold text-gray-800 truncate">{item.value}</div>
-                  <div className="text-[10px] text-gray-500 truncate">{item.sub}</div>
+                <div
+                  key={i}
+                  className="bg-gray-50 rounded-lg px-3 py-2 border border-gray-200"
+                >
+                  <div className="text-[10px] uppercase tracking-wide text-gray-500">
+                    {item.label}
+                  </div>
+                  <div className="text-[12px] font-semibold text-gray-800 truncate">
+                    {item.value}
+                  </div>
+                  <div className="text-[10px] text-gray-500 truncate">
+                    {item.sub}
+                  </div>
                 </div>
               ))}
             </div>
 
-            {/* ── 3. Leave Metrics (single compact row) ── */}
+            {/* ── 3. Leave Metrics ── */}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
               {[
-                { label: "Duration", value: `${formatDate(selectedRequest.fromDate)} → ${formatDate(selectedRequest.toDate)}`, tone: "text-gray-800" },
-                { label: "Days", value: detailCalculation?.calculatedDays || selectedRequest.days || selectedRequest.totalDays || 0, tone: "text-blue-700" },
-                { label: "Available", value: detailCalculation?.currentBalance ?? 0, tone: "text-green-600" },
-                { label: "After", value: displayBalanceAfter(detailCalculation?.balanceAfter), tone: (detailCalculation?.balanceAfter ?? 0) <= 0 ? "text-red-600" : "text-purple-700" },
-                { label: "LOP / Paid", value: `${detailCalculation?.lopDays || 0} / ${detailCalculation?.paidDays || 0}`, tone: "text-amber-700" },
+                {
+                  label: "Duration",
+                  value: `${formatDate(selectedRequest.fromDate)} → ${formatDate(selectedRequest.toDate)}`,
+                  tone: "text-gray-800",
+                },
+                {
+                  label: "Days",
+                  value:
+                    detailCalculation?.calculatedDays ||
+                    selectedRequest.days ||
+                    selectedRequest.totalDays ||
+                    0,
+                  tone: "text-blue-700",
+                },
+                {
+                  label: "Available",
+                  value: detailCalculation?.currentBalance ?? 0,
+                  tone: "text-green-600",
+                },
+                {
+                  label: "After",
+                  value: displayBalanceAfter(
+                    detailCalculation?.balanceAfter,
+                  ),
+                  tone:
+                    (detailCalculation?.balanceAfter ?? 0) <= 0
+                      ? "text-red-600"
+                      : "text-purple-700",
+                },
+                {
+                  label: "LOP / Paid",
+                  value: `${detailCalculation?.lopDays || 0} / ${detailCalculation?.paidDays || 0}`,
+                  tone: "text-amber-700",
+                },
               ].map((item, i) => (
-                <div key={i} className="bg-white rounded-lg px-2.5 py-2 border border-gray-200">
-                  <div className="text-[9px] uppercase tracking-wide text-gray-500">{item.label}</div>
-                  <div className={`text-[12px] font-bold truncate ${item.tone}`}>{item.value}</div>
+                <div
+                  key={i}
+                  className="bg-white rounded-lg px-2.5 py-2 border border-gray-200"
+                >
+                  <div className="text-[9px] uppercase tracking-wide text-gray-500">
+                    {item.label}
+                  </div>
+                  <div className={`text-[12px] font-bold truncate ${item.tone}`}>
+                    {item.value}
+                  </div>
                 </div>
               ))}
             </div>
 
-            {/* ── 4. Middle Row: Reason | Team Overlap | Approval Timeline ── */}
+            {/* ── 4. Middle Row ── */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {/* Reason */}
               <div className="border border-gray-200 rounded-lg p-3 bg-white">
                 <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
                   <FolderOutlined className="w-3.5 h-3.5 text-primary" />
-                  <h3 className="text-[11px] font-semibold text-gray-800">Reason</h3>
+                  <h3 className="text-[11px] font-semibold text-gray-800">
+                    Reason
+                  </h3>
                 </div>
                 <div className="text-[11px] text-gray-700 bg-gray-50 p-2 rounded leading-snug max-h-16 overflow-hidden line-clamp-3">
                   {selectedRequest.appliedReason || "No reason provided"}
                 </div>
               </div>
 
-              {/* Team Overlap (compact, no scroll) */}
               <div className="border border-gray-200 rounded-lg p-3 bg-white">
                 <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
                   <GroupOutlined className="w-3.5 h-3.5 text-primary" />
-                  <h3 className="text-[11px] font-semibold text-gray-800">Team Overlap</h3>
+                  <h3 className="text-[11px] font-semibold text-gray-800">
+                    Team Overlap
+                  </h3>
                   {teamOverlap.length > 0 && (
                     <span className="ml-auto text-[9px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full font-medium">
                       {teamOverlap.length}
@@ -676,119 +832,182 @@ export default function ManagerLeaveApprovalsPage() {
                 {teamOverlap.length > 0 ? (
                   <div className="flex flex-wrap gap-1">
                     {teamOverlap.slice(0, 4).map((item) => (
-                      <span key={item.id} className="text-[10px] bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 text-amber-800 truncate max-w-full">
+                      <span
+                        key={item.id}
+                        className="text-[10px] bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 text-amber-800 truncate max-w-full"
+                      >
                         ⚠️ {item.employeeName} ({item.leaveTypeCode})
                       </span>
                     ))}
                     {teamOverlap.length > 4 && (
-                      <span className="text-[10px] text-gray-500">+{teamOverlap.length - 4} more</span>
+                      <span className="text-[10px] text-gray-500">
+                        +{teamOverlap.length - 4} more
+                      </span>
                     )}
                   </div>
                 ) : (
                   <div className="flex items-center gap-1.5 text-[10px] text-green-600 py-1">
-                    <CheckCircleOutlineOutlined className="w-3.5 h-3.5" /> No overlapping leave
+                    <CheckCircleOutlineOutlined className="w-3.5 h-3.5" /> No
+                    overlapping leave
                   </div>
                 )}
               </div>
 
-              {/* Approval Timeline (compact, last 3 only) */}
               <div className="border border-gray-200 rounded-lg p-3 bg-white">
                 <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
                   <ClockIcon className="w-3.5 h-3.5 text-primary" />
-                  <h3 className="text-[11px] font-semibold text-gray-800">Timeline</h3>
+                  <h3 className="text-[11px] font-semibold text-gray-800">
+                    Timeline
+                  </h3>
                 </div>
                 <div className="space-y-1.5">
-                  {(selectedRequest.approvals ?? []).slice(-3).map((approval, index) => (
-                    <div key={index} className="flex items-start gap-1.5">
+                  {(selectedRequest.approvals ?? [])
+                    .slice(-3)
+                    .map((approval, index) => (
                       <div
-                        className={`w-1.5 h-1.5 rounded-full mt-1 flex-shrink-0 ${approval.actionTaken === "APPROVED" || approval.actionTaken === "HR_VERIFIED"
-                            ? "bg-green-500"
-                            : approval.actionTaken === "REJECTED"
-                              ? "bg-red-500"
-                              : approval.actionTaken === "CLARIFICATION_REQUESTED" ||
-                                approval.actionTaken === "SENT_TO_HR_VERIFICATION"
-                                ? "bg-yellow-500"
-                                : "bg-blue-500"
+                        key={index}
+                        className="flex items-start gap-1.5"
+                      >
+                        <div
+                          className={`w-1.5 h-1.5 rounded-full mt-1 flex-shrink-0 ${
+                            approval.actionTaken === "APPROVED" ||
+                            approval.actionTaken === "HR_VERIFIED"
+                              ? "bg-green-500"
+                              : approval.actionTaken === "REJECTED"
+                                ? "bg-red-500"
+                                : approval.actionTaken ===
+                                      "CLARIFICATION_REQUESTED" ||
+                                    approval.actionTaken ===
+                                      "SENT_TO_HR_VERIFICATION"
+                                  ? "bg-yellow-500"
+                                  : "bg-blue-500"
                           }`}
-                      />
-                      <div className="min-w-0">
-                        <div className="text-[9px] uppercase text-gray-500 truncate">{approval.actionTaken}</div>
-                        <div className="text-[10px] text-gray-700 truncate">
-                          {approval.approverName || "N/A"} • {formatDateTime(approval.actionAt)}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-[9px] uppercase text-gray-500 truncate">
+                            {approval.actionTaken}
+                          </div>
+                          <div className="text-[10px] text-gray-700 truncate">
+                            {approval.approverName || approval.actionComments || "N/A"} •{" "}
+                            {formatDateTime(approval.actionAt)}
+                          </div>
                         </div>
                       </div>
+                    ))}
+                  {(!selectedRequest.approvals ||
+                    selectedRequest.approvals.length === 0) && (
+                    <div className="text-[10px] text-gray-400 py-1">
+                      No timeline yet
                     </div>
-                  ))}
-                  {(!selectedRequest.approvals || selectedRequest.approvals.length === 0) && (
-                    <div className="text-[10px] text-gray-400 py-1">No timeline yet</div>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* ── 5. Day Breakdown as horizontal chip strip ── */}
-            {detailCalculation?.dayBreakdown && detailCalculation.dayBreakdown.length > 0 && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-white">
-                <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
-                  <CalendarIcon className="w-3.5 h-3.5 text-primary" />
-                  <h3 className="text-[11px] font-semibold text-gray-800">Day Breakdown</h3>
-                  <span className="ml-auto text-[9px] text-gray-500">
-                    {detailCalculation.policyApplied?.weeklyOffInclusion === "EXCLUDE" ? "Weekends excl." : "Weekends incl."} •{" "}
-                    {detailCalculation.policyApplied?.holidayInclusion === "EXCLUDE" ? "Holidays excl." : "Holidays incl."}
-                    {detailCalculation.policyApplied?.sandwichRule ? " • Sandwich" : ''}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {detailCalculation.dayBreakdown.map((day, index) => (
-                    <span
-                      key={index}
-                      className={`text-[10px] px-1.5 py-0.5 rounded border ${day.holiday || day.weeklyOff
-                          ? "bg-gray-50 border-gray-200 text-gray-500"
-                          : "bg-blue-50 border-blue-200 text-blue-800"
-                        }`}
-                      title={`${day.session} • ${day.days} day(s)`}
-                    >
-                      {formatDate(day.date)}
-                      {day.holiday ? " 🎉" : day.weeklyOff ? " 📅" : ""}
+            {/* ── 5. Day Breakdown ── */}
+            {detailCalculation?.dayBreakdown &&
+              detailCalculation.dayBreakdown.length > 0 && (
+                <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                  <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
+                    <CalendarIcon className="w-3.5 h-3.5 text-primary" />
+                    <h3 className="text-[11px] font-semibold text-gray-800">
+                      Day Breakdown
+                    </h3>
+                    <span className="ml-auto text-[9px] text-gray-500">
+                      {detailCalculation.policyApplied?.weeklyOffInclusion ===
+                      "EXCLUDE"
+                        ? "Weekends excl."
+                        : "Weekends incl."}{" "}
+                      •{" "}
+                      {detailCalculation.policyApplied?.holidayInclusion ===
+                      "EXCLUDE"
+                        ? "Holidays excl."
+                        : "Holidays incl."}
+                      {detailCalculation.policyApplied?.sandwichRule
+                        ? " • Sandwich"
+                        : ""}
                     </span>
-                  ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {detailCalculation.dayBreakdown.map((day, index) => (
+                      <span
+                        key={index}
+                        className={`text-[10px] px-1.5 py-0.5 rounded border ${
+                          day.holiday || day.weeklyOff
+                            ? "bg-gray-50 border-gray-200 text-gray-500"
+                            : "bg-blue-50 border-blue-200 text-blue-800"
+                        }`}
+                        title={`${day.session} • ${day.days} day(s)`}
+                      >
+                        {formatDate(day.date)}
+                        {day.holiday
+                          ? " 🎉"
+                          : day.weeklyOff
+                            ? " 📅"
+                            : ""}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* ── 6. Attachments + Audit compact side-by-side ── */}
+            {/* ── 6. Attachments + Audit ── */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* Attachments (compact list, capped at 3) */}
               <div className="border border-gray-200 rounded-lg p-3 bg-white">
                 <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
                   <AttachFileOutlined className="w-3.5 h-3.5 text-primary" />
-                  <h3 className="text-[11px] font-semibold text-gray-800">Attachments</h3>
-                  {selectedRequest.attachments && selectedRequest.attachments.length > 0 && (
-                    <span className="ml-auto text-[9px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">
-                      {selectedRequest.attachments.length}
-                    </span>
-                  )}
+                  <h3 className="text-[11px] font-semibold text-gray-800">
+                    Attachments
+                  </h3>
+                  {selectedRequest.attachments &&
+                    selectedRequest.attachments.length > 0 && (
+                      <span className="ml-auto text-[9px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">
+                        {selectedRequest.attachments.length}
+                      </span>
+                    )}
                 </div>
-                {selectedRequest.attachments && selectedRequest.attachments.length > 0 ? (
+                {selectedRequest.attachments &&
+                selectedRequest.attachments.length > 0 ? (
                   <div className="space-y-1">
-                    {selectedRequest.attachments.slice(0, 3).map((attachment, index) => (
-                      <div key={index} className="flex items-center justify-between px-2 py-1 bg-gray-50 rounded border border-gray-200">
-                        <span className="text-[10px] text-gray-700 truncate">📄 {attachment.documentName || `Attachment ${index + 1}`}</span>
-                        {attachment.fileUrl && (
-                          <Button size="small" variant="text" className="!text-primary !min-w-0 !p-0.5 !text-[10px]" href={attachment.fileUrl} target="_blank" rel="noopener noreferrer">
-                            View
-                          </Button>
-                        )}
-                      </div>
-                    ))}
+                    {selectedRequest.attachments
+                      .slice(0, 3)
+                      .map((attachment, index) => (
+                        <div
+                          key={index}
+                          className="flex items-center justify-between px-2 py-1 bg-gray-50 rounded border border-gray-200"
+                        >
+                          <span className="text-[10px] text-gray-700 truncate">
+                            📄{" "}
+                            {attachment.documentName ||
+                              `Attachment ${index + 1}`}
+                          </span>
+                          {attachment.fileUrl && (
+                            <Button
+                              size="small"
+                              variant="text"
+                              className="!text-primary !min-w-0 !p-0.5 !text-[10px]"
+                              href={attachment.fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              View
+                            </Button>
+                          )}
+                        </div>
+                      ))}
                     {selectedRequest.attachments.length > 3 && (
-                      <div className="text-[10px] text-gray-500">+{selectedRequest.attachments.length - 3} more file(s)</div>
+                      <div className="text-[10px] text-gray-500">
+                        +{selectedRequest.attachments.length - 3} more file(s)
+                      </div>
                     )}
                   </div>
                 ) : (
-                  <div className="text-[10px] text-gray-400 py-1">No attachments uploaded</div>
+                  <div className="text-[10px] text-gray-400 py-1">
+                    No attachments uploaded
+                  </div>
                 )}
-                {(selectedRequest.currentStatus === "PENDING" || selectedRequest.status === "PENDING") &&
+                {(selectedRequest.currentStatus === "PENDING" ||
+                  selectedRequest.status === "PENDING") &&
                   selectedRequest.attachments &&
                   selectedRequest.attachments.length > 0 && (
                     <div className="mt-2 pt-2 border-t border-gray-200">
@@ -804,23 +1023,32 @@ export default function ManagerLeaveApprovalsPage() {
                   )}
               </div>
 
-              {/* Audit Trail (compact, capped at 2, no scroll) */}
               <div className="border border-gray-200 rounded-lg p-3 bg-white">
                 <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-gray-200">
-                  <h3 className="text-[11px] font-semibold text-gray-800">Audit Trail</h3>
+                  <h3 className="text-[11px] font-semibold text-gray-800">
+                    Audit Trail
+                  </h3>
                   <span className="ml-auto text-[9px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">
                     {auditEntries.length}
                   </span>
                 </div>
                 {auditEntries.length === 0 ? (
-                  <div className="text-[10px] text-gray-400 py-1">No audit history yet</div>
+                  <div className="text-[10px] text-gray-400 py-1">
+                    No audit history yet
+                  </div>
                 ) : (
                   <div className="space-y-1">
                     {auditEntries.slice(0, 2).map((entry, index) => (
-                      <div key={entry.id || index} className="rounded border border-gray-200 bg-gray-50 px-2 py-1">
+                      <div
+                        key={entry.id || index}
+                        className="rounded border border-gray-200 bg-gray-50 px-2 py-1"
+                      >
                         <div className="flex items-center justify-between text-[9px]">
                           <span className="font-medium text-gray-700 truncate">
-                            {entry.fieldName || entry.screen || "Update"} • {entry.actionType || "UPDATE"}
+                            {entry.fieldName ||
+                              entry.screen ||
+                              "Update"}{" "}
+                            • {entry.actionType || "UPDATE"}
                           </span>
                           <span className="text-gray-500 ml-1 flex-shrink-0">
                             {entry.changedBy?.userName || "System"}
@@ -837,7 +1065,9 @@ export default function ManagerLeaveApprovalsPage() {
                       </div>
                     ))}
                     {auditEntries.length > 2 && (
-                      <div className="text-[10px] text-gray-500">+{auditEntries.length - 2} more entries</div>
+                      <div className="text-[10px] text-gray-500">
+                        +{auditEntries.length - 2} more entries
+                      </div>
                     )}
                   </div>
                 )}
@@ -847,6 +1077,7 @@ export default function ManagerLeaveApprovalsPage() {
         )}
       </DetailsDialog>
 
+      {/* ── Action / Delegate Dialog ── */}
       <Dialog
         open={Boolean(actionDialog)}
         onClose={closeActionDialog}
@@ -865,6 +1096,37 @@ export default function ManagerLeaveApprovalsPage() {
               {actionDialog?.request.employeeName} -{" "}
               {actionDialog?.request.leaveTypeName}
             </Typography>
+
+            {/* Delegate target selector */}
+            {actionDialog?.kind === "delegate" && (
+              <Autocomplete
+                options={delegateOptions}
+                getOptionLabel={(o) => o.label}
+                value={
+                  delegateOptions.find((e) => e.id === delegateEmployeeId) ??
+                  null
+                }
+                onChange={(_, v) => {
+                  setDelegateEmployeeId(v?.id ?? "");
+                  setActionError("");
+                }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Delegate to"
+                    placeholder="Select employee"
+                    required
+                    error={Boolean(actionError) && !delegateEmployeeId}
+                    helperText={
+                      !delegateEmployeeId && actionError
+                        ? actionError
+                        : "The selected employee will receive this approval."
+                    }
+                  />
+                )}
+              />
+            )}
+
             <TextField
               label={
                 actionDialog?.kind === "approve"
@@ -873,19 +1135,22 @@ export default function ManagerLeaveApprovalsPage() {
                     ? "Reason"
                     : actionDialog?.kind === "hrVerify"
                       ? "Verification Comments"
-                      : "Comments"
+                      : actionDialog?.kind === "delegate"
+                        ? "Comments (optional)"
+                        : "Comments"
               }
               value={actionComments}
-              required
+              required={actionDialog?.kind !== "approve" && actionDialog?.kind !== "hrVerify" && actionDialog?.kind !== "delegate"}
               onChange={(event) => {
                 setActionComments(event.target.value);
                 setActionError("");
               }}
-              error={Boolean(actionError)}
+              error={Boolean(actionError) && actionDialog?.kind !== "delegate"}
               helperText={
-                actionError ||
+                (actionDialog?.kind !== "delegate" && actionError) ||
                 (actionDialog?.kind === "approve" ||
-                  actionDialog?.kind === "hrVerify"
+                actionDialog?.kind === "hrVerify" ||
+                actionDialog?.kind === "delegate"
                   ? "Optional"
                   : "Required")
               }
@@ -905,7 +1170,13 @@ export default function ManagerLeaveApprovalsPage() {
           </Button>
           <Button
             variant="contained"
-            color={actionDialog?.kind === "reject" ? "error" : "success"}
+            color={
+              actionDialog?.kind === "reject"
+                ? "error"
+                : actionDialog?.kind === "delegate"
+                  ? "warning"
+                  : "success"
+            }
             className={actionDialog?.kind === "clarify" ? "!bg-primary" : ""}
             onClick={submitAction}
           >

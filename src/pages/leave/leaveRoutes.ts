@@ -22,7 +22,8 @@ export type LeaveRouteId =
   | "adminPolicies"
   | "adminHolidayCalendars"
   | "adminWorkCalendars"
-  | "adminWorkflows";
+  | "adminWorkflows"
+  | "delegation";
 
 export type LeaveRouteConfig = {
   id: LeaveRouteId;
@@ -113,6 +114,15 @@ export const leaveRoutes: LeaveRouteConfig[] = [
     isImplemented: true,
   },
   {
+    id: "delegation",
+    path: "/leaves/delegation",
+    label: "Leave Delegation",
+    description: "Leave delegated to the employee.",
+    group: "employee",
+    allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+    isImplemented: true,
+  },
+  {
     id: "hrRequests",
     path: "/leaves/hr/requests",
     label: "HR Requests",
@@ -157,7 +167,7 @@ export const leaveRoutes: LeaveRouteConfig[] = [
     allowedRoles: ["ADMIN", "HR"],
     isImplemented: true,
   },
-   {
+  {
     id: "hrReports",
     path: "/leaves/hr/reports",
     label: "Reports",

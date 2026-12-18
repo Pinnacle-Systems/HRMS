@@ -28,6 +28,12 @@ import {
   salaryColumn3D,
   headcountBar3D,
   groupedBar3D,
+  splineArea3DDual,
+  // overtimeCombo3D,
+  pfEsiMonthly3D,
+  // ageBandsByDept3D,
+  // deptStacked3D,
+  demographicDonut3D,
 } from "./Payroll3DCharts";
 
 /* ============================================================
@@ -132,6 +138,15 @@ type OtMonthlyRow = {
   overtimeWages: number;
 };
 
+type PfEsiMonthlyRow = {
+  month: string;
+  monthNumber: number;
+  employeePF: number;
+  employerPF: number;
+  employeeESI: number;
+  employerESI: number;
+};
+
 type DemographicRow = { label: string; count: number; percentage: number };
 
 type Summary = {
@@ -140,6 +155,21 @@ type Summary = {
   netSalary: number;
   lossOfPay: number;
   totalPayrollCost: number;
+};
+
+type DemographicByDeptBase = {
+  departmentId: string;
+  departmentName: string;
+};
+
+type EmployeeTypeByDeptRow = DemographicByDeptBase & {
+  permanent: number; contract: number; trainee: number; other: number;
+};
+type GenderByDeptRow = DemographicByDeptBase & {
+  male: number; female: number; other: number; notSpecified: number;
+};
+type AgeGroupByDeptRow = DemographicByDeptBase & {
+  bands: { "18-25": number; "26-35": number; "36-45": number; "46-60": number };
 };
 
 type DashboardData = {
@@ -161,6 +191,9 @@ type DashboardData = {
     employerPF: number;
     employeeESI: number;
     employerESI: number;
+    pfEmployees?: number;
+    esiEmployees?: number;
+    monthly?: PfEsiMonthlyRow[];
   };
   overtimeAnalysis?: {
     overtimeHours: number;
@@ -174,6 +207,10 @@ type DashboardData = {
     age: DemographicRow[];
     bloodGroup: DemographicRow[];
     employeeType: DemographicRow[];
+    experienceGroup?: DemographicRow[];
+    employeeTypeByDepartment?: EmployeeTypeByDeptRow[];
+    genderByDepartment?: GenderByDeptRow[];
+    ageGroupByDepartment?: AgeGroupByDeptRow[];
   };
   employeeDetails?: {
     content: Employee[];
@@ -225,7 +262,7 @@ const P_GENDER = ["#0c4a6e", "#a3a32e", "#22c55e", "#dc2626", "#14b8a6"];
 const P_GROUP = ["#2563eb", "#16a34a", "#84cc16", "#6366f1", "#d946ef"];
 const P_AGE = ["#581c87", "#0d9488", "#ec4899", "#eab308", "#7c3aed", "#c026d3"];
 const P_BLOOD = ["#84cc16", "#a16207", "#2563eb", "#a21caf", "#0d9488"];
-const P_EMPTYPE = ["#0d9488", "#c026d3", "#f59e0b", "#0ea5e9"];
+const P_EMPTYPE = ["#0d9488", "#c026d3", "#3f89e4", "#e9620e"];
 
 const MONTH_OPTIONS = [
   { value: 1, label: "January" }, { value: 2, label: "February" },
@@ -868,8 +905,17 @@ export default function PayrollAnalyticsDashboard() {
   ]), [pfEsi]);
 
   const goCompany = () => setDrill({ level: "COMPANY" });
-  const goPfEsi = (contributionType: "PF" | "ESI") =>
-    setDrill(d => ({ level: "PF_ESI", selectedMonth: d.selectedMonth ?? selectedMonthFilter, contributionType }));
+  // const goPfEsi = (contributionType: "PF" | "ESI") =>
+  //   setDrill(d => ({ level: "PF_ESI", selectedMonth: d.selectedMonth ?? selectedMonthFilter, contributionType }));
+  const goPfEsiMonth = (monthNumber: number) => {
+    setSelectedMonthFilter(monthNumber);
+    setDrill({
+      level: "PF_ESI",
+      selectedMonth: monthNumber,
+      contributionType: "PF",
+    });
+  };
+  const pfEsiMonthly = asArray<PfEsiMonthlyRow>(data.pfEsiAnalysis?.monthly);
   const goOvertime = (monthNumber: number) => { setSelectedMonthFilter(monthNumber); setDrill({ level: "OVERTIME", selectedMonth: monthNumber }); };
   const goDesignationEmployees = (designationId: string, designationName: string) =>
     setDrill(d => ({ ...d, level: "DEPARTMENT", departmentId: undefined, departmentName: undefined, designationId, designationName, dimension: undefined, value: undefined }));
@@ -884,6 +930,10 @@ export default function PayrollAnalyticsDashboard() {
   const crumbs: { label: string; onClick?: () => void }[] = [
     { label: `FY ${selectedFyName}`, onClick: drill.level !== "COMPANY" ? goCompany : undefined },
   ];
+  const experienceRows = asArray<DemographicRow>(data.demographicAnalysis?.experienceGroup);
+  // const empTypeByDept = asArray<EmployeeTypeByDeptRow>(data.demographicAnalysis?.employeeTypeByDepartment);
+  // const genderByDept = asArray<GenderByDeptRow>(data.demographicAnalysis?.genderByDepartment);
+  // const ageByDept = asArray<AgeGroupByDeptRow>(data.demographicAnalysis?.ageGroupByDepartment);
   if (drill.selectedMonth) {
     const month = monthRows.find(x => x.monthNumber === drill.selectedMonth)?.month;
     crumbs.push({ label: month ?? `Month ${drill.selectedMonth}`, onClick: drill.level !== "MONTH" ? () => goMonth(drill.selectedMonth!) : undefined });
@@ -1018,7 +1068,7 @@ export default function PayrollAnalyticsDashboard() {
                       <ChartCardContent title="Salary Distribution"
                         hint={`FY: ${selectedFyName} · Month: ${MONTH_OPTIONS.find(m => m.value === selectedMonthFilter)?.label}`}>
                         {hasData(monthRows) ? (
-                          <Chart3D chartKey={`salary-${drill.level}-${monthRows.length}`}
+                          <Chart3D chartTitle="salary-distribution" chartKey={`salary-${drill.level}-${monthRows.length}`}
                             options={salaryColumn3D(
                               monthRows.map(m => m.month.slice(0, 3)),
                               [
@@ -1037,7 +1087,7 @@ export default function PayrollAnalyticsDashboard() {
                       <ChartCardContent title="Salary Components by Month"
                         hint="Earnings composition · 3D stacked columns">
                         {hasData(monthRows) ? (
-                          <Chart3D chartKey={`components-${drill.level}-${monthRows.length}`}
+                          <Chart3D chartTitle="Salary Components by Month" chartKey={`components-${drill.level}-${monthRows.length}`}
                             options={stackedBar3D(
                               monthRows.map(m => m.month.slice(0, 3)),
                               salaryComponentSeries,
@@ -1054,7 +1104,7 @@ export default function PayrollAnalyticsDashboard() {
                     <ResizableCard initialHeight={350} fullWidth>
                       <ChartCardContent title="Headcount Trend" hint="Paid employees per month">
                         {hasData(monthRows) ? (
-                          <Chart3D chartKey={`headcount-trend-${drill.level}-${monthRows.length}`}
+                          <Chart3D chartTitle="Headcount Trend" chartKey={`headcount-trend-${drill.level}-${monthRows.length}`}
                             options={splineArea3D(
                               monthRows.map(m => m.month.slice(0, 3)),
                               headcountTrend
@@ -1068,7 +1118,7 @@ export default function PayrollAnalyticsDashboard() {
                     <ResizableCard initialHeight={350} fullWidth>
                       <ChartCardContent title="Loss of Pay Trend" hint="Monthly LOP value">
                         {hasData(monthRows) ? (
-                          <Chart3D chartKey={`lop-${drill.level}-${monthRows.length}`}
+                          <Chart3D chartTitle="Loss of Pay Trend" chartKey={`lop-${drill.level}-${monthRows.length}`}
                             options={column3D(
                               monthRows.map(m => m.month.slice(0, 3)),
                               lopSeries,
@@ -1088,7 +1138,7 @@ export default function PayrollAnalyticsDashboard() {
                         title="Payroll Cost Waterfall"
                         hint={`Gross → deductions → Net → employer contributions → Total · ${MONTH_OPTIONS.find(m => m.value === (drill.selectedMonth ?? selectedMonthFilter))?.label}`}>
                         {costWaterfall.categories.length ? (
-                          <Chart3D chartKey={`cost-wf-${drill.selectedMonth ?? selectedMonthFilter}-${costWaterfall.values.length}`}
+                          <Chart3D chartTitle="Payroll Cost Waterfall" chartKey={`cost-wf-${drill.selectedMonth ?? selectedMonthFilter}-${costWaterfall.values.length}`}
                             options={waterfall(
                               costWaterfall.categories,
                               costWaterfall.values,
@@ -1103,7 +1153,7 @@ export default function PayrollAnalyticsDashboard() {
                   <Box sx={{ flex: "1 1 360px", minWidth: 0 }}>
                     <ResizableCard initialHeight={350} fullWidth>
                       <ChartCardContent title="PF & ESI Contribution Split" hint="Employee vs Employer · 4-slice">
-                        <Chart3D chartKey={`pfesi-donut-${drill.level}`}
+                        <Chart3D chartTitle="PF & ESI Contribution Split" chartKey={`pfesi-donut-${drill.level}`}
                           options={pie3D(pfEsiSlices, { donut: true, colors: P_PFESI })} />
                       </ChartCardContent>
                     </ResizableCard>
@@ -1112,10 +1162,10 @@ export default function PayrollAnalyticsDashboard() {
 
                 <Box sx={{ width: "100%", flex: "0 0 100%", display: "flex", gap: 1, flexWrap: "wrap", alignItems: "stretch" }}>
                   <Box sx={{ flex: "1 1 400px", minWidth: 0 }}>
-                    <ResizableCard initialHeight={350} fullWidth>
+                    {/* <ResizableCard initialHeight={350} fullWidth>
                       <ChartCardContent title="Monthly Overtime Trend" hint="Hours per month · 3D spline area">
                         {hasData(otMonthly) ? (
-                          <Chart3D chartKey={`ot-${drill.level}-${otMonthly.length}`}
+                          <Chart3D chartTitle="Monthly Overtime Trend" chartKey={`ot-${drill.level}-${otMonthly.length}`}
                             options={{
                               ...splineArea3D(
                                 otMonthly.map(m => m.month.slice(0, 3)),
@@ -1140,13 +1190,69 @@ export default function PayrollAnalyticsDashboard() {
                             } as any} />
                         ) : <Loading label="No overtime data" />}
                       </ChartCardContent>
+                    </ResizableCard> */}
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent
+                        title="Monthly Overtime Trend"
+                        hint="Hours & wages per month · 3D spline area"
+                      >
+                        {hasData(otMonthly) ? (
+                          <Chart3D
+                            chartTitle="Monthly Overtime Trend"
+                            chartKey={`ot-${drill.level}-${otMonthly.length}`}
+                            options={{
+                              ...splineArea3DDual(
+                                otMonthly.map(m => m.month.slice(0, 3)),
+                                {
+                                  name: "OT Hours",
+                                  color: P_OT[0],
+                                  data: otMonthly.map(m => m.overtimeHours ?? 0),
+                                },
+                                {
+                                  name: "OT Wages",
+                                  color: P_OT[1] ?? "#e85d75",
+                                  data: otMonthly.map(m => m.overtimeWages ?? 0),
+                                }
+                              ),
+                              plotOptions: {
+                                ...(splineArea3DDual(
+                                  otMonthly.map(m => m.month.slice(0, 3)),
+                                  { name: "OT Hours", color: P_OT[0], data: [] },
+                                  { name: "OT Wages", color: P_OT[1] ?? "#e85d75", data: [] }
+                                ) as any).plotOptions,
+                                series: {
+                                  point: {
+                                    events: {
+                                      click: function (this: any) {
+                                        const row = otMonthly[this.index];
+                                        if (row && (row.overtimeHours > 0 || row.overtimeWages > 0)) {
+                                          goOvertime(row.monthNumber);
+                                        }
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            } as any}
+                          // options={{
+                          //   ...overtimeCombo3D(
+                          //     otMonthly.map(m => m.month.slice(0, 3)),
+                          //     otMonthly.map(m => m.overtimeHours ?? 0),
+                          //     otMonthly.map(m => m.overtimeWages ?? 0)
+                          //   ),
+                          // }}
+                          />
+                        ) : (
+                          <Loading label="No overtime data" />
+                        )}
+                      </ChartCardContent>
                     </ResizableCard>
                   </Box>
 
                   <Box sx={{ flex: "1 1 400px", minWidth: 0 }}>
-                    <ResizableCard initialHeight={350} fullWidth>
+                    {/* <ResizableCard initialHeight={350} fullWidth>
                       <ChartCardContent title="PF & ESI Contribution" hint="Employee vs Employer · 3D stacked">
-                        <Chart3D chartKey={`pfesi-${drill.level}`}
+                        <Chart3D chartTitle="PF & ESI Contribution" chartKey={`pfesi-${drill.level}`}
                           options={stackedBar3D(
                             ["PF", "ESI"],
                             [
@@ -1157,6 +1263,45 @@ export default function PayrollAnalyticsDashboard() {
                             ],
                             (categoryIndex) => goPfEsi(categoryIndex === 0 ? "PF" : "ESI")
                           )} />
+                      </ChartCardContent>
+                    </ResizableCard> */}
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent
+                        title="PF & ESI Contribution by Month"
+                        hint="Employee vs Employer · 3D grouped columns"
+                      >
+                        {hasData(pfEsiMonthly) ? (
+                          <Chart3D
+                            chartTitle="PF & ESI Contribution by Month"
+                            chartKey={`pfesi-monthly-${drill.level}-${pfEsiMonthly.length}`}
+                            options={pfEsiMonthly3D(
+                              pfEsiMonthly.map(m => m.month.slice(0, 3)),
+                              {
+                                employeePF: pfEsiMonthly.map(m => m.employeePF ?? 0),
+                                employerPF: pfEsiMonthly.map(m => m.employerPF ?? 0),
+                                employeeESI: pfEsiMonthly.map(m => m.employeeESI ?? 0),
+                                employerESI: pfEsiMonthly.map(m => m.employerESI ?? 0),
+                              },
+                              {
+                                // stacked: true,
+                                colors: {
+                                  epf: P_PFESI[0],
+                                  rpf: P_PFESI[1],
+                                  eesi: P_PFESI[2],
+                                  resi: P_PFESI[3],
+                                },
+                                onClick: (i) => {
+                                  const m = pfEsiMonthly[i];
+                                  if (m && (m.employeePF || m.employerPF || m.employeeESI || m.employerESI)) {
+                                    goPfEsiMonth(m.monthNumber); // optional drill
+                                  }
+                                },
+                              }
+                            )}
+                          />
+                        ) : (
+                          <Loading label="No PF/ESI monthly data" />
+                        )}
                       </ChartCardContent>
                     </ResizableCard>
                   </Box>
@@ -1170,7 +1315,7 @@ export default function PayrollAnalyticsDashboard() {
                 <ChartLayout>
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Net Salary by Department" hint="Sorted descending · 3D cylinders · click to drill in">
-                      <Chart3D chartKey={`deptnet-${drill.level}-${deptByNet.length}`}
+                      <Chart3D chartTitle="Net Salary by Department" chartKey={`deptnet-${drill.level}-${deptByNet.length}`}
                         options={cylinder3D(
                           deptByNet.map(d => d.departmentName), "Net Salary", deptByNet.map(d => d.netSalary ?? 0),
                           { money: true, colors: P_DEPT_NET, onClick: i => { const d = deptByNet[i]; if (d) goDept(d.departmentId, d.departmentName); } }
@@ -1180,7 +1325,7 @@ export default function PayrollAnalyticsDashboard() {
 
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Headcount by Department" hint="Sorted by headcount · 3D horizontal bars · click to drill in">
-                      <Chart3D chartKey={`headcount-${drill.level}-${deptByHeadcount.length}`}
+                      <Chart3D chartTitle="Headcount by Department" chartKey={`headcount-${drill.level}-${deptByHeadcount.length}`}
                         options={headcountBar3D(
                           deptByHeadcount.map(d => ({ label: d.departmentName, value: d.employeeCount ?? 0 })),
                           i => { const d = deptByHeadcount[i]; if (d) goDept(d.departmentId, d.departmentName); },
@@ -1191,7 +1336,7 @@ export default function PayrollAnalyticsDashboard() {
 
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Net Salary by Designation">
-                      <Chart3D chartKey={`designation-${drill.level}-${desigByNet.length}`}
+                      <Chart3D chartTitle="Net Salary by Designation" chartKey={`designation-${drill.level}-${desigByNet.length}`}
                         options={bar3D(
                           desigByNet.map(d => ({ label: d.designationName, value: d.netSalary ?? 0 })),
                           "Net Salary", undefined, { colors: P_DESIG_NET }
@@ -1201,7 +1346,7 @@ export default function PayrollAnalyticsDashboard() {
 
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Overtime Wages by Department" hint="Click a bar to drill into that department">
-                      <Chart3D chartKey={`otwages-${drill.level}-${deptByOt.length}`}
+                      <Chart3D chartTitle="Overtime Wages by Department" chartKey={`otwages-${drill.level}-${deptByOt.length}`}
                         options={waterfall(
                           deptByOt.map(d => d.departmentName),
                           deptByOt.map(d => d.overtimeWages ?? 0),
@@ -1307,7 +1452,7 @@ export default function PayrollAnalyticsDashboard() {
                   <ResizableCard initialHeight={350} fullWidth>
                     <ChartCardContent title={`${drill.contributionType} by Department`}
                       hint="Employee vs Employer share · click a bar for employee details">
-                      <Chart3D chartKey={`pfesi-dept-${drill.contributionType}-${departmentRows.length}`}
+                      <Chart3D chartTitle={`${drill.contributionType} by Department`} chartKey={`pfesi-dept-${drill.contributionType}-${departmentRows.length}`}
                         options={groupedBar3D(
                           departmentRows.map(r => r.departmentName),
                           drill.contributionType === "PF"
@@ -1331,7 +1476,7 @@ export default function PayrollAnalyticsDashboard() {
                       <Box sx={{ display: "flex", gap: 1, height: "100%", width: "100%", minHeight: 0 }}>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                           <Typography sx={{ fontSize: 11, fontWeight: 600, color: P_GENDER[0], mb: 0.5 }}>Employee {drill.contributionType}</Typography>
-                          <Chart3D chartKey={`pfesi-desig-emp-${drill.contributionType}-${designationRows.length}`}
+                          <Chart3D chartTitle={`${drill.contributionType} by Designation`} chartKey={`pfesi-desig-emp-${drill.contributionType}-${designationRows.length}`}
                             options={bar3D(
                               designationRows.map(r => ({
                                 label: r.designationName,
@@ -1344,7 +1489,7 @@ export default function PayrollAnalyticsDashboard() {
                         </Box>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                           <Typography sx={{ fontSize: 11, fontWeight: 600, color: P_GENDER[3], mb: 0.5 }}>Employer {drill.contributionType}</Typography>
-                          <Chart3D chartKey={`pfesi-desig-er-${drill.contributionType}-${designationRows.length}`}
+                          <Chart3D chartTitle="" chartKey={`pfesi-desig-er-${drill.contributionType}-${designationRows.length}`}
                             options={bar3D(
                               designationRows.map(r => ({
                                 label: r.designationName,
@@ -1376,7 +1521,7 @@ export default function PayrollAnalyticsDashboard() {
                 <ChartLayout>
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Overtime by Department" hint="Approved overtime hours · click a bar for employee details">
-                      <Chart3D
+                      <Chart3D chartTitle="Overtime by Department"
                         chartKey={`ot-dept-${drill.selectedMonth}-${otDepartmentRows.length}`}
                         options={column3D(
                           otDepartmentRows.map(r => r.departmentName),
@@ -1393,7 +1538,7 @@ export default function PayrollAnalyticsDashboard() {
                   </ResizableCard>
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Overtime by Designation" hint="Approved overtime hours · click a bar for employee details">
-                      <Chart3D chartKey={`ot-desig-${drill.selectedMonth}-${otDesignationRows.length}`}
+                      <Chart3D chartTitle="Overtime by Designation" chartKey={`ot-desig-${drill.selectedMonth}-${otDesignationRows.length}`}
                         options={column3D(
                           otDesignationRows.map(r => r.designationName),
                           [{
@@ -1408,7 +1553,7 @@ export default function PayrollAnalyticsDashboard() {
                   </ResizableCard>
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Overtime Wages by Department" hint="Approved overtime wages">
-                      <Chart3D chartKey={`ot-wages-dept-${drill.selectedMonth}-${otDepartmentRows.length}`}
+                      <Chart3D chartTitle="Overtime Wages by Department" chartKey={`ot-wages-dept-${drill.selectedMonth}-${otDepartmentRows.length}`}
                         options={bar3D(
                           otDepartmentRows.map(r => ({ label: r.departmentName, value: r.overtimeWages ?? 0 })),
                           "OT Wages",
@@ -1419,7 +1564,7 @@ export default function PayrollAnalyticsDashboard() {
                   </ResizableCard>
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Overtime Wages by Designation" hint="Approved overtime wages">
-                      <Chart3D chartKey={`ot-wages-desig-${drill.selectedMonth}-${otDesignationRows.length}`}
+                      <Chart3D chartTitle="Overtime Wages by Designation" chartKey={`ot-wages-desig-${drill.selectedMonth}-${otDesignationRows.length}`}
                         options={bar3D(
                           otDesignationRows.map(r => ({ label: r.designationName, value: r.overtimeWages ?? 0 })),
                           "OT Wages",
@@ -1441,7 +1586,7 @@ export default function PayrollAnalyticsDashboard() {
                 <ChartLayout>
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Gender" hint="Click a slice to view employees">
-                      <Chart3D chartKey={`gender-${drill.level}-${genderRows.length}`}
+                      <Chart3D chartTitle="Gender" chartKey={`gender-${drill.level}-${genderRows.length}`}
                         options={pie3D(
                           genderRows.map(r => ({ label: r.label, value: r.count })),
                           {
@@ -1454,7 +1599,7 @@ export default function PayrollAnalyticsDashboard() {
 
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Staff vs Labour" hint="Click a slice to view employees">
-                      <Chart3D chartKey={`group-${drill.level}-${groupRows.length}`}
+                      <Chart3D chartTitle="Staff vs Labour" chartKey={`group-${drill.level}-${groupRows.length}`}
                         options={pie3D(
                           groupRows.map(r => ({ label: r.label, value: r.count })),
                           {
@@ -1466,9 +1611,76 @@ export default function PayrollAnalyticsDashboard() {
                     </ChartCardContent>
                   </ResizableCard>
 
+                  {/* NEW: Experience Group */}
+                  {hasData(experienceRows) && (
+                    <ResizableCard initialHeight={350}>
+                      <ChartCardContent title="Experience Group" hint="Tenure bands · click a slice for employees">
+                        <Chart3D chartTitle="Experience Group" chartKey={`exp-${drill.level}-${experienceRows.length}`}
+                          options={demographicDonut3D(
+                            experienceRows.filter(r => r.count > 0).map(r => ({ label: r.label, value: r.count })),
+                            { colors: ["#0d9488", "#22c55e", "#eab308", "#f97316", "#dc2626"] }
+                          )} />
+                      </ChartCardContent>
+                    </ResizableCard>
+                  )}
+
+                  {/* NEW: Employee Type by Department */}
+                  {/* {hasData(empTypeByDept) && (
+                    <ResizableCard>
+                      <ChartCardContent title="Employee Type by Department" hint="Stacked by type · click a column for details">
+                        <Chart3D chartTitle="Employee Type by Department"
+                          chartKey={`emptype-dept-${drill.level}-${empTypeByDept.length}`}
+                          options={deptStacked3D(
+                            empTypeByDept.map(r => r.departmentName),
+                            [
+                              { name: "Permanent", color: "#0d9488", data: empTypeByDept.map(r => r.permanent) },
+                              { name: "Contract", color: "#0ea5e9", data: empTypeByDept.map(r => r.contract) },
+                              { name: "Trainee", color: "#8b5cf6", data: empTypeByDept.map(r => r.trainee) },
+                              { name: "Other", color: "#f59e0b", data: empTypeByDept.map(r => r.other) },
+                            ],
+                            (i) => { const r = empTypeByDept[i]; if (r) goDept(r.departmentId, r.departmentName); }
+                          )} />
+                      </ChartCardContent>
+                    </ResizableCard>
+                  )} */}
+
+                  {/* NEW: Gender by Department */}
+                  {/* {hasData(genderByDept) && (
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent title="Gender by Department" hint="Stacked by gender · click a column for details">
+                        <Chart3D chartTitle="Gender by Department"
+                          chartKey={`gender-dept-${drill.level}-${genderByDept.length}`}
+                          options={deptStacked3D(
+                            genderByDept.map(r => r.departmentName),
+                            [
+                              { name: "Male", color: "#0c4a6e", data: genderByDept.map(r => r.male) },
+                              { name: "Female", color: "#a3a32e", data: genderByDept.map(r => r.female) },
+                              { name: "Other", color: "#22c55e", data: genderByDept.map(r => r.other) },
+                              { name: "Not Specified", color: "#8d99ae", data: genderByDept.map(r => r.notSpecified) },
+                            ],
+                            (i) => { const r = genderByDept[i]; if (r) goDept(r.departmentId, r.departmentName); }
+                          )} />
+                      </ChartCardContent>
+                    </ResizableCard>
+                  )} */}
+
+                  {/* NEW: Age Group by Department */}
+                  {/* {hasData(ageByDept) && (
+                    <ResizableCard>
+                      <ChartCardContent title="Age Group by Department" hint="Stacked by age band · click a column for details">
+                        <Chart3D chartTitle="Age Group by Department"
+                          chartKey={`age-dept-${drill.level}-${ageByDept.length}`}
+                          options={ageBandsByDept3D(ageByDept, (i) => {
+                            const r = ageByDept[i];
+                            if (r) goDept(r.departmentId, r.departmentName);
+                          })} />
+                      </ChartCardContent>
+                    </ResizableCard>
+                  )} */}
+
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Age Group" hint="Click a bar to view employees">
-                      <Chart3D chartKey={`age-${drill.level}-${ageRows.length}`}
+                      <Chart3D chartTitle="Age Group" chartKey={`age-${drill.level}-${ageRows.length}`}
                         options={column3D(
                           ageRows.map(r => r.label),
                           [{
@@ -1484,7 +1696,7 @@ export default function PayrollAnalyticsDashboard() {
 
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Blood Group" hint="Click a cylinder to view employees">
-                      <Chart3D chartKey={`blood-${drill.level}-${bloodRows.length}`}
+                      <Chart3D chartTitle="Blood Group" chartKey={`blood-${drill.level}-${bloodRows.length}`}
                         options={cylinder3D(
                           bloodRows.map(r => r.label), "Employees", bloodRows.map(r => r.count),
                           {
@@ -1498,7 +1710,7 @@ export default function PayrollAnalyticsDashboard() {
                   <ResizableCard initialHeight={350}>
                     <ChartCardContent title="Employee Type" hint="Permanent / Contract / Trainee · click a slice for employees">
                       {hasData(employeeTypeRows) ? (
-                        <Chart3D chartKey={`emptype-${drill.level}-${employeeTypeRows.length}`}
+                        <Chart3D chartTitle="Employee Type" chartKey={`emptype-${drill.level}-${employeeTypeRows.length}`}
                           options={pie3D(
                             employeeTypeRows.map(r => ({ label: r.label, value: r.count })),
                             {

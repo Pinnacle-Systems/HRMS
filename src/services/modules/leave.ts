@@ -659,11 +659,11 @@ class LeaveService {
       approverId: payload.approverId,
       attachmentIds: payload.attachmentIds,
     };
-     const params: Record<string, string> = {};
-  if (queryParams?.employeeId) params.employeeId = queryParams.employeeId;
-  if (queryParams?.userId) params.userId = queryParams.userId;
-  if (queryParams?.tenantId) params.tenantId = queryParams.tenantId;
-    const response = (await apiService.post(API_ENDPOINTS.LEAVE.BASE,apiPayload,{params})) as ApiEnvelope<LeaveRequestResponse>;
+    const params: Record<string, string> = {};
+    if (queryParams?.employeeId) params.employeeId = queryParams.employeeId;
+    if (queryParams?.userId) params.userId = queryParams.userId;
+    if (queryParams?.tenantId) params.tenantId = queryParams.tenantId;
+    const response = (await apiService.post(API_ENDPOINTS.LEAVE.BASE, apiPayload, { params })) as ApiEnvelope<LeaveRequestResponse>;
     return apiMappedResponse(
       response,
       mapLeaveRequestResponseToViewModel,
@@ -699,12 +699,12 @@ class LeaveService {
   }
 
   async createLeaveRequest(
-    payload: CreateLeaveRequestPayload,params?: string | { employeeId?: string; userId?: string; tenantId?: string }
+    payload: CreateLeaveRequestPayload, params?: string | { employeeId?: string; userId?: string; tenantId?: string }
   ): Promise<LeaveApiResponse<LeaveRequest>> {
-     const queryParams = typeof params === 'string' 
-    ? { employeeId: params } 
-    : params;
-    return this.createLeave(payload,queryParams);
+    const queryParams = typeof params === 'string'
+      ? { employeeId: params }
+      : params;
+    return this.createLeave(payload, queryParams);
   }
 
   async getLeaveById(id: string) {
@@ -982,6 +982,19 @@ class LeaveService {
     //   "Leave force-approved",
     // );
   }
+
+async delegateLeave(id: string, payload: { delegateEmployeeId: string; comments?: string }) {
+  const params: Record<string, string | undefined> = {
+    delegateEmployeeId: payload.delegateEmployeeId,
+  };
+  if (payload.comments) params.comments = payload.comments;
+  const response = (await apiService.post(
+    API_ENDPOINTS.LEAVE.DELEGATE(id),
+    undefined,
+    { params },
+  )) as ApiEnvelope<LeaveRequestResponse>;
+  return apiMappedResponse(response, mapLeaveRequestResponseToViewModel, "Leave request delegated");
+}
 
   // async overrideLeave(id: string, payload?: LeaveActionPayload) {
   //   return this.forceApproveLeave(id, payload);
@@ -1653,16 +1666,16 @@ class LeaveService {
   }
 
   async selectOptionalHoliday(eId: any, payload: any) {
-    return apiService.put(API_ENDPOINTS.HOLIDAY.OPT_HOLIDAYS_BY_EMP(eId),payload)
-  } 
+    return apiService.put(API_ENDPOINTS.HOLIDAY.OPT_HOLIDAYS_BY_EMP(eId), payload)
+  }
 
   async getOptionalHolidayByEmpId(eId: string) {
     return apiService.get(API_ENDPOINTS.HOLIDAY.OPT_HOLIDAYS_BY_EMP(eId))
-  } 
+  }
 
   async getOptionalHoliday() {
     return apiService.get(API_ENDPOINTS.HOLIDAY.OPTIONAL)
-  } 
+  }
 
   async createHoliday(payload: Partial<Holiday>) {
     if (!USE_MOCK_LEAVE_SERVICE) {
@@ -1835,12 +1848,12 @@ class LeaveService {
   //   // );
   // }
 
-  async requestCompOffCredit(payload: CompOffCreditRequestPayload,queryParams?: { employeeId?: string; userId?: string; tenantId?: string }) {
-     const params: Record<string, string> = {};
-  if (queryParams?.employeeId) params.employeeId = queryParams.employeeId;
-  if (queryParams?.userId) params.userId = queryParams.userId;
-  if (queryParams?.tenantId) params.tenantId = queryParams.tenantId;
-    return await apiService.post(API_ENDPOINTS.COMP_OFF.BASE, payload, {params});
+  async requestCompOffCredit(payload: CompOffCreditRequestPayload, queryParams?: { employeeId?: string; userId?: string; tenantId?: string }) {
+    const params: Record<string, string> = {};
+    if (queryParams?.employeeId) params.employeeId = queryParams.employeeId;
+    if (queryParams?.userId) params.userId = queryParams.userId;
+    if (queryParams?.tenantId) params.tenantId = queryParams.tenantId;
+    return await apiService.post(API_ENDPOINTS.COMP_OFF.BASE, payload, { params });
     // if (!USE_MOCK_LEAVE_SERVICE) {
     //   const response = (await apiService.post(API_ENDPOINTS.COMP_OFF.BASE, {
     //     workedDate: payload.workedDate,
@@ -2436,11 +2449,11 @@ class LeaveService {
 
   async exportReport(payload: {
     reportType:
-      | "LEAVE_BALANCE"
-      | "LEAVE_USAGE"
-      | "LEAVE_LOP"
-      | "LEAVE_PENDING_APPROVALS"
-      | "LEAVE_COMP_OFFS";
+    | "LEAVE_BALANCE"
+    | "LEAVE_USAGE"
+    | "LEAVE_LOP"
+    | "LEAVE_PENDING_APPROVALS"
+    | "LEAVE_COMP_OFFS";
     format: "csv" | "xlsx";
     filters?: {
       leaveYear?: number;

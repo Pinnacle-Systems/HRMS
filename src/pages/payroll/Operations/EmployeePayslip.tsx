@@ -13,6 +13,9 @@ import {
   TableRow,
   useTheme,
   alpha,
+  FormControl,
+  MenuItem,
+  Select,
 } from "@mui/material";
 import {
   ArrowBack as ArrowLeftIcon,
@@ -40,9 +43,11 @@ export default function EmployeePayslip() {
   const [payslip, setPayslip] = useState<any>(null);
   const employeeId = empId || " ";
   const { session } = useAuth();
-  const [companyData , setCompanyData] = useState<any>({});
+  const [companyData, setCompanyData] = useState<any>({});
 
   const decodedPeriod = period ? decodeURIComponent(period) : "May 2026";
+  const [lang, setLang] = useState("en");
+  const [layout, setLayout] = useState<"full" | "half">("full");
 
   useEffect(() => {
     // Check if data was passed via state from the list page
@@ -59,13 +64,13 @@ export default function EmployeePayslip() {
   }, [employeeId, period]);
 
   const fetchCompanyData = async () => {
-      try {
-        const companyData: any = await companyService.getCompanyById(session?.company.companyId);
-        setCompanyData(companyData.data || {});
-      } catch (error) {
-        showSnackbar('Error fetching company data:', 'error');
-      }
-    };
+    try {
+      const companyData: any = await companyService.getCompanyById(session?.company.companyId);
+      setCompanyData(companyData.data || {});
+    } catch (error) {
+      showSnackbar('Error fetching company data:', 'error');
+    }
+  };
 
   const loadPayslip = async () => {
     showSpinner();
@@ -82,9 +87,15 @@ export default function EmployeePayslip() {
   const handleDownload = async () => {
     try {
       showSpinner();
-      const res: any = await payslipsService.downloadPayslip(payslip?.id || employeeId || "");
+      const res: any = await payslipsService.downloadPayslip(
+        payslip?.id || employeeId || "",
+        { layout, lang }
+      );
       if (res.data?.fileUrl) {
-        await apiService.downloadFromPath(res.data.fileUrl, `Payslip_${payslip.periodLabel}.pdf`);
+        await apiService.downloadFromPath(
+          res.data.fileUrl,
+          `Payslip_${payslip.periodLabel}_${lang}.pdf`
+        );
       }
       showSnackbar("Download started", "success");
     } catch (error) {
@@ -147,20 +158,39 @@ export default function EmployeePayslip() {
         >
           Back
         </Button>
-        <Box sx={{ display: "flex", gap: 1 }}>
+        <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+          <FormControl >
+            <Select className="!h-7"
+              value={layout}
+              onChange={(e) => setLayout(e.target.value as "full" | "half")}
+            >
+              <MenuItem value="full">Full A4</MenuItem>
+              <MenuItem value="half">Half A4</MenuItem>
+            </Select>
+          </FormControl>
+          <FormControl>
+            <Select value={lang} className="!h-7" onChange={(e) => setLang(e.target.value)}>
+              <MenuItem value="en">English</MenuItem>
+              <MenuItem value="ta">தமிழ்</MenuItem>
+              <MenuItem value="hi">हिंदी</MenuItem>
+              <MenuItem value="kn">ಕನ್ನಡ</MenuItem>
+              <MenuItem value="te">తెలుగు</MenuItem>
+              <MenuItem value="ml">മലയാളം</MenuItem>
+            </Select>
+          </FormControl>
           <Button
             variant="outlined"
-            startIcon={<PrinterIcon fontSize="small" />}
+            startIcon={<PrinterIcon fontSize="small" className="!w-4"/>}
             onClick={handlePrint}
-            className="!text-primary !border-primary"
+            className="!text-primary !border-primary !h-7"
           >
             Print
           </Button>
           <Button
             variant="contained"
-            startIcon={<DownloadIcon fontSize="small" />}
+            startIcon={<DownloadIcon fontSize="small" className="!w-4"/>}
             onClick={handleDownload}
-            className="!bg-primary"
+            className="!bg-primary !whitespace-nowrap !h-7 !px-12"
           >
             Download PDF
           </Button>
@@ -209,7 +239,7 @@ export default function EmployeePayslip() {
               <Typography variant="caption" sx={{ color: alpha(theme.palette.common.white, 0.8) }}>
                 {companyData.aliasName || 'Industrial Component Manufacturing'}
               </Typography>
-              <Typography  sx={{ color: alpha(theme.palette.common.white, 0.8) }}>
+              <Typography sx={{ color: alpha(theme.palette.common.white, 0.8) }}>
                 {companyData.companyAddress}
               </Typography>
             </Box>

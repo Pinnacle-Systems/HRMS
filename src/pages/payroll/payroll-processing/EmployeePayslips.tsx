@@ -54,6 +54,8 @@ export default function EmployeePayslips() {
   const [page, setPage] = useState(0);
   const [limit, setLimit] = useState(10);
   const [total, setTotal] = useState(0);
+  const [lang, setLang] = useState("en");
+  const [layout, setLayout] = useState<"full" | "half">("full");
 
   useEffect(() => {
     const loadPeriods = async () => {
@@ -174,11 +176,20 @@ export default function EmployeePayslips() {
 
   // Download payslip
   const handleDownload = async (item: any) => {
+    showSpinner();
     try {
-      const res: any = await payslipsService.downloadPayslip(item.id);
-      await apiService.downloadFromPath(res.data.fileUrl, `payslip_${item.employeeName}_${selectedPeriod?.name}.pdf`);
+      const res: any = await payslipsService.downloadPayslip(item.id, {
+        layout,
+        lang,
+      });
+      await apiService.downloadFromPath(
+        res.data.fileUrl,
+        `payslip_${item.employeeName}_${selectedPeriod?.name}_${lang}.pdf`
+      );
     } catch (error) {
       showSnackbar("Failed to download payslip", "error");
+    } finally {
+      hideSpinner();
     }
   };
 
@@ -220,7 +231,7 @@ export default function EmployeePayslips() {
   return (
     <div className="bg-white-50">
       {/* Header */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, flexWrap: "wrap", gap: 2 }}>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1, flexWrap: "wrap", gap: 2 }}>
         <Box>
           <Typography variant="h5" className="text-gray-800" sx={{ fontWeight: 600 }}>
             Employee Payslips
@@ -249,7 +260,7 @@ export default function EmployeePayslips() {
       </Box>
 
       {/* Summary Cards */}
-      <Grid container spacing={3} sx={{ mb: 2 }}>
+      <Grid container spacing={2} sx={{ mb: 1 }}>
         {[
           {
             label: "Total Employees",
@@ -278,7 +289,7 @@ export default function EmployeePayslips() {
         ].map((s) => (
           <Grid size={{ xs: 12, sm: 6, md: 3 }} key={s.label}>
             <Card className="bg-white border border-gray-200" sx={{ borderRadius: 2, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>
-              <CardContent sx={{ p: 2.5 }}>
+              <CardContent sx={{ px: 2 }} className="!pb-3">
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                   <Box>
                     <Typography variant="caption" className="text-gray-800" sx={{ fontWeight: 500 }}>
@@ -293,8 +304,8 @@ export default function EmployeePayslips() {
                   </Box>
                   <Box
                     sx={{
-                      width: 40,
-                      height: 40,
+                      width: 30,
+                      height: 30,
                       borderRadius: 2,
                       display: "flex",
                       alignItems: "center",
@@ -313,19 +324,21 @@ export default function EmployeePayslips() {
       </Grid>
 
       {/* Filters */}
-      <div className="flex items-center gap-3 mb-3">
+      <div className="flex items-center gap-2 mb-3">
         <TextField
           placeholder="Search by name, ID..."
           value={search}
           onChange={handleSearchChange}
           size="small"
           sx={{ minWidth: 200 }}
+          // className="!h-6"
         />
         <FormControl size="small" sx={{ minWidth: 140 }} className="bg-white dark:bg-white-50">
           <Select
             value={selectedPeriod?.name || ""}
             onChange={(e) => handlePeriodChange(e.target.value)}
             displayEmpty
+            className="!h-9"
           >
             {availablePeriods.map((p) => (
               <MenuItem key={p.id} value={p.name}>{p.name}</MenuItem>
@@ -337,11 +350,33 @@ export default function EmployeePayslips() {
             value={dept}
             onChange={(e) => handleDeptChange(e.target.value)}
             displayEmpty
+            className="!h-9"
           >
             <MenuItem value="all">All Departments</MenuItem>
             {departments.filter(d => d !== "all").map((d) => (
               <MenuItem key={d} value={d}>{d}</MenuItem>
             ))}
+          </Select>
+        </FormControl>
+        <FormControl size="small" sx={{ minWidth: 110 }} className="bg-white dark:bg-white-50">
+          <Select
+            value={layout}
+            onChange={(e) => setLayout(e.target.value as "full" | "half")}
+            displayEmpty
+            className="!h-9"
+          >
+            <MenuItem value="full">Full A4</MenuItem>
+            <MenuItem value="half">Half A4</MenuItem>
+          </Select>
+        </FormControl>
+        <FormControl size="small" sx={{ minWidth: 110 }} className="bg-white dark:bg-white-50">
+          <Select value={lang} onChange={(e) => setLang(e.target.value)} displayEmpty className="!h-9">
+            <MenuItem value="en">English</MenuItem>
+            <MenuItem value="ta">தமிழ்</MenuItem>
+            <MenuItem value="hi">हिंदी</MenuItem>
+            <MenuItem value="kn">ಕನ್ನಡ</MenuItem>
+            <MenuItem value="te">తెలుగు</MenuItem>
+            <MenuItem value="ml">മലയാളം</MenuItem>
           </Select>
         </FormControl>
         <IconButton onClick={handleRefresh}>
@@ -351,7 +386,7 @@ export default function EmployeePayslips() {
 
       {/* Table */}
       <Card sx={{ borderRadius: 2, boxShadow: "0 1px 3px rgba(0,0,0,0.06)", overflow: "hidden" }}>
-        <TableContainer className="border border-gray-200 rounded-sm bg-white-50 h-[calc(100vh-357px)] overflow-auto">
+        <TableContainer className="border border-gray-200 rounded-sm bg-white-50 h-[calc(100vh-325px)] overflow-auto">
           <Table stickyHeader>
             <TableHead>
               <TableRow>

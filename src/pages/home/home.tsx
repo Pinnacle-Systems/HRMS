@@ -257,6 +257,7 @@ const HighchartsRenderer = ({
   return (
     <div className="h-[260px] w-full">   {/* resize host — both axes */}
       <Chart3D
+        chartTitle=""
         chartKey={`${widgetId || "widget"}-${type}-${rows.length}`}
         options={options}
         height="100%"
@@ -499,6 +500,7 @@ export default function Home() {
     // One image per time-of-day (no separate dark variants)
     const morning = "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1600&auto=format&fit=crop&q=70";
     const afternoon = "https://images.unsplash.com/photo-1513002749550-c59d786b8e6c?w=1600&auto=format&fit=crop&q=70";
+    // const afternoon = "https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExdmgwYndmcDNvazQxb2dyaXNwdWM1amNmdTY4MnVyazVhajh5Z3gybSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/ajQBsFUEdzdPFosYJm/giphy.gif";
     const evening = "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1600&auto=format&fit=crop&q=70";
     const night = "https://images.unsplash.com/photo-1505322022379-7c3353ee6291?w=1600&auto=format&fit=crop&q=70";
 
@@ -811,9 +813,9 @@ export default function Home() {
 
     const canvasVisual = canvasVisuals[id];
     if (canvasVisual) {
-      const fields = canvasVisual.fields || [];
-      const xAxis = fields.find((f: any) => f.role === "axis")?.fieldId;
-      const yAxis = fields.filter((f: any) => f.role === "value").map((f: any) => f.fieldId);
+      // const fields = canvasVisual.fields || [];
+      // const xAxis = fields.find((f: any) => f.role === "axis")?.fieldId;
+      // const yAxis = fields.filter((f: any) => f.role === "value").map((f: any) => f.fieldId);
 
       // Reuse existing chart types
       if (["table"].includes(canvasVisual.type)) {
@@ -1111,8 +1113,8 @@ export default function Home() {
           </div>
 
           {/* Right: controls (glassmorphism) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <FormControl size="small" sx={{ minWidth: 180 }}>
+          <div className="flex items-center gap-2">
+            <FormControl size="small" className="!w-[132px]">
               <Select
                 value={selectedPage}
                 onChange={(e) => setSelectedPage(e.target.value)}
@@ -1123,6 +1125,7 @@ export default function Home() {
                   borderRadius: "8px",
                   backgroundColor: theme1.controlBg,
                   color: theme1.controlText,
+                  width: "max-content",
                   backdropFilter: "blur(8px)",
                   border: `1px solid ${theme1.controlBorder}`,
                   "& .MuiSelect-select": { py: 0.5, px: 1.5 },
@@ -1139,16 +1142,17 @@ export default function Home() {
             </FormControl>
 
             <Button
-              variant="outlined"
+              variant="contained"
               size="small"
+              color="primary"
               onClick={() => navigate("/bi-workspace")}
-              className="!h-8 !rounded-lg !text-[11px] !font-semibold backdrop-blur-md"
-              sx={{
-                backgroundColor: theme1.controlBg,
-                color: theme1.controlText,
-                borderColor: theme1.controlBorder,
-                "&:hover": { borderColor: theme1.controlHover },
-              }}
+              className="!h-8 !rounded-lg !text-[11px] !font-semibold backdrop-blur-md !w-[100px]"
+              // sx={{
+              //   backgroundColor: theme1.controlBg,
+              //   color: theme1.controlText,
+              //   borderColor: theme1.controlBorder,
+              //   "&:hover": { borderColor: theme1.controlHover },
+              // }}
             >
               BI Workspace
             </Button>
@@ -1158,22 +1162,24 @@ export default function Home() {
                 <Button
                   size="small"
                   variant="contained"
+                  color="success"
                   onClick={handleSaveLayout}
-                  className="!h-8 !rounded-lg !text-[11px] !font-semibold !bg-emerald-600 hover:!bg-emerald-700"
+                  className="!h-8 !rounded-lg !text-[11px] !font-semibold"
                 >
                   Save Layout
                 </Button>
                 <Button
                   size="small"
-                  variant="outlined"
+                  variant="contained"
+                  color="error"
                   onClick={() => setEditingMode(false)}
                   className="!h-8 !rounded-lg !text-[11px] !font-semibold backdrop-blur-md"
-                  sx={{
-                    backgroundColor: theme1.controlBg,
-                    color: theme1.controlText,
-                    borderColor: theme1.controlBorder,
-                    "&:hover": { borderColor: theme1.controlText },
-                  }}
+                  // sx={{
+                  //   backgroundColor: theme1.controlBg,
+                  //   color: theme1.controlText,
+                  //   borderColor: theme1.controlBorder,
+                  //   "&:hover": { borderColor: theme1.controlText },
+                  // }}
                 >
                   Cancel
                 </Button>
@@ -1182,6 +1188,7 @@ export default function Home() {
               <Button
                 size="small"
                 variant="contained"
+                color="warning"
                 onClick={() => setEditingMode(true)}
                 className="!h-8 !rounded-lg !text-[11px] !font-semibold"
               >

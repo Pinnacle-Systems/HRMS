@@ -18,8 +18,16 @@ import BranchFiscalYearSelectPage from "../pages/auth/BranchFYSelect.tsx";
 import WorkspaceGuard from "../auth/workSpaceGuard.tsx";
 import type { AppRole, Permission } from "../auth/authTypes.ts";
 import PayrollDashboard from "../pages/payroll/Payroll.tsx";
-import EditRevision from "../pages/payroll/operations/EditRevision.tsx";
-import BonusEntryPage from "../pages/payroll/operations/BonusEntry.tsx";
+import BonusEntryPage from "../pages/payroll/payroll-adjustments/BonusEntry.tsx";
+import ArrearsEntryPage from "../pages/payroll/payroll-adjustments/ArrearsEntry.tsx";
+import SalaryRevisionList from "../pages/payroll/employee-management/SalaryRevisionList.tsx";
+import CreateRevision from "../pages/payroll/employee-management/CreateRevision.tsx";
+import RevisionDetails from "../pages/payroll/employee-management/RevisionDetails.tsx";
+import EditRevision from "../pages/payroll/employee-management/EditRevision.tsx";
+import SalaryHold from "../pages/payroll/payroll-adjustments/SalaryHold.tsx";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "../services/api/queryClient.ts";
+import { ToastProvider } from "../pages/compliance/Toast.tsx";
 
 // Lazy imports (keeping your existing imports)
 const Employees = lazy(() => import("../pages/employees/EmployeeManagement.tsx"));
@@ -42,13 +50,14 @@ const HrLeaveRequestsPage = lazy(() => import("../pages/leave/hr-components/HrLe
 const HrLeaveBalancesPage = lazy(() => import("../pages/leave/hr-components/HrLeaveBalancesPage.tsx"));
 const HrLeaveAdjustmentsPage = lazy(() => import("../pages/leave/hr-components/HrLeaveAdjustmentsPage.tsx"));
 const HrLopReviewPage = lazy(() => import("../pages/leave/hr-components/HrLopReviewPage.tsx"));
-const HrPayrollInputsPage = lazy(() => import("../pages/payroll/operations/HrPayrollInputsPage.tsx"));
+const HrPayrollInputsPage = lazy(() => import("../pages/payroll/payroll-adjustments/HrPayrollInputsPage.tsx"));
 const HrLeaveReportsPage = lazy(() => import("../pages/leave/hr-components/HrLeaveReportsPage.tsx"));
 const AdminLeaveTypesPage = lazy(() => import("../pages/leave/admin-components/AdminLeaveTypesPage.tsx"));
 const AdminLeavePoliciesPage = lazy(() => import("../pages/leave/admin-components/AdminLeavePoliciesPage.tsx"));
 const AdminHolidayCalendarsPage = lazy(() => import("../pages/leave/admin-components/AdminHolidayCalendarsPage.tsx"));
 const AdminWorkCalendarsPage = lazy(() => import("../pages/leave/admin-components/AdminWorkCalendarsPage.tsx"));
 const AdminWorkflowsPage = lazy(() => import("../pages/leave/admin-components/AdminWorkflowsPage.tsx"));
+const LeaveDelegationPage = lazy(() => import("../pages/leave/admin-components/LeaveDelegation.tsx"));
 const Login = lazy(() => import("../pages/auth/login/Login.tsx"));
 const Signup = lazy(() => import("../pages/auth/SignUp.tsx"));
 const MfaPage = lazy(() => import("../pages/auth/MfaPage"));
@@ -85,12 +94,12 @@ const AttendanceManagement = lazy(() => import("../pages/attendance/attendance-m
 const AttendanceProcessing = lazy(() => import("../pages/attendance/attendance-processing/index.tsx"));
 const AttendanceRecords = lazy(() => import("../pages/attendance/attendance-records/index.tsx"));
 const MfaSetupPage = lazy(() => import("../pages/auth/MfaSetupPage.tsx"));
-const PayrollRuns = lazy(() => import("../pages/payroll/operations/PayrollRuns.tsx"));
-const GeneratePayroll = lazy(() => import("../pages/payroll/operations/GeneratePayroll.tsx"));
+const PayrollRuns = lazy(() => import("../pages/payroll/payroll-processing/PayrollRuns.tsx"));
+const GeneratePayroll = lazy(() => import("../pages/payroll/payroll-processing/GeneratePayroll.tsx"));
 const PayrollDetails = lazy(() => import("../pages/payroll/operations/PayrollDetails.tsx"));
-const EmployeePayslips = lazy(() => import("../pages/payroll/operations/EmployeePayslips.tsx"));
+const EmployeePayslips = lazy(() => import("../pages/payroll/payroll-processing/EmployeePayslips.tsx"));
 const EmployeePayslip = lazy(() => import("../pages/payroll/operations/EmployeePayslip.tsx"));
-const EmployeeSalaryView = lazy(() => import("../pages/payroll/operations/EmployeeView.tsx"));
+const EmployeeSalaryView = lazy(() => import("../pages/payroll/employee-management/EmployeeView.tsx"));
 const SalaryComponentBuilder = lazy(() => import("../pages/payroll/configuration/SalaryCompBuider.tsx"));
 const SalaryStructureTemplate = lazy(() => import("../pages/payroll/configuration/SalaryStructure.tsx"));
 const AssignSalaryStructure = lazy(() => import("../pages/payroll/configuration/AssignSalary.tsx"));
@@ -106,12 +115,11 @@ const EmployeePortal = lazy(() => import("../pages/payroll/advanced-feature/Empl
 const SubscriptionBillingPage = lazy(() => import("../pages/subscription/SubscriptionBillingPage"));
 const UserManagement = lazy(() => import("../pages/user-management/UserMangement.tsx"));
 const MusterSettings = lazy(() => import("../pages/settings/attendance/MusterSettings.tsx"));
-const SalaryRevisionList = lazy(() => import("../pages/payroll/operations/SalaryRevisionList.tsx"));
-const CreateRevision = lazy(() => import("../pages/payroll/operations/CreateRevision.tsx"));
-const RevisionDetails = lazy(() => import("../pages/payroll/operations/RevisionDetails.tsx"));
+// const CreateRevision = lazy(() => import("../pages/payroll/operations/CreateRevision.tsx"));
 const IncrementLetter = lazy(() => import("../pages/payroll/operations/IncrementLetter.tsx"));
 const RevisionTemplates = lazy(() => import("../pages/payroll/configuration/RevisionTemplates.tsx"));
 const SalaryHistory = lazy(() => import("../pages/payroll/advanced-feature/SalaryHistory.tsx"));
+const ComplianceShell = lazy(() => import("../pages/compliance/ComplianceShell.tsx"));
 
 // ============================================================================
 // ROUTE CONFIGURATION - Single Source of Truth
@@ -380,6 +388,20 @@ const routeConfigs: RouteConfig[] = [
     requiresWorkspace: true,
   },
   {
+    path: "payroll/arrears",
+    element: <ArrearsEntryPage />,
+    allowedRoles: ["ADMIN", "HR"],
+    requiredPermissions: [PERMISSIONS.PAYROLL_WRITE],
+    requiresWorkspace: true,
+  },
+  {
+    path: "payroll/salary-holds",
+    element: <SalaryHold />,
+    allowedRoles: ["ADMIN", "HR"],
+    requiredPermissions: [PERMISSIONS.PAYROLL_WRITE],
+    requiresWorkspace: true,
+  },
+  {
     path: "payroll/components",
     element: <SalaryComponentBuilder />,
     allowedRoles: ["ADMIN", "HR"],
@@ -485,7 +507,7 @@ const routeConfigs: RouteConfig[] = [
     allowedRoles: ["ADMIN", "HR"],
     requiredPermissions: [PERMISSIONS.PAYROLL_WRITE],
     requiresWorkspace: true,
-},
+  },
   {
     path: "payroll/revision/:id/letter/:employeeId",
     element: <IncrementLetter />,
@@ -530,6 +552,21 @@ const routeConfigs: RouteConfig[] = [
     requiredPermissions: [PERMISSIONS.PROFILE_READ],
     requiresWorkspace: true,
   },
+  // ===================== COMPLIANCE =====================
+  {
+    path: "compliance",
+    element: <ComplianceShell role="ADMIN" />,
+    allowedRoles: ["ADMIN", "HR", "MANAGER"],
+    requiredPermissions: [PERMISSIONS.PAYROLL_READ],
+    requiresWorkspace: true,
+  },
+  {
+    path: "compliance/reports",
+    element: <ComplianceShell role="ADMIN" />,
+    allowedRoles: ["ADMIN", "HR", "MANAGER"],
+    requiredPermissions: [PERMISSIONS.PAYROLL_READ],
+    requiresWorkspace: true,
+  },
 
   // ===================== LEAVE ROUTES (Handled separately) =====================
   // Leave routes are dynamic and handled below
@@ -560,6 +597,7 @@ const leaveRouteElements: Partial<Record<LeaveRouteId, ReactElement>> = {
   adminHolidayCalendars: <AdminHolidayCalendarsPage />,
   adminWorkCalendars: <AdminWorkCalendarsPage />,
   adminWorkflows: <AdminWorkflowsPage />,
+  delegation: <LeaveDelegationPage />,
 };
 
 function getLeaveRouteElement(route: LeaveRouteConfig) {
@@ -635,264 +673,268 @@ function AppRoutesContent() {
   const adminLeaveRoutes = getLeaveRoutesByGroup("admin");
 
   return (
-    <BrowserRouter>
-      <Suspense fallback={
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 text-sm text-gray-500">
-          Loading...
-        </div>
-      }>
-        <Routes>
-          {/* ===================== PUBLIC ROUTES ===================== */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/verify-otp" element={<VerifyOTP />} />
-          <Route path="/mfa" element={<MfaPage />} />
-          <Route path="/mfa-setup" element={<MfaSetupPage />} />
-          <Route path="/select-tenant" element={<TenantSelectPage />} />
-          <Route path="/branch-fiscal-year" element={<BranchFiscalYearSelectPage />} />
-          <Route path="/unauthorized" element={<UnauthorizedPage />} />
-          <Route path="/" element={<RootRedirect />} />
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <BrowserRouter>
+          <Suspense fallback={
+            <div className="min-h-screen flex items-center justify-center bg-gray-50 text-sm text-gray-500">
+              Loading...
+            </div>
+          }>
+            <Routes>
+              {/* ===================== PUBLIC ROUTES ===================== */}
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/verify-otp" element={<VerifyOTP />} />
+              <Route path="/mfa" element={<MfaPage />} />
+              <Route path="/mfa-setup" element={<MfaSetupPage />} />
+              <Route path="/select-tenant" element={<TenantSelectPage />} />
+              <Route path="/branch-fiscal-year" element={<BranchFiscalYearSelectPage />} />
+              <Route path="/unauthorized" element={<UnauthorizedPage />} />
+              <Route path="/" element={<RootRedirect />} />
 
-          {/* ===================== PROTECTED ROUTES ===================== */}
-          <Route element={<ProtectedRoute />}>
-            <Route element={<Layout />}>
-              <Route element={<WorkspaceGuard />}>
-                {/* 
+              {/* ===================== PROTECTED ROUTES ===================== */}
+              <Route element={<ProtectedRoute />}>
+                <Route element={<Layout />}>
+                  <Route element={<WorkspaceGuard />}>
+                    {/* 
                   ============================================================
                   LEAVE ROUTES - Employee
                   ============================================================
                 */}
-                <Route
-                  element={
-                    <ProtectedRoute
-                      allowedRoles={getLeaveRouteGroupAllowedRoles("employee")}
-                    />
-                  }
-                >
-                  {employeeLeaveRoutes.map((route) => (
                     <Route
-                      key={route.path}
-                      path={route.path.replace(/^\//, "")}
-                      element={getLeaveRouteElement(route)}
-                    />
-                  ))}
-                </Route>
+                      element={
+                        <ProtectedRoute
+                          allowedRoles={getLeaveRouteGroupAllowedRoles("employee")}
+                        />
+                      }
+                    >
+                      {employeeLeaveRoutes.map((route) => (
+                        <Route
+                          key={route.path}
+                          path={route.path.replace(/^\//, "")}
+                          element={getLeaveRouteElement(route)}
+                        />
+                      ))}
+                    </Route>
 
-                {/* 
+                    {/* 
                   ============================================================
                   LEAVE ROUTES - Manager
                   ============================================================
                 */}
-                <Route
-                  element={
-                    <ProtectedRoute
-                      allowedRoles={getLeaveRouteGroupAllowedRoles("manager")}
-                    />
-                  }
-                >
-                  {managerLeaveRoutes.map((route) => (
                     <Route
-                      key={route.path}
-                      path={route.path.replace(/^\//, "")}
-                      element={getLeaveRouteElement(route)}
-                    />
-                  ))}
-                </Route>
+                      element={
+                        <ProtectedRoute
+                          allowedRoles={getLeaveRouteGroupAllowedRoles("manager")}
+                        />
+                      }
+                    >
+                      {managerLeaveRoutes.map((route) => (
+                        <Route
+                          key={route.path}
+                          path={route.path.replace(/^\//, "")}
+                          element={getLeaveRouteElement(route)}
+                        />
+                      ))}
+                    </Route>
 
-                {/* 
+                    {/* 
                   ============================================================
                   LEAVE ROUTES - HR
                   ============================================================
                 */}
-                <Route
-                  element={
-                    <ProtectedRoute
-                      allowedRoles={getLeaveRouteGroupAllowedRoles("hr")}
-                    />
-                  }
-                >
-                  {hrLeaveRoutes.map((route) => (
                     <Route
-                      key={route.path}
-                      path={`${route.path.replace(/^\//, "")}${route.id === "hrReports" ? "/:tab?" : ""}`}
-                      element={getLeaveRouteElement(route)}
-                    />
-                  ))}
-                </Route>
+                      element={
+                        <ProtectedRoute
+                          allowedRoles={getLeaveRouteGroupAllowedRoles("hr")}
+                        />
+                      }
+                    >
+                      {hrLeaveRoutes.map((route) => (
+                        <Route
+                          key={route.path}
+                          path={`${route.path.replace(/^\//, "")}${route.id === "hrReports" ? "/:tab?" : ""}`}
+                          element={getLeaveRouteElement(route)}
+                        />
+                      ))}
+                    </Route>
 
-                {/* 
+                    {/* 
                   ============================================================
                   LEAVE ROUTES - Admin
                   ============================================================
                 */}
-                <Route
-                  element={
-                    <ProtectedRoute
-                      allowedRoles={getLeaveRouteGroupAllowedRoles("admin")}
-                    />
-                  }
-                >
-                  {adminLeaveRoutes.map((route) => (
                     <Route
-                      key={route.path}
-                      path={route.path.replace(/^\//, "")}
-                      element={getLeaveRouteElement(route)}
-                    />
-                  ))}
-                </Route>
+                      element={
+                        <ProtectedRoute
+                          allowedRoles={getLeaveRouteGroupAllowedRoles("admin")}
+                        />
+                      }
+                    >
+                      {adminLeaveRoutes.map((route) => (
+                        <Route
+                          key={route.path}
+                          path={route.path.replace(/^\//, "")}
+                          element={getLeaveRouteElement(route)}
+                        />
+                      ))}
+                    </Route>
 
-                {/* 
+                    {/* 
                   ============================================================
                   DYNAMIC ROUTES - Based on Configuration
                   ============================================================
                 */}
-                {routeConfigs.map((config) => (
-                  <Route
-                    key={config.path}
-                    path={config.path}
-                    element={
-                      config.requiresWorkspace ? (
-                        <ProtectedRoute
-                          allowedRoles={config.allowedRoles}
-                          requiredPermissions={config.requiredPermissions}
-                          permissionMode={config.permissionMode || 'any'}
-                        >
-                          {config.element}
-                        </ProtectedRoute>
-                      ) : (
-                        createProtectedRouteElement(
-                          config.element,
-                          config.allowedRoles,
-                          config.requiredPermissions,
-                          config.permissionMode || 'any'
-                        )
-                      )
-                    }
-                  />
-                ))}
+                    {routeConfigs.map((config) => (
+                      <Route
+                        key={config.path}
+                        path={config.path}
+                        element={
+                          config.requiresWorkspace ? (
+                            <ProtectedRoute
+                              allowedRoles={config.allowedRoles}
+                              requiredPermissions={config.requiredPermissions}
+                              permissionMode={config.permissionMode || 'any'}
+                            >
+                              {config.element}
+                            </ProtectedRoute>
+                          ) : (
+                            createProtectedRouteElement(
+                              config.element,
+                              config.allowedRoles,
+                              config.requiredPermissions,
+                              config.permissionMode || 'any'
+                            )
+                          )
+                        }
+                      />
+                    ))}
 
-                {/* 
+                    {/* 
                   ============================================================
                   SETTINGS ROUTES - Nested Route
                   ============================================================
                 */}
-                <Route
-                  element={
-                    <ProtectedRoute
-                      allowedRoles={["ADMIN", "HR"]}
-                      requiredPermissions={[PERMISSIONS.SETTINGS_READ]}
+                    <Route
+                      element={
+                        <ProtectedRoute
+                          allowedRoles={["ADMIN", "HR"]}
+                          requiredPermissions={[PERMISSIONS.SETTINGS_READ]}
+                        />
+                      }
+                    >
+                      <Route path="settings" element={<Settings />}>
+                        {/* General Settings - Admin Only with WRITE access */}
+                        <Route
+                          element={
+                            <ProtectedRoute
+                              allowedRoles={["ADMIN"]}
+                              requiredPermissions={[PERMISSIONS.SETTINGS_WRITE]}
+                            />
+                          }
+                        >
+                          <Route path="general/company-settings" element={<CompanySettings />} />
+                          <Route path="general/branch-settings" element={<BranchSettings />} />
+                          <Route path="general/shift-settings" element={<ShiftSettings />} />
+                          <Route path="general/password-config" element={<PasswordConfig />} />
+                          <Route path="general/approval-workflow" element={<ApprovalWorkflowSettings />} />
+                        </Route>
+
+                        {/* Audit Logs - Admin, HR, Manager with REPORT_READ */}
+                        <Route
+                          element={
+                            <ProtectedRoute
+                              allowedRoles={["ADMIN", "HR", "MANAGER"]}
+                              requiredPermissions={[PERMISSIONS.REPORT_READ]}
+                            />
+                          }
+                        >
+                          <Route path="general/audit-logs" element={<AuditLogs />} />
+                        </Route>
+
+                        {/* Employee Settings - Admin & HR with EMPLOYEE_WRITE */}
+                        <Route
+                          element={
+                            <ProtectedRoute
+                              allowedRoles={["ADMIN", "HR"]}
+                              requiredPermissions={[PERMISSIONS.EMPLOYEE_WRITE]}
+                            />
+                          }
+                        >
+                          <Route path="employee/onboarding-process/:tab?" element={<OnBoardingProcess />} />
+                          <Route path="employee/department-settings" element={<DepartmentSettings />} />
+                          <Route path="employee/category-settings" element={<CategorySettings />} />
+                          <Route path="employee/category-items/:categoryId/:categoryName" element={<CategoryItems />} />
+                        </Route>
+
+                        {/* Policy Settings - Admin & HR with POLICY_WRITE */}
+                        <Route
+                          element={
+                            <ProtectedRoute
+                              allowedRoles={["ADMIN", "HR"]}
+                              requiredPermissions={[PERMISSIONS.POLICY_WRITE]}
+                            />
+                          }
+                        >
+                          <Route path="policy/allowance-components" element={<AllowanceComponents />} />
+                          <Route path="policy/deduction-components" element={<DeductionComponents />} />
+                          <Route path="policy/expense-category" element={<ExpenseCategory />} />
+                        </Route>
+
+                        {/* Payroll Settings - Admin Only with PAYROLL_WRITE & SETTINGS_WRITE */}
+                        <Route
+                          element={
+                            <ProtectedRoute
+                              allowedRoles={["ADMIN"]}
+                              requiredPermissions={[PERMISSIONS.PAYROLL_WRITE, PERMISSIONS.SETTINGS_WRITE]}
+                              permissionMode="all"
+                            />
+                          }
+                        >
+                          <Route path="payroll/payroll-settings" element={<PayrollSettings />} />
+                          <Route path="payroll/payroll-settings/:tab" element={<PayrollSettings />} />
+                        </Route>
+
+                        {/* Attendance Settings - Admin & HR with ATTENDANCE_WRITE */}
+                        <Route
+                          element={
+                            <ProtectedRoute
+                              allowedRoles={["ADMIN", "HR"]}
+                              requiredPermissions={[PERMISSIONS.ATTENDANCE_WRITE]}
+                            />
+                          }
+                        >
+                          <Route path="attendance/muster-settings" element={<MusterSettings />} />
+                        </Route>
+
+                        <Route index element={<CompanySettings />} />
+                      </Route>
+                    </Route>
+
+                    <Route
+                      path="permission-requests"
+                      element={<Navigate to="/leaves/permission-requests" replace />}
                     />
-                  }
-                >
-                  <Route path="settings" element={<Settings />}>
-                    {/* General Settings - Admin Only with WRITE access */}
-                    <Route
-                      element={
-                        <ProtectedRoute
-                          allowedRoles={["ADMIN"]}
-                          requiredPermissions={[PERMISSIONS.SETTINGS_WRITE]}
-                        />
-                      }
-                    >
-                      <Route path="general/company-settings" element={<CompanySettings />} />
-                      <Route path="general/branch-settings" element={<BranchSettings />} />
-                      <Route path="general/shift-settings" element={<ShiftSettings />} />
-                      <Route path="general/password-config" element={<PasswordConfig />} />
-                      <Route path="general/approval-workflow" element={<ApprovalWorkflowSettings />} />
-                    </Route>
 
-                    {/* Audit Logs - Admin, HR, Manager with REPORT_READ */}
+                    {/* Leave redirect */}
                     <Route
-                      element={
-                        <ProtectedRoute
-                          allowedRoles={["ADMIN", "HR", "MANAGER"]}
-                          requiredPermissions={[PERMISSIONS.REPORT_READ]}
-                        />
-                      }
-                    >
-                      <Route path="general/audit-logs" element={<AuditLogs />} />
-                    </Route>
-
-                    {/* Employee Settings - Admin & HR with EMPLOYEE_WRITE */}
-                    <Route
-                      element={
-                        <ProtectedRoute
-                          allowedRoles={["ADMIN", "HR"]}
-                          requiredPermissions={[PERMISSIONS.EMPLOYEE_WRITE]}
-                        />
-                      }
-                    >
-                      <Route path="employee/onboarding-process/:tab?" element={<OnBoardingProcess />} />
-                      <Route path="employee/department-settings" element={<DepartmentSettings />} />
-                      <Route path="employee/category-settings" element={<CategorySettings />} />
-                      <Route path="employee/category-items/:categoryId/:categoryName" element={<CategoryItems />} />
-                    </Route>
-
-                    {/* Policy Settings - Admin & HR with POLICY_WRITE */}
-                    <Route
-                      element={
-                        <ProtectedRoute
-                          allowedRoles={["ADMIN", "HR"]}
-                          requiredPermissions={[PERMISSIONS.POLICY_WRITE]}
-                        />
-                      }
-                    >
-                      <Route path="policy/allowance-components" element={<AllowanceComponents />} />
-                      <Route path="policy/deduction-components" element={<DeductionComponents />} />
-                      <Route path="policy/expense-category" element={<ExpenseCategory />} />
-                    </Route>
-
-                    {/* Payroll Settings - Admin Only with PAYROLL_WRITE & SETTINGS_WRITE */}
-                    <Route
-                      element={
-                        <ProtectedRoute
-                          allowedRoles={["ADMIN"]}
-                          requiredPermissions={[PERMISSIONS.PAYROLL_WRITE, PERMISSIONS.SETTINGS_WRITE]}
-                          permissionMode="all"
-                        />
-                      }
-                    >
-                      <Route path="payroll/payroll-settings" element={<PayrollSettings />} />
-                      <Route path="payroll/payroll-settings/:tab" element={<PayrollSettings />} />
-                    </Route>
-
-                    {/* Attendance Settings - Admin & HR with ATTENDANCE_WRITE */}
-                    <Route
-                      element={
-                        <ProtectedRoute
-                          allowedRoles={["ADMIN", "HR"]}
-                          requiredPermissions={[PERMISSIONS.ATTENDANCE_WRITE]}
-                        />
-                      }
-                    >
-                      <Route path="attendance/muster-settings" element={<MusterSettings />} />
-                    </Route>
-
-                    <Route index element={<CompanySettings />} />
+                      path="leave"
+                      element={<Navigate to="/leaves/my-dashboard" replace />}
+                    />
                   </Route>
+
+                  {/* Catch-all route */}
+                  <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
-
-                <Route
-                  path="permission-requests"
-                  element={<Navigate to="/leaves/permission-requests" replace />}
-                />
-
-                {/* Leave redirect */}
-                <Route
-                  path="leave"
-                  element={<Navigate to="/leaves/my-dashboard" replace />}
-                />
               </Route>
-
-              {/* Catch-all route */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Route>
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </ToastProvider>
+    </QueryClientProvider>
   );
 }
 

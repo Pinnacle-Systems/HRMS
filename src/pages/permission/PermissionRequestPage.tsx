@@ -47,6 +47,7 @@ import { useUI } from "../../context/Snackbar";
 import { getRowColor } from "../const";
 import {
   permissionRequestService,
+  type PermissionLimitExceededDto,
   type PermissionRequestDto,
   type PermissionType,
 } from "../../services/modules/permissionRequests";
@@ -298,6 +299,8 @@ export default function PermissionRequestPage() {
   const [editingRequest, setEditingRequest] =
     useState<PermissionRequest | null>(null);
   const [editForm, setEditForm] = useState<PermissionForm | null>(null);
+  const [limitExceeded, setLimitExceeded] =
+    useState<PermissionLimitExceededDto | null>(null);
 
   // ------------------------------------------------------------------
   // ✅ Stable refs for UI helpers — prevents identity churn in useCallback
@@ -354,6 +357,32 @@ export default function PermissionRequestPage() {
   useEffect(() => {
     void loadRequests(page, limit);
   }, [loadRequests, page, limit]);
+
+const limitCheckEmployeeId = canApplyForOthers
+  ? form.employeeId
+  : employeeId;
+
+const loadLimitExceeded = useCallback(async (targetEmployeeId: string) => {
+  if (!targetEmployeeId) {
+    setLimitExceeded(null);
+    return;
+  }
+  try {
+    const rows = await permissionRequestService.getLimitExceeded({
+      employeeId: targetEmployeeId,
+      // month: 11,
+      // year: 2026
+    });
+    const mine = rows.find((row) => row.employeeId === targetEmployeeId) ?? null;
+    setLimitExceeded(mine);
+  } catch {
+    setLimitExceeded(null);
+  }
+}, []);
+
+useEffect(() => {
+  void loadLimitExceeded(limitCheckEmployeeId);
+}, [loadLimitExceeded, limitCheckEmployeeId]);
 
   const updateForm = <K extends keyof PermissionForm>(
     field: K,
@@ -534,6 +563,7 @@ export default function PermissionRequestPage() {
         setSelectedRequest(request);
       }
       setTab(1);
+      void loadLimitExceeded(limitCheckEmployeeId);
     } catch (error) {
       uiRef.current.showSnackbar(
         extractErrorMessage(error, "Could not save the permission request."),
@@ -594,6 +624,7 @@ export default function PermissionRequestPage() {
       setEditForm(null);
       await loadRequests(page, limit, true);
       uiRef.current.showSnackbar("Permission request updated.", "success");
+      void loadLimitExceeded(limitCheckEmployeeId);
     } catch (error) {
       uiRef.current.showSnackbar(
         extractErrorMessage(error, "Could not update the permission request."),
@@ -622,6 +653,7 @@ export default function PermissionRequestPage() {
         try {
           await permissionRequestService.deletePermission(request.id);
           uiRef.current.showSnackbar("Permission request deleted.", "success");
+          void loadLimitExceeded(limitCheckEmployeeId);
           if (requests.length === 1 && page > 0) {
             setPage((p) => p - 1);
           } else {
@@ -719,6 +751,38 @@ export default function PermissionRequestPage() {
 
         {requestError && tab === 0 && (
           <Alert severity="error">{requestError}</Alert>
+        )}
+
+        {limitExceeded && (
+          <Alert
+            severity="warning"
+            className="!my-2"
+            action={
+              <Button
+                size="small"
+                color="inherit"
+                onClick={() =>
+                  void permissionRequestService.downloadLimitMemo(
+                    limitExceeded.employeeId,
+                    { month: limitExceeded.month, year: limitExceeded.year },
+                    // `Permission_Limit_Memo_${limitExceeded.employeeCode || limitExceeded.employeeId}.pdf`,
+                  )
+                }
+              >
+                Download memo
+              </Button>
+            }
+          >
+            <strong>Monthly permission limit exceeded.</strong>{" "}
+            {limitExceeded.message ||
+              `Used ${limitExceeded.usedMinutes} / ${limitExceeded.allowedMinutes} min` +
+              (limitExceeded.excessMinutes > 0
+                ? ` (over by ${limitExceeded.excessMinutes} min)`
+                : "") +
+              (limitExceeded.excessDays > 0
+                ? ` and ${limitExceeded.excessDays} day(s) over.`
+                : ".")}
+          </Alert>
         )}
 
         <Box>
@@ -1252,7 +1316,7 @@ export default function PermissionRequestPage() {
                             >
                               <div className="grid grid-cols-[1fr_2fr_1fr_1fr] items-center justify-center gap-0.5">
 
-                                 {request.gatePassEnabled ? (
+                                {request.gatePassEnabled ? (
                                   <Tooltip title="Download gate-pass slip">
                                     <span>
                                       <IconButton
@@ -1262,7 +1326,7 @@ export default function PermissionRequestPage() {
                                         onClick={() => void downloadSlip(request)}
                                         sx={{ p: 0.5 }}
                                       >
-                                        <DownloadOutlinedIcon fontSize="small" className="text-green-600"/>
+                                        <DownloadOutlinedIcon fontSize="small" className="text-green-600" />
                                       </IconButton>
                                     </span>
                                   </Tooltip>

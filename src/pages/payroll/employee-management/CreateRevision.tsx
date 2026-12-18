@@ -46,6 +46,7 @@ const REASONS: RevisionReason[] = [
     "RETENTION",
     "OTHER",
     "MARKET_CORRECTION",
+    "PROBATION_CONFIRMATION",
     "PERFORMANCE",
 ];
 

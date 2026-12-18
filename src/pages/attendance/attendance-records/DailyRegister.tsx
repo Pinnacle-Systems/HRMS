@@ -63,15 +63,15 @@ import { useUI } from "../../../context/Snackbar";
 import { attendanceService } from "../../../services/modules/attendance";
 import type { AttendanceLock, CorrectionRequestPayload } from "../../../services/modules/attendanceTypes";
 import {
-  ATTENDANCE_STATUS_LABELS,
-  ATTENDANCE_STATUS_BG,
-  type InlineDisplayProps,
+  // ATTENDANCE_STATUS_LABELS,
+  // ATTENDANCE_STATUS_BG,
+  // type InlineDisplayProps,
   type RegisterEmployee,
   type TodaySummary,
   type Holiday,
   STATUS_CHIP_OPTIONS,
-  inlineInputSx,
-  punchTimeColor,
+  // inlineInputSx,
+  // punchTimeColor,
   expandStatusFilter,
   dedupeMovements,
 } from "../const";
@@ -80,7 +80,7 @@ import type { Department, Employee } from "../../employees/type";
 import dayjs from "dayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import { TimePicker } from "@mui/x-date-pickers/TimePicker";
+// import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { selectSx } from "../../../const";
 import { getRowColor } from "../../const";
@@ -96,9 +96,10 @@ import { shiftService } from "../../../services/modules/shifts";
 import { pairMovements } from "../movement";
 import { permissionRequestService } from "../../../services/modules/permissionRequests";
 import { apiService } from "../../../services";
+import { RegisterRowCells } from "./RegisterRowCells";
 
 // ── Module-scope helpers ─────────────────────────────────────────────────
-type ShiftOption = { name: string;code: string; start: string; end: string; color?: string };
+type ShiftOption = { name: string; code: string; start: string; end: string; color?: string };
 const SHIFT_MASTER_ROUTE = "/attendance/shifts";
 
 const buildStatusParam = (statusFilter: string): string[] | undefined => {
@@ -163,34 +164,34 @@ const getMovementPermissionType = (row: any): string | null => {
   return null;
 };
 
-function InlineDisplay({
-  value,
-  placeholder = "-",
-  className = "",
-  onClick,
-  disabled = false,
-}: InlineDisplayProps) {
-  return (
-    <div
-      onClick={disabled ? undefined : onClick}
-      title={disabled ? undefined : "Click to edit"}
-      tabIndex={disabled ? -1 : 0}
-      onKeyDown={(e) => {
-        if (disabled) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-      className={`min-w-[70px] text-[12px] p-1.5 text-center rounded-sm transition-colors ${disabled
-        ? ""
-        : "cursor-pointer hover:bg-blue-50 hover:ring-1 hover:ring-blue-300"
-        } ${className}`}
-    >
-      {value || <span className="text-gray-400">{placeholder}</span>}
-    </div>
-  );
-}
+// function InlineDisplay({
+//   value,
+//   placeholder = "-",
+//   className = "",
+//   onClick,
+//   disabled = false,
+// }: InlineDisplayProps) {
+//   return (
+//     <div
+//       onClick={disabled ? undefined : onClick}
+//       title={disabled ? undefined : "Click to edit"}
+//       tabIndex={disabled ? -1 : 0}
+//       onKeyDown={(e) => {
+//         if (disabled) return;
+//         if (e.key === "Enter" || e.key === " ") {
+//           e.preventDefault();
+//           onClick();
+//         }
+//       }}
+//       className={`min-w-[70px] text-[12px] p-1.5 text-center rounded-sm transition-colors ${disabled
+//         ? ""
+//         : "cursor-pointer hover:bg-blue-50 hover:ring-1 hover:ring-blue-300"
+//         } ${className}`}
+//     >
+//       {value || <span className="text-gray-400">{placeholder}</span>}
+//     </div>
+//   );
+// }
 
 type EditableField =
   | "checkInDate"
@@ -295,7 +296,7 @@ export function DailyRegister() {
     hasStagedPunches && !loadingStagedPunches && !stagedPunchCheckFailed;
   const [shiftColorMap, setShiftColorMap] = useState<Record<string, string>>({});
   const [shiftList, setShiftList] = useState<ShiftOption[]>([]);
-  const [draftShiftCode, setDraftShiftCode] = useState<string | null>(null);
+  const [_draftShiftCode, setDraftShiftCode] = useState<string | null>(null);
 
   // Column visibility
   const [visibleColumns, setVisibleColumns] =
@@ -851,6 +852,7 @@ export function DailyRegister() {
   const [bulkCheckoutTime, setBulkCheckoutTime] = useState(dayjs().toISOString());
   const [bulkCheckoutRemarks, setBulkCheckoutRemarks] = useState("");
   const [bulkCheckoutSubmitting, setBulkCheckoutSubmitting] = useState(false);
+  const [recordsDialogOpen, setRecordsDialogOpen] = useState(false);
 
   const [bulkActionResult, setBulkActionResult] = useState<{
     open: boolean;
@@ -2748,7 +2750,7 @@ export function DailyRegister() {
                       <TableCell className="!font-bold">Worked ({timeUnit})</TableCell>
                     )}
                     {showColumn("movement") && (
-                      <TableCell className="!font-bold !sticky right-[99px] !z-40">Movement</TableCell>
+                      <TableCell className="!font-bold">Movement</TableCell>
                     )}
                     {showColumn("status") && (
                       <TableCell className="!font-bold !sticky right-[69px] !z-40">
@@ -2776,24 +2778,24 @@ export function DailyRegister() {
                       const isLeave = emp.status === "leave";
                       const isEditing = inlineEditInProgress === emp.employeeId;
 
-                      const displayCheckInDate = emp.checkInDate
-                        ? dayjs(emp.checkInDate).format("DD MMM YYYY")
-                        : null;
+                      // const displayCheckInDate = emp.checkInDate
+                      //   ? dayjs(emp.checkInDate).format("DD MMM YYYY")
+                      //   : null;
 
-                      const displayCheckInTime = emp.checkInTime
-                        ? dayjs(emp.checkInTime).format("HH:mm:ss")
-                        : null;
+                      // const displayCheckInTime = emp.checkInTime
+                      //   ? dayjs(emp.checkInTime).format("HH:mm:ss")
+                      //   : null;
 
-                      const displayCheckOutDate = emp.checkOutDate
-                        ? dayjs(emp.checkOutDate).format("DD MMM YYYY")
-                        : null;
+                      // const displayCheckOutDate = emp.checkOutDate
+                      //   ? dayjs(emp.checkOutDate).format("DD MMM YYYY")
+                      //   : null;
 
-                      const displayCheckOutTime = emp.checkOutTime
-                        ? dayjs(emp.checkOutTime).format("HH:mm:ss")
-                        : null;
+                      // const displayCheckOutTime = emp.checkOutTime
+                      //   ? dayjs(emp.checkOutTime).format("HH:mm:ss")
+                      //   : null;
 
-                      const lockCheckInDate = !!emp.checkInDate;
-                      const lockCheckOutDate = !!emp.checkOutDate;
+                      // const lockCheckInDate = !!emp.checkInDate;
+                      // const lockCheckOutDate = !!emp.checkOutDate;
 
                       const canEditShift = !isLeave && !processStatus.locked;
                       const shiftMissing = !isLeave && isShiftMissing(emp);
@@ -2827,7 +2829,7 @@ export function DailyRegister() {
                             <div className="text-blue-500">{emp.template || "-"}</div>
                           </TableCell>
 
-                          {showColumn("department") && (
+                          {/* {showColumn("department") && (
                             <TableCell>
                               <div className="text-[12px]">{emp.department || "-"}</div>
                               <div className="text-blue-500">{emp.designation || "-"}</div>
@@ -2969,7 +2971,6 @@ export function DailyRegister() {
                             </TableCell>
                           )}
 
-                          {/* ─── CHECK-IN DATE ─── */}
                           {showColumn("checkInDate") && (
                             <TableCell data-edit-cell="checkInDate">
                               <div className="flex items-center gap-1">
@@ -3029,7 +3030,6 @@ export function DailyRegister() {
                             </TableCell>
                           )}
 
-                          {/* ─── CHECK-IN TIME ─── */}
                           {showColumn("checkInTime") && (
                             <TableCell data-edit-cell="checkInTime">
                               <div className="flex items-center gap-1">
@@ -3097,7 +3097,6 @@ export function DailyRegister() {
                             </TableCell>
                           )}
 
-                          {/* ─── CHECK-OUT DATE ─── */}
                           {showColumn("checkOutDate") && (
                             <TableCell data-edit-cell="checkOutDate">
                               <div className="flex items-center gap-1">
@@ -3163,7 +3162,6 @@ export function DailyRegister() {
                             </TableCell>
                           )}
 
-                          {/* ─── CHECK-OUT TIME ─── */}
                           {showColumn("checkOutTime") && (
                             <TableCell data-edit-cell="checkOutTime">
                               <div className="flex items-center gap-1">
@@ -3335,7 +3333,36 @@ export function DailyRegister() {
                                 );
                               })()}
                             </TableCell>
-                          )}
+                          )} */}
+                          <RegisterRowCells
+                            emp={emp}
+                            i={i}
+                            showColumn={showColumn}
+                            timeUnit={timeUnit}
+                            isLeave={isLeave}
+                            isEditing={isEditing}
+                            processStatus={processStatus}
+                            canEditPunchTimes={canEditPunchTimes}
+                            canEditPunchTimeFields={canEditPunchTimeFields}
+                            canEditShift={canEditShift}
+                            shiftMissing={shiftMissing}
+                            shiftList={shiftList}
+                            shiftColorMap={shiftColorMap}
+                            draftDateTime={draftDateTime}
+                            setDraftDateTime={setDraftDateTime}
+                            isEditingField={isEditingField}
+                            openField={openField}
+                            commitShiftCode={commitShiftCode}
+                            closeField={closeField}
+                            commitAndMoveNext={commitAndMoveNext}
+                            handleFieldBlur={handleFieldBlur}
+                            goToShiftMaster={goToShiftMaster}
+                            openMovements={openMovements}
+                            movementTripCount={movementTripCount}
+                            openCorrectionRequest={openCorrectionRequest}
+                            displayUnitValue={displayUnitValue}
+                            date={date}
+                          />
 
                           <TableCell className="!sticky right-0 !z-20 !bg-inherit">
                             {!isLeave ? (
@@ -3490,8 +3517,9 @@ export function DailyRegister() {
           </div>
         </div>
 
-        <div className="text-end text-gray-500 p-2 text-[12px]">
-          Showing {total} records
+        <div className="text-end text-gray-500 cursor-pointer p-2 text-[12px] hover:text-primary"
+          onClick={() => setRecordsDialogOpen(true)}>
+          Click here to show all {total} records
         </div>
       </div>
 
@@ -4808,24 +4836,24 @@ export function DailyRegister() {
                     />
                   </LocalizationProvider>
 
-                    {punchSource === "biometric" && (
-                <FormControl size="small" className="!w-[140px]">
-                  <InputLabel id="punch-network-type-label">Network</InputLabel>
-                  <Select
-                    labelId="punch-network-type-label"
-                    label="Network"
-                    value={punchNetworkType}
-                    onChange={(e) =>
-                      setPunchNetworkType(e.target.value as "lan" | "other")
-                    }
-                    disabled={deviceImportLoading}
-                    className="!h-9"
-                  >
-                    <MenuItem value="lan">LAN</MenuItem>
-                    <MenuItem value="other">Other network</MenuItem>
-                  </Select>
-                </FormControl>
-              )}
+                  {punchSource === "biometric" && (
+                    <FormControl size="small" className="!w-[140px]">
+                      <InputLabel id="punch-network-type-label">Network</InputLabel>
+                      <Select
+                        labelId="punch-network-type-label"
+                        label="Network"
+                        value={punchNetworkType}
+                        onChange={(e) =>
+                          setPunchNetworkType(e.target.value as "lan" | "other")
+                        }
+                        disabled={deviceImportLoading}
+                        className="!h-9"
+                      >
+                        <MenuItem value="lan">LAN</MenuItem>
+                        <MenuItem value="other">Other network</MenuItem>
+                      </Select>
+                    </FormControl>
+                  )}
 
                   <Button
                     variant="contained"
@@ -5787,6 +5815,115 @@ export function DailyRegister() {
             }
           >
             {isUnlockingDate ? "Unlocking..." : "Unlock Date"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={recordsDialogOpen}
+        onClose={() => setRecordsDialogOpen(false)}
+        fullWidth
+        maxWidth="xl"
+      // PaperProps={{
+      //   sx: { width: "98vw", maxWidth: "98vw", height: "92vh", m: 1 },
+      // }}
+      >
+        <DialogTitle className="!text-[12px] !border !border-gray-200 !p-2 flex items-center justify-between">
+          <span>
+            Attendance Records — {dayjs(date).format("DD MMM YYYY")} ({employees.length})
+          </span>
+          <IconButton size="small" onClick={() => setRecordsDialogOpen(false)}>
+            <CloseOutlined fontSize="small" className="!text-gray-800"/>
+          </IconButton>
+        </DialogTitle>
+
+        <DialogContent className="!p-0">
+          <TableContainer className="max-h-[calc(92vh-120px)]">
+            <Table size="small" stickyHeader>
+              <TableHead>
+                <TableRow>
+                  <TableCell className="!font-bold">#</TableCell>
+                  <TableCell className="!font-bold">Emp Name</TableCell>
+                  {showColumn("department") && <TableCell className="!font-bold">Department</TableCell>}
+                  {showColumn("shift") && <TableCell className="!font-bold">Shift</TableCell>}
+                  {showColumn("checkInDate") && <TableCell className="!font-bold">Check In Date</TableCell>}
+                  {showColumn("checkInTime") && <TableCell className="!font-bold">Check In Time</TableCell>}
+                  {showColumn("checkOutDate") && <TableCell className="!font-bold">Check Out Date</TableCell>}
+                  {showColumn("checkOutTime") && <TableCell className="!font-bold">Check Out Time</TableCell>}
+                  {showColumn("earlyOut") && <TableCell className="!font-bold">Early Out ({timeUnit})</TableCell>}
+                  {showColumn("late") && <TableCell className="!font-bold">Late ({timeUnit})</TableCell>}
+                  {showColumn("overtime") && <TableCell className="!font-bold">Overtime ({timeUnit})</TableCell>}
+                  {showColumn("worked") && <TableCell className="!font-bold">Worked ({timeUnit})</TableCell>}
+                  {showColumn("movement") && <TableCell className="!font-bold">Movement</TableCell>}
+                  {showColumn("status") && <TableCell className="!font-bold">Status</TableCell>}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {employees.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={visibleColumnCount} align="center" className="py-8">
+                      <div className="text-[12px] text-gray-400">No records</div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  employees.map((emp, i) => {
+                    const isLeave = emp.status === "leave";
+                    const isEditing = inlineEditInProgress === emp.employeeId;
+                    const canEditShift = !isLeave && !processStatus.locked;
+                    const shiftMissing = !isLeave && isShiftMissing(emp);
+                    const movementTripCount = buildMovementRows(emp.movement ?? []).length;
+
+                    return (
+                      <TableRow key={emp.employeeId || i} sx={{ ...getRowColor(i) }}>
+                        <TableCell className="text-[12px]">{i + 1}</TableCell>
+                        <TableCell>
+                          <div className="text-[12px]">
+                            {emp.employeeName} ({emp.employeeCode})
+                          </div>
+                          <div className="text-blue-500 text-[11px]">{emp.template || "-"}</div>
+                        </TableCell>
+
+                        <RegisterRowCells
+                          emp={emp}
+                          i={i}
+                          showColumn={showColumn}
+                          timeUnit={timeUnit}
+                          isLeave={isLeave}
+                          isEditing={isEditing}
+                          processStatus={processStatus}
+                          canEditPunchTimes={canEditPunchTimes}
+                          canEditPunchTimeFields={canEditPunchTimeFields}
+                          canEditShift={canEditShift}
+                          shiftMissing={shiftMissing}
+                          shiftList={shiftList}
+                          shiftColorMap={shiftColorMap}
+                          draftDateTime={draftDateTime}
+                          setDraftDateTime={setDraftDateTime}
+                          isEditingField={isEditingField}
+                          openField={openField}
+                          commitShiftCode={commitShiftCode}
+                          closeField={closeField}
+                          commitAndMoveNext={commitAndMoveNext}
+                          handleFieldBlur={handleFieldBlur}
+                          goToShiftMaster={goToShiftMaster}
+                          openMovements={openMovements}
+                          movementTripCount={movementTripCount}
+                          openCorrectionRequest={openCorrectionRequest}
+                          displayUnitValue={displayUnitValue}
+                          date={date}
+                        />
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DialogContent>
+
+        <DialogActions className="!border-t !border-gary-200">
+          <Button size="small" variant="outlined" className="!text-gray-800 !border-gray-200" onClick={() => setRecordsDialogOpen(false)}>
+            Close
           </Button>
         </DialogActions>
       </Dialog>
