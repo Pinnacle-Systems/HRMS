@@ -14,7 +14,7 @@ import {
   ExpandMore, ExpandLess, Add, Delete, Save, PlayArrow,
   Close, Settings, Undo, Redo, Dashboard,
   Calculate, BubbleChart, Radar, GridOn,
-  Refresh as RefreshIcon,
+  // Refresh as RefreshIcon,
   DragIndicator as DragIndicatorIcon,
   Dashboard as DashboardIcon,
 } from "@mui/icons-material";
@@ -1249,7 +1249,7 @@ function VisualizationPanel({ selectedVisual, onUpdateVisual, onFieldDrop, onRem
             id="well-axis"
             label={selectedVisual.type === "pie" || selectedVisual.type === "donut" ? "Category" : "Axis"}
             fields={axisFields}
-            onRemove={fieldId => onRemoveField("axis")}
+            onRemove={() => onRemoveField("axis")}
             onDrop={onFieldDrop}
           />
         )}
@@ -1258,7 +1258,7 @@ function VisualizationPanel({ selectedVisual, onUpdateVisual, onFieldDrop, onRem
           id="well-value"
           label="Values"
           fields={valueFields}
-          onRemove={fieldId => onRemoveField("value")}
+          onRemove={() => onRemoveField("value")}
           onDrop={onFieldDrop}
         />
 
@@ -1267,7 +1267,7 @@ function VisualizationPanel({ selectedVisual, onUpdateVisual, onFieldDrop, onRem
             id="well-legend"
             label="Legend / Series"
             fields={legendFields}
-            onRemove={fieldId => onRemoveField("legend")}
+            onRemove={() => onRemoveField("legend")}
             onDrop={onFieldDrop}
           />
         )}

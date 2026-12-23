@@ -1566,6 +1566,26 @@ export const API_ENDPOINTS = {
       WORKERS_REGISTER: "/compliance/reports/workers-register",
       ATTENDANCE_MONTHLY: "/compliance/reports/attendance-monthly",
       ATTENDANCE_DAILY: "/compliance/reports/attendance-daily",
+      SAMPLE: "/compliance/sample/attendance-monthly",
+    },
+  },
+
+  TICKETS: {
+    BASE: "/tickets",
+    GET_BY_ID: (id: string) => `/tickets/${id}`,
+    REPLY: (id: string) => `/tickets/${id}/reply`,
+    UPLOAD_ATTACHMENT: (id: string) => `/tickets/${id}/attachments`,
+    GET_MODULE: "/modules",
+    GET_FORMS: (id: string) => `/modules/${id}/form`,
+    SUPPORT: {
+      GET_ALL: "/support/tickets",
+      GET_BY_ID: (id: string) => `/support/tickets/${id}`,
+      HISTORY: (id: string) => `/support/tickets/${id}/history`,
+      COMPANIES: "/support/tickets/companies",
+      REPLY: (id: string) => `/support/tickets/${id}/reply`,
+      MARK_COMPLETED: (id: string) => `/support/tickets/${id}/complete`,
+      ASSIGN: (id: string) => `/support/tickets/${id}/assign`,
+      UPDATE_STATUS: (id: string) => `/support/tickets/${id}/status`,
     },
   },
 };

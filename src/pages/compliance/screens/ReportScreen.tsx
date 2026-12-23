@@ -9,6 +9,7 @@ import { complianceService } from "../../../services/modules/compliance";
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
+import { useUI } from "../../../context/Snackbar";
 
 const R = API_ENDPOINTS.COMPLIANCE.REPORTS;
 
@@ -29,7 +30,7 @@ interface ReportDef {
 const REPORTS: ReportDef[] = [
   {
     key: "att-monthly",
-    endpoint: R.ATTENDANCE_MONTHLY,
+    endpoint: R.SAMPLE,
     title: "Attendance Monthly",
     desc: "Attendance generation for a month — daily lines or summary per employee.",
     params: "ym-view",
@@ -256,7 +257,7 @@ const REPORTS: ReportDef[] = [
 export default function ReportsScreen({ onBack }: { onBack: () => void }) {
   const { state, year, month } = useComplianceCtx();
   const { notify } = useToast();
-
+  const { showSpinner,hideSpinner  } = useUI();
   const [q, setQ] = useState("");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [history, setHistory] = useState<
@@ -329,6 +330,7 @@ export default function ReportsScreen({ onBack }: { onBack: () => void }) {
 
   const run = async (def: ReportDef, format: ReportFormat) => {
     const key = `${def.key}-${format}`;
+    showSpinner();
     try {
       setBusyKey(key);
       const env = await complianceService.generateReport(def.endpoint, {
@@ -353,6 +355,7 @@ export default function ReportsScreen({ onBack }: { onBack: () => void }) {
       notify(e?.message ?? "Export failed", "error");
     } finally {
       setBusyKey(null);
+      hideSpinner();
     }
   };
 
@@ -387,7 +390,7 @@ export default function ReportsScreen({ onBack }: { onBack: () => void }) {
             </Card>
           ) : (
             grouped.map(([group, items]) => (
-              <Card key={group} title={group}>
+              <Card key={group} title={group} className="!rounded-md">
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
                   {items.map((def) => {
                     const excelBusy = busyKey === `${def.key}-excel`;
@@ -502,7 +505,7 @@ export default function ReportsScreen({ onBack }: { onBack: () => void }) {
                 {history.map((h, i) => (
                   <li
                     key={i}
-                    className="text-[11px] flex justify-between gap-2 border-b border-gray-100 pb-1"
+                    className="text-[11px] flex justify-between gap-2 border-b border-gray-200 pb-1"
                   >
                     <span className="truncate" title={h.name}>
                       {h.name}

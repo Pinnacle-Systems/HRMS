@@ -17,7 +17,7 @@ export default function DashboardStrip() {
 
   return (
     <Card
-    className="!text-gray-800"
+      className="!text-gray-800 !rounded-md"
       title="Compliance overview"
       right={
         <span className="text-[12px] text-gray-500">

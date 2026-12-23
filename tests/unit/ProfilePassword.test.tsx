@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import Profile from "../../src/pages/myProfile/myprofile";
+import Profile from "../../src/pages/my-profile/MyProfile";
 import { renderWithProviders } from "../helpers/render";
 
 const { getProfile, getLoginHistory, changePassword, getPasswordPolicy } =

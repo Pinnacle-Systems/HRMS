@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../helpers/render";
-import CompanySettings from "../../../src/pages/settings/general/companySettings";
+import CompanySettings from "../../../src/pages/settings/general/CompanySettings";
 
 // --------------- heavy component stubs ---------------
 vi.mock("../../../src/components/Map", () => ({

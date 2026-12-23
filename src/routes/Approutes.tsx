@@ -28,6 +28,7 @@ import SalaryHold from "../pages/payroll/payroll-adjustments/SalaryHold.tsx";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "../services/api/queryClient.ts";
 import { ToastProvider } from "../pages/compliance/Toast.tsx";
+import TicketingHome from "../pages/ticketingSystem/TicketingHome.tsx";
 
 // Lazy imports (keeping your existing imports)
 const Employees = lazy(() => import("../pages/employees/EmployeeManagement.tsx"));
@@ -120,6 +121,13 @@ const IncrementLetter = lazy(() => import("../pages/payroll/operations/Increment
 const RevisionTemplates = lazy(() => import("../pages/payroll/configuration/RevisionTemplates.tsx"));
 const SalaryHistory = lazy(() => import("../pages/payroll/advanced-feature/SalaryHistory.tsx"));
 const ComplianceShell = lazy(() => import("../pages/compliance/ComplianceShell.tsx"));
+// const InsuranceManagement = lazy(() => import("../pages/modules/InsuranceManagement.tsx"));
+// const FuelTokenSystem = lazy(() => import("../pages/modules/FuelTokenSystem.tsx"));
+// const GatePass = lazy(() => import("../pages/modules/GatePass.tsx"));
+// const Canteen = lazy(() => import("../pages/modules/Canteen.tsx"));
+// const VisitorManagement = lazy(() => import("../pages/modules/VisitorManagement.tsx"));
+// const HostelManagement = lazy(() => import("../pages/modules/HostelManagement.tsx"));
+// const HostelStorePos = lazy(() => import("../pages/modules/HostelStorePos.tsx"));
 
 // ============================================================================
 // ROUTE CONFIGURATION - Single Source of Truth
@@ -568,8 +576,56 @@ const routeConfigs: RouteConfig[] = [
     requiresWorkspace: true,
   },
 
-  // ===================== LEAVE ROUTES (Handled separately) =====================
-  // Leave routes are dynamic and handled below
+  // ===================== EXTRA MODULES =====================
+  // {
+  //   path: "insurance",
+  //   element: <InsuranceManagement />,
+  //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+  //   requiresWorkspace: true,
+  // },
+  // {
+  //   path: "fuel-tokens",
+  //   element: <FuelTokenSystem />,
+  //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+  //   requiresWorkspace: true,
+  // },
+  // {
+  //   path: "gate-pass",
+  //   element: <GatePass />,
+  //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+  //   requiresWorkspace: true,
+  // },
+  // {
+  //   path: "canteen",
+  //   element: <Canteen />,
+  //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+  //   requiresWorkspace: true,
+  // },
+  // {
+  //   path: "visitor-management",
+  //   element: <VisitorManagement />,
+  //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+  //   requiresWorkspace: true,
+  // },
+  // {
+  //   path: "hostel",
+  //   element: <HostelManagement />,
+  //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+  //   requiresWorkspace: true,
+  // },
+  // {
+  //   path: "hostel-store-pos",
+  //   element: <HostelStorePos />,
+  //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+  //   requiresWorkspace: true,
+  // },
+  {
+    path: "ticketing-system",
+    element: <TicketingHome />,
+    allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+    // requiredPermissions: [PERMISSIONS.PROFILE_READ],
+    requiresWorkspace: true,
+  },
 ];
 
 // ============================================================================

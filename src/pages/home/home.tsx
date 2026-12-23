@@ -1114,7 +1114,7 @@ export default function Home() {
 
           {/* Right: controls (glassmorphism) */}
           <div className="flex items-center gap-2">
-            <FormControl size="small" className="!w-[132px]">
+            <FormControl size="small" className="!w-90">
               <Select
                 value={selectedPage}
                 onChange={(e) => setSelectedPage(e.target.value)}
@@ -1125,7 +1125,7 @@ export default function Home() {
                   borderRadius: "8px",
                   backgroundColor: theme1.controlBg,
                   color: theme1.controlText,
-                  width: "max-content",
+                  width: "100%",
                   backdropFilter: "blur(8px)",
                   border: `1px solid ${theme1.controlBorder}`,
                   "& .MuiSelect-select": { py: 0.5, px: 1.5 },
@@ -1146,13 +1146,7 @@ export default function Home() {
               size="small"
               color="primary"
               onClick={() => navigate("/bi-workspace")}
-              className="!h-8 !rounded-lg !text-[11px] !font-semibold backdrop-blur-md !w-[100px]"
-              // sx={{
-              //   backgroundColor: theme1.controlBg,
-              //   color: theme1.controlText,
-              //   borderColor: theme1.controlBorder,
-              //   "&:hover": { borderColor: theme1.controlHover },
-              // }}
+              className="!h-8 !rounded-lg !text-[11px] !font-semibold backdrop-blur-md !px-8 whitespace-nowrap"
             >
               BI Workspace
             </Button>
@@ -1164,7 +1158,7 @@ export default function Home() {
                   variant="contained"
                   color="success"
                   onClick={handleSaveLayout}
-                  className="!h-8 !rounded-lg !text-[11px] !font-semibold"
+                  className="!h-8 !rounded-lg !text-[11px] !font-semibold !px-8 whitespace-nowrap"
                 >
                   Save Layout
                 </Button>
@@ -1190,7 +1184,7 @@ export default function Home() {
                 variant="contained"
                 color="warning"
                 onClick={() => setEditingMode(true)}
-                className="!h-8 !rounded-lg !text-[11px] !font-semibold"
+                className="!h-8 !rounded-lg !text-[11px] !font-semibold !px-8 whitespace-nowrap"
               >
                 Edit Layout
               </Button>

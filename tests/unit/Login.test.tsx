@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../helpers/render";
-import Login from "../../src/pages/auth/Login/Login";
+import Login from "../../src/pages/auth/login/Login";
 
 const { mockLogin } = vi.hoisted(() => ({
   mockLogin: vi.fn(),

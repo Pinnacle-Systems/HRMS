@@ -95,7 +95,7 @@ export default function RegistersSection({
     });
 
   return (
-    <Card title={`Form layouts — ${state}`}>
+    <Card title={`Form layouts — ${state}`} className="!rounded-md">
       {layouts.isLoading ? (
         <Empty>Loading…</Empty>
       ) : layouts.error ? (

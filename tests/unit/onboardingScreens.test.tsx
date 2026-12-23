@@ -1,9 +1,9 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AssignOnboarding } from "../../src/pages/settings/employee/onBoardingProcess/assignOnBoarding";
-import { DocumentsUpload } from "../../src/pages/settings/employee/onBoardingProcess/documentUpload";
-import { ProgressTracking } from "../../src/pages/settings/employee/onBoardingProcess/progressTracking";
+import { AssignOnboarding } from "../../src/pages/settings/employee/onboarding-process/AssignOnBoarding";
+import { DocumentsUpload } from "../../src/pages/settings/employee/onboarding-process/DocumentUpload";
+import { ProgressTracking } from "../../src/pages/settings/employee/onboarding-process/ProgressTracking";
 import { onBoardService } from "../../src/services/modules/onBoard";
 
 vi.mock("@mui/material", () => {

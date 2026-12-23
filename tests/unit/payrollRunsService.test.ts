@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiService } from "../../src/services/api/api.config";
 import { API_ENDPOINTS } from "../../src/services/api/endpoints";
-import { payrollRunsService } from "../../src/services/modules/payrollServices/payrollRuns";
+import { payrollRunsService } from "../../src/services/modules/payroll-services/payrollRuns";
 
 vi.mock("../../src/services/api/api.config", () => ({
   apiService: {

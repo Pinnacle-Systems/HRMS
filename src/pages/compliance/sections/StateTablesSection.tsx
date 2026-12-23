@@ -60,6 +60,7 @@ export default function StateTablesSection({
   return (
     <Card
       title={`State tables — ${state}`}
+      className="!rounded-md"
       right={
         <div className="flex gap-1 items-center flex-wrap">
           {KINDS.map((k) => (

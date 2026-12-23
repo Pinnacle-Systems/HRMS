@@ -3,7 +3,7 @@ import { screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../helpers/render";
-import EmployeeManagement from "../../../src/pages/employees/employeeManagement";
+import EmployeeManagement from "../../../src/pages/employees/EmployeeManagement";
 
 // --------------- service mocks ---------------
 vi.mock("../../../src/auth/authContext", () => ({

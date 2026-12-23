@@ -3,7 +3,7 @@ import { screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../helpers/render";
-import Profile from "../../src/pages/myProfile/myprofile";
+import Profile from "../../src/pages/my-profile/MyProfile";
 
 // --------------- DatePicker stub ---------------
 vi.mock("@mui/x-date-pickers/DatePicker", () => ({

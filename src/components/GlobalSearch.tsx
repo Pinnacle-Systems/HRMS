@@ -21,7 +21,7 @@ import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import TrackChangesOutlined from "@mui/icons-material/TrackChanges";
 import PolicyOutlined from "@mui/icons-material/PolicyOutlined";
 import KeyboardReturnOutlined from "@mui/icons-material/KeyboardReturnOutlined";
-import { AdjustOutlined, BalanceOutlined, BarChartOutlined, CalendarMonthOutlined, CalendarTodayOutlined, CalendarViewDayOutlined, CategoryOutlined, EditDocument, EventBusyOutlined, EventOutlined, FingerprintOutlined, MonetizationOnOutlined, PasswordOutlined, ReceiptLong, RemoveCircleOutlined, ReportOutlined, RequestQuoteOutlined, ReviewsOutlined, SummarizeOutlined } from "@mui/icons-material";
+import { AdjustOutlined, BalanceOutlined, BarChartOutlined, CalendarMonthOutlined, CalendarTodayOutlined, CalendarViewDayOutlined, CardGiftcardOutlined, CategoryOutlined, EditDocument, EventBusyOutlined, EventOutlined, FingerprintOutlined, LockOutlined, MonetizationOnOutlined, PasswordOutlined, PostAddOutlined, ReceiptLong, RemoveCircleOutlined, ReportOutlined, RequestQuoteOutlined, ReviewsOutlined, SummarizeOutlined } from "@mui/icons-material";
 import { useAuth } from "../auth/authContext";
 import {
   RequestPageOutlined as RequestPageOutlinedIcon,
@@ -703,6 +703,69 @@ const ALL_ITEMS: SearchItem[] = [
       "audit", "timeline", "raise", "hike", "appraisal",
     ],
     roles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+  },
+  {
+    label: "Bonus Entry",
+    description: "Manage employee bonuses and bonus payments",
+    path: "/payroll/bonuses",
+    category: "Payroll",
+    icon: <CardGiftcardOutlined fontSize="small" />,
+    keywords: [
+      "payroll",
+      "bonus",
+      "bonus entry",
+      "employee bonus",
+      "incentive",
+      "reward",
+      "bonus payment",
+      "bonus processing",
+      "earnings",
+      "manage bonus"
+    ],
+    roles: ["ADMIN", "HR"],
+  },
+  {
+    label: "Arrear Entry",
+    description: "Manage salary arrears and pending wage adjustments",
+    path: "/payroll/arrears",
+    category: "Payroll",
+    icon: <PostAddOutlined fontSize="small" />,
+    keywords: [
+      "payroll",
+      "arrear",
+      "arrears",
+      "arrear entry",
+      "salary arrear",
+      "pending salary",
+      "salary adjustment",
+      "wage adjustment",
+      "backdated salary",
+      "arrear calculation",
+      "arrear processing"
+    ],
+    roles: ["ADMIN", "HR"],
+  },
+  {
+    label: "Salary Holds",
+    description: "Manage employee salary holds and release payments",
+    path: "/payroll/salary-holds",
+    category: "Payroll",
+    icon: <LockOutlined fontSize="small" />,
+    keywords: [
+      "payroll",
+      "salary",
+      "salary hold",
+      "salary holds",
+      "hold salary",
+      "employee salary hold",
+      "payment hold",
+      "salary release",
+      "release salary",
+      "pending payment",
+      "withheld salary",
+      "hold management"
+    ],
+    roles: ["ADMIN", "HR"],
   },
   // {
   //   label: "Increment Letters",

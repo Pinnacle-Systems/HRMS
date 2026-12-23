@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll } from "vitest";
-import EmployeeManagement from "../../src/pages/employees/employeeManagement";
+import EmployeeManagement from "../../src/pages/employees/EmployeeManagement";
 
 // ── Stub heavy/unrelated modules ─────────────────────────────────────────────
 vi.mock("../../src/components/FilterPopup.tsx", () => ({ default: () => null }));

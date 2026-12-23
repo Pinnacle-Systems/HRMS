@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import PasswordConfig from "../../src/pages/settings/general/passwordConfig";
+import PasswordConfig from "../../src/pages/settings/general/PasswordConfig";
 import { renderWithProviders } from "../helpers/render";
 
 const { getPasswordPolicy, updatePasswordPolicy } = vi.hoisted(() => ({

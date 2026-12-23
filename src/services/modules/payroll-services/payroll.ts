@@ -321,6 +321,7 @@ export interface PayrollDashboardInclude {
   designationAnalysis?: boolean;
   demographicAnalysis?: boolean;
   employeeDetails?: boolean;
+  attritionAnalysis: boolean;
 }
 
 export interface PayrollDashboardRequest {

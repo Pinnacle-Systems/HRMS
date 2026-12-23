@@ -2753,7 +2753,7 @@ export function DailyRegister() {
                       <TableCell className="!font-bold">Movement</TableCell>
                     )}
                     {showColumn("status") && (
-                      <TableCell className="!font-bold !sticky right-[69px] !z-40">
+                      <TableCell className="!font-bold !sticky right-[2px] !z-40">
                         Status
                       </TableCell>
                     )}
@@ -5830,7 +5830,7 @@ export function DailyRegister() {
       >
         <DialogTitle className="!text-[12px] !border !border-gray-200 !p-2 flex items-center justify-between">
           <span>
-            Attendance Records — {dayjs(date).format("DD MMM YYYY")} ({employees.length})
+            Attendance Records - {dayjs(date).format("DD MMM YYYY")} ({employees.length})
           </span>
           <IconButton size="small" onClick={() => setRecordsDialogOpen(false)}>
             <CloseOutlined fontSize="small" className="!text-gray-800"/>
@@ -5842,8 +5842,8 @@ export function DailyRegister() {
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell className="!font-bold">#</TableCell>
-                  <TableCell className="!font-bold">Emp Name</TableCell>
+                  <TableCell className="!font-bold !sticky !left-0 !z-[60]">#</TableCell>
+                  <TableCell className="!font-bold !sticky !left-[25px] !z-[60]">Emp Name</TableCell>
                   {showColumn("department") && <TableCell className="!font-bold">Department</TableCell>}
                   {showColumn("shift") && <TableCell className="!font-bold">Shift</TableCell>}
                   {showColumn("checkInDate") && <TableCell className="!font-bold">Check In Date</TableCell>}
@@ -5855,7 +5855,7 @@ export function DailyRegister() {
                   {showColumn("overtime") && <TableCell className="!font-bold">Overtime ({timeUnit})</TableCell>}
                   {showColumn("worked") && <TableCell className="!font-bold">Worked ({timeUnit})</TableCell>}
                   {showColumn("movement") && <TableCell className="!font-bold">Movement</TableCell>}
-                  {showColumn("status") && <TableCell className="!font-bold">Status</TableCell>}
+                  {showColumn("status") && <TableCell className="!font-bold !sticky !right-[2px]">Status</TableCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -5875,8 +5875,8 @@ export function DailyRegister() {
 
                     return (
                       <TableRow key={emp.employeeId || i} sx={{ ...getRowColor(i) }}>
-                        <TableCell className="text-[12px]">{i + 1}</TableCell>
-                        <TableCell>
+                        <TableCell className="text-[12px] !sticky left-0 !z-[40] !bg-inherit">{i + 1}</TableCell>
+                        <TableCell className="!sticky left-[25px] !z-[40] !bg-inherit">
                           <div className="text-[12px]">
                             {emp.employeeName} ({emp.employeeCode})
                           </div>

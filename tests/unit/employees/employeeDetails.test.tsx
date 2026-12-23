@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../helpers/render";
-import EmployeeDetails from "../../../src/pages/employees/employeeDetails";
+import EmployeeDetails from "../../../src/pages/employees/EmployeeDetails";
 
 // --------------- router mocks ---------------
 vi.mock("react-router-dom", async () => {
@@ -192,7 +192,7 @@ async function setupMocks() {
     data: { content: [] },
   } as any);
   const { salaryViewService } = await import(
-    "../../../src/services/modules/payrollServices/salaryView"
+    "../../../src/services/modules/payroll-services/salaryView"
   );
   vi.mocked(salaryViewService.getEmployeeSalaryView).mockResolvedValue({
     data: {
@@ -351,7 +351,7 @@ describe("EmployeeDetails — tab navigation", () => {
   it("loads and displays the employee salary breakdown", async () => {
     const user = userEvent.setup();
     const { salaryViewService } = await import(
-      "../../../src/services/modules/payrollServices/salaryView"
+      "../../../src/services/modules/payroll-services/salaryView"
     );
     renderWithProviders(<EmployeeDetails />);
     await screen.findByText(/ID:\s*EMP001/i);

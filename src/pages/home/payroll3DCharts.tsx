@@ -2747,3 +2747,116 @@ export const ageBandsByDept3D = (
         onClick
     );
 };
+
+/* ============================================================
+   ATTRITION: Exits vs Joinings (grouped 3D columns + net line)
+   ============================================================ */
+export const attritionMovement3D = (
+  categories: string[],
+  exits: number[],
+  joinings: number[],
+  onClick?: (index: number) => void,
+  opts?: {
+    colors?: { exits?: string; joinings?: string; net?: string };
+  }
+): Highcharts.Options => {
+  const exitColor = opts?.colors?.exits ?? "#e11d48";
+  const joinColor = opts?.colors?.joinings ?? "#16a34a";
+  const netColor = opts?.colors?.net ?? "#2a78d6";
+
+  const net = categories.map((_, i) => (joinings[i] ?? 0) - (exits[i] ?? 0));
+
+  const options = base(
+    {
+      type: "column",
+      options3d: {
+        enabled: true,
+        alpha: 12,
+        beta: 15,
+        depth: 60,
+        viewDistance: 25,
+      },
+    },
+    onClick
+  );
+
+  return {
+    ...options,
+    chart: {
+      ...options.chart,
+      type: "column",
+      options3d: {
+        enabled: true,
+        alpha: 12,
+        beta: 15,
+        depth: 60,
+        viewDistance: 25,
+      },
+    },
+    xAxis: {
+      categories,
+      labels: axisLabel,
+      lineColor: "#e4e3dd",
+      tickColor: "#e4e3dd",
+    },
+    yAxis: {
+      title: { text: undefined },
+      labels: axisLabel,
+      gridLineColor: "#f0efe9",
+      allowDecimals: false,
+    },
+    legend: {
+      ...(options.legend as any),
+      enabled: true,
+    },
+    tooltip: {
+      ...options.tooltip,
+      shared: true,
+      formatter: function (this: any) {
+        const i = this.points?.[0]?.index ?? this.point?.index ?? 0;
+        const rows = [
+          `<b>${categories[i]}</b>`,
+          `<span style="color:${joinColor}">●</span> Joinings: <b>${joinings[i] ?? 0}</b>`,
+          `<span style="color:${exitColor}">●</span> Exits: <b>${exits[i] ?? 0}</b>`,
+          `<span style="color:${netColor}">●</span> Net change: <b>${net[i] > 0 ? "+" : ""}${net[i]}</b>`,
+        ];
+        return rows.join("<br/>");
+      },
+    },
+    plotOptions: {
+      ...(options.plotOptions as any),
+      column: {
+        depth: 40,
+        grouping: true,
+        groupZPadding: 10,
+        borderWidth: 0,
+        pointPadding: 0.08,
+        groupPadding: 0.12,
+      },
+    },
+    series: [
+      {
+        type: "column",
+        name: "Joinings",
+        color: joinColor,
+        data: joinings,
+      },
+      {
+        type: "column",
+        name: "Exits",
+        color: exitColor,
+        data: exits,
+      },
+      {
+        type: "spline",
+        name: "Net change",
+        color: netColor,
+        data: net,
+        marker: { radius: 4, lineWidth: 2, lineColor: "#ffffff" },
+        zIndex: 5,
+        // Spline sits "in front" of the 3D columns
+        // depth: 0,
+      },
+    ],
+  };
+};
