@@ -1,11 +1,16 @@
-import { Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 /**
- * Force-removes the React Joyride portal whenever it mounts.
- * Must be registered BEFORE the first page.goto / login.
+ * Seed the guided-tour completion flag BEFORE the React app boots,
+ * so `react-joyride` never mounts its full-screen overlay and never
+ * intercepts pointer events during navigation clicks.
  */
-export async function disableJoyride(page: Page) {
+export async function disableJoyride(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    localStorage.setItem("hrms-guided-tour-completed", "true");
+    try {
+      window.localStorage.setItem("hrms-guided-tour-completed", "true");
+    } catch {
+      /* localStorage unavailable on about:blank */
+    }
   });
 }
