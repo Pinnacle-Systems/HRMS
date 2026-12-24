@@ -47,6 +47,7 @@ export default function WageSection({ isAdmin }: { isAdmin: boolean }) {
   return (
     <Card
       title="Wage payment status"
+      className="!rounded-md"
       right={
         <span className="text-[11px] text-slate-500">
           {month}/{year}

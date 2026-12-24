@@ -227,8 +227,8 @@ export function RegisterRowCells(props: RegisterRowCellsProps) {
                 }
               }}
               className={`min-w-[70px] text-[12px] p-1 rounded-sm flex items-center gap-1.5 ${canEditShift
-                  ? "cursor-pointer hover:bg-blue-50 hover:ring-1 hover:ring-blue-300"
-                  : ""
+                ? "cursor-pointer hover:bg-blue-50 hover:ring-1 hover:ring-blue-300"
+                : ""
                 }`}
             >
               <span
@@ -561,7 +561,9 @@ export function RegisterRowCells(props: RegisterRowCellsProps) {
         </TableCell>
       )} */}
       {showColumn("status") && (
-        <TableCell className="!sticky right-0 !z-90 !bg-inherit">
+        <TableCell
+        className="!sticky right-[2px] !z-90 !bg-inherit"
+        >
           {(() => {
             const displayStatus = getDisplayStatus(emp);
             const label =
@@ -584,10 +586,10 @@ export function RegisterRowCells(props: RegisterRowCellsProps) {
                   </Tooltip>
                 )}
                 {/* {hasEditsSinceProcess && (
-                                      <Tooltip title="Edited after processing — reprocess before finalizing">
-                                        <WarningAmberOutlined className="!w-4 !h-4 text-orange-500" />
-                                      </Tooltip>
-                                    )} */}
+                  <Tooltip title="Edited after processing — reprocess before finalizing">
+                    <WarningAmberOutlined className="!w-4 !h-4 text-orange-500" />
+                  </Tooltip>
+                )} */}
               </div>
             );
           })()}

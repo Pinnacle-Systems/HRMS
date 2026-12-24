@@ -124,6 +124,7 @@ export default function RulesSection({ isAdmin }: { isAdmin: boolean }) {
   return (
     <Card
       title="Rules & sign-off"
+      className="!rounded-md"
       right={
         <Box className="flex items-center gap-2">
           {selectedCount > 0 && (

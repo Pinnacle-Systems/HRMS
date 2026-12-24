@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import EmployeeManagement from "../../src/pages/employees/employeeManagement";
+import EmployeeManagement from "../../src/pages/employees/EmployeeManagement";
 import { employeeService } from "../../src/services/modules/employees";
 
 vi.mock("../../src/components/FilterPopup.tsx", () => ({

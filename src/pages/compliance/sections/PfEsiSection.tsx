@@ -59,7 +59,7 @@ export default function PfEsiSection({ isAdmin }: { isAdmin: boolean }) {
   const reasonInvalid = FORBIDDEN.test(reason);
 
   return (
-    <Card title="PF / ESI coverage decisions">
+    <Card title="PF / ESI coverage decisions" className="!rounded-md">
       {isAdmin && (
         <div className="grid grid-cols-2 md:grid-cols-6 gap-1.5 mb-2">
           <input

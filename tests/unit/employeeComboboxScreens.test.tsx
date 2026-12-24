@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import BranchSettings from "../../src/pages/settings/general/branchSettings";
-import DepartmentSettings from "../../src/pages/settings/employee/depSettings";
+import BranchSettings from "../../src/pages/settings/general/BranchSettings";
+import DepartmentSettings from "../../src/pages/settings/employee/DepSettings";
 import { branchService } from "../../src/services/modules/branch";
 import { departmentService } from "../../src/services/modules/department";
 

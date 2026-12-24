@@ -1,5 +1,1 @@
-export default function Documentation() {
-    return (
-        <></>
-    )
-}
+export { default } from "./documentation";

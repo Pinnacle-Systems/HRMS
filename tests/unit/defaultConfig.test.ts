@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withRuleBlockDefaults } from '../../src/components/PolicyManagement/policyWizard/ruleBlocks/defaultConfig';
+import { withRuleBlockDefaults } from '../../src/components/policy-management/policy-wizard/rule-blocks/defaultConfig';
 
 describe('withRuleBlockDefaults', () => {
   it('includes displayed probation defaults without adding unrelated rule blocks', () => {

@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ApprovalWorkflowHome from "../../../src/pages/settings/general/approvalWorkflow/approvalWorkflowHome";
+import ApprovalWorkflowHome from "../../../src/pages/settings/general/approval-workflow/ApprovalWorkflowHome";
 import { renderWithProviders } from "../../helpers/render";
 
 const getModules = vi.fn();

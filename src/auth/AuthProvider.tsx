@@ -69,9 +69,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         outcome: previewOutcome.type,
         userId: previewOutcome.type === "authenticated" ? previewOutcome.session.user.userId : undefined,
       });
-      if (previewOutcome.type === 'failed') {
-        return previewOutcome;
+      // if (previewOutcome.type === 'failed') {
+      //   return previewOutcome;
+      // }
+      // return previewOutcome;
+      if (
+        previewOutcome.type === "authenticated" &&
+        previewOutcome.session
+      ) {
+        setSession(previewOutcome.session);
+        saveSession(previewOutcome.session);
+        apiService.setAuthToken(previewOutcome.session.accessToken);
       }
+
       return previewOutcome;
     },
     [],
@@ -127,20 +137,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const hasPermission = useCallback((permission: Permission): boolean => {
-    if (!session?.user) return false;
-    return session.user.permissions.includes(permission);
-  }, [session]);
+  const hasPermission = useCallback(
+    (permission: Permission): boolean => {
+      return session?.user?.permissions?.includes(permission) ?? false;
+    },
+    [session]
+  );
 
-  const hasAnyPermission = useCallback((permissions: Permission[]): boolean => {
-    if (!session?.user) return false;
-    return permissions.some(permission => session.user.permissions.includes(permission));
-  }, [session]);
+  const hasAnyPermission = useCallback(
+    (permissions: Permission[]): boolean => {
+      const userPermissions = session?.user?.permissions ?? [];
+      return permissions.some(permission => userPermissions.includes(permission));
+    },
+    [session]
+  );
 
-  const hasAllPermissions = useCallback((permissions: Permission[]): boolean => {
-    if (!session?.user) return false;
-    return permissions.every(permission => session.user.permissions.includes(permission));
-  }, [session]);
+  const hasAllPermissions = useCallback(
+    (permissions: Permission[]): boolean => {
+      const userPermissions = session?.user?.permissions ?? [];
+      return permissions.every(permission => userPermissions.includes(permission));
+    },
+    [session]
+  );
 
   const hasRole = useCallback((role: AppRole): boolean => {
     if (!session?.user) return false;
@@ -253,12 +271,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Dispatch token expiry events
   useEffect(() => {
     let checkInterval: any | null = null;
-    
+
     if (session) {
       const checkTokenExpiry = () => {
         const timeUntilExpiry = session.expiresAt - Date.now();
         const secondsUntilExpiry = Math.floor(timeUntilExpiry / 1000);
-        
+
         // Emit event at specific thresholds
         const thresholds = [300, 240, 180, 120, 60, 30, 15, 10, 5];
         thresholds.forEach(threshold => {
@@ -271,7 +289,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               }
             });
             window.dispatchEvent(event);
-            
+
             logger.debug(`Token expiry event: ${secondsUntilExpiry}s remaining`);
           }
         });

@@ -34,6 +34,7 @@ import {
   // ageBandsByDept3D,
   // deptStacked3D,
   demographicDonut3D,
+  attritionMovement3D,
 } from "./Payroll3DCharts";
 
 /* ============================================================
@@ -172,6 +173,51 @@ type AgeGroupByDeptRow = DemographicByDeptBase & {
   bands: { "18-25": number; "26-35": number; "36-45": number; "46-60": number };
 };
 
+type AttritionMonthRow = {
+  month: string;
+  monthNumber: number;
+  year: number;
+  count: number;
+};
+
+type AttritionDeptSlice = {
+  departmentId?: string;
+  departmentName?: string;
+  label?: string;
+  count: number;
+  percentage?: number;
+};
+
+type AttritionReasonSlice = {
+  reason?: string;
+  label?: string;
+  count: number;
+  percentage?: number;
+};
+
+type AttritionAgeSlice = {
+  label: string;
+  count: number;
+  percentage: number;
+};
+
+// type AttritionSlice = {
+//   label: string;
+//   count: number;
+//   percentage: number;
+// };
+
+type AttritionAnalysis = {
+  totalExits: number;
+  totalJoinings: number;
+  attritionRate: number;
+  exitsByMonth: AttritionMonthRow[];
+  joiningsByMonth: AttritionMonthRow[];
+  exitsByDepartment: AttritionDeptSlice[];
+  exitsByReason: AttritionReasonSlice[];
+  exitsByAgeGroup: AttritionAgeSlice[];
+};
+
 type DashboardData = {
   selectedPeriod?: {
     financialYear: string;
@@ -219,9 +265,10 @@ type DashboardData = {
     totalElements: number;
     totalPages: number;
   };
+  attritionAnalysis?: AttritionAnalysis;
 };
 
-type DrillLevel = "COMPANY" | "MONTH" | "DEPARTMENT" | "SEGMENT" | "PF_ESI" | "OVERTIME";
+type DrillLevel = "COMPANY" | "MONTH" | "DEPARTMENT" | "SEGMENT" | "PF_ESI" | "OVERTIME" | "ATTRITION";
 
 type SegmentDimension =
   | "GENDER"
@@ -815,6 +862,7 @@ export default function PayrollAnalyticsDashboard() {
         designationAnalysis: drill.level === "MONTH" || isContributionDrill,
         demographicAnalysis: drill.level === "DEPARTMENT" || drill.level === "SEGMENT",
         employeeDetails: isSegment || drill.level === "DEPARTMENT",
+        attritionAnalysis: true
       },
       page: 0,
       size: isSegment ? 100 : 20,
@@ -852,6 +900,48 @@ export default function PayrollAnalyticsDashboard() {
   const employeeRows = asArray<Employee>(data.employeeDetails?.content);
   const employeesTotal = data.employeeDetails?.totalElements ?? 0;
   const fallbackHeadcount = summary.totalEmployees || employeesTotal;
+
+  const attrition = data.attritionAnalysis;
+  const attritionMonths = asArray<AttritionMonthRow>(attrition?.exitsByMonth);
+  const joiningsMonths = asArray<AttritionMonthRow>(attrition?.joiningsByMonth);
+
+  const attritionDepartments = useMemo(
+    () => asArray<AttritionDeptSlice>(attrition?.exitsByDepartment).map(d => ({
+      label: d.departmentName ?? d.label ?? "Unknown",
+      count: d.count ?? 0,
+      percentage: d.percentage
+        ?? (attrition?.totalExits ? (d.count / attrition.totalExits) * 100 : 0),
+      departmentId: d.departmentId,
+    })),
+    [attrition]
+  );
+
+  const attritionReasons = useMemo(
+    () => asArray<AttritionReasonSlice>(attrition?.exitsByReason).map(r => ({
+      label: r.reason ?? r.label ?? "Unknown",
+      count: r.count ?? 0,
+      percentage: r.percentage
+        ?? (attrition?.totalExits ? (r.count / attrition.totalExits) * 100 : 0),
+    })),
+    [attrition]
+  );
+
+  const attritionAgeGroups = asArray<AttritionAgeSlice>(attrition?.exitsByAgeGroup);
+
+  const attritionSeries = useMemo(() => {
+    const key = (r: AttritionMonthRow) => `${r.year}-${r.monthNumber}`;
+    const joinMap = new Map(joiningsMonths.map(r => [key(r), r.count]));
+    return {
+      categories: attritionMonths.map(r => r.month.slice(0, 3)),
+      exits: attritionMonths.map(r => r.count ?? 0),
+      joinings: attritionMonths.map(r => joinMap.get(key(r)) ?? 0),
+    };
+  }, [attritionMonths, joiningsMonths]);
+
+  const goAttrition = (monthNumber: number) => {
+    setSelectedMonthFilter(monthNumber);
+    setDrill({ level: "ATTRITION", selectedMonth: monthNumber });
+  };
 
   const deptByNet = useMemo(() => [...departmentRows].sort((a, b) => (b.netSalary ?? 0) - (a.netSalary ?? 0)), [departmentRows]);
   const deptByOt = useMemo(() => [...departmentRows].sort((a, b) => (b.overtimeWages ?? 0) - (a.overtimeWages ?? 0)), [departmentRows]);
@@ -934,10 +1024,22 @@ export default function PayrollAnalyticsDashboard() {
   // const empTypeByDept = asArray<EmployeeTypeByDeptRow>(data.demographicAnalysis?.employeeTypeByDepartment);
   // const genderByDept = asArray<GenderByDeptRow>(data.demographicAnalysis?.genderByDepartment);
   // const ageByDept = asArray<AgeGroupByDeptRow>(data.demographicAnalysis?.ageGroupByDepartment);
+  // if (drill.selectedMonth) {
+  //   const month = monthRows.find(x => x.monthNumber === drill.selectedMonth)?.month;
+  //   crumbs.push({ label: month ?? `Month ${drill.selectedMonth}`, onClick: drill.level !== "MONTH" ? () => goMonth(drill.selectedMonth!) : undefined });
+  // }
   if (drill.selectedMonth) {
-    const month = monthRows.find(x => x.monthNumber === drill.selectedMonth)?.month;
-    crumbs.push({ label: month ?? `Month ${drill.selectedMonth}`, onClick: drill.level !== "MONTH" ? () => goMonth(drill.selectedMonth!) : undefined });
-  }
+  const month = monthRows.find(x => x.monthNumber === drill.selectedMonth)?.month;
+  crumbs.push({
+    label: month ?? `Month ${drill.selectedMonth}`,
+    onClick:
+      drill.level === "MONTH"
+        ? undefined
+        : drill.level === "ATTRITION"
+          ? () => goMonth(drill.selectedMonth!)   // step back to payroll month view
+          : () => goMonth(drill.selectedMonth!),
+  });
+}
   if (drill.designationId && drill.designationName) crumbs.push({ label: drill.designationName });
   if (drill.departmentId) crumbs.push({ label: drill.departmentName ?? "Department", onClick: drill.level !== "DEPARTMENT" ? () => goDept(drill.departmentId!, drill.departmentName ?? "") : undefined });
   const isSegment = drill.level === "SEGMENT";
@@ -963,6 +1065,7 @@ export default function PayrollAnalyticsDashboard() {
               : drill.level === "MONTH" ? `Department Breakdown · ${monthRows.find(m => m.monthNumber === drill.selectedMonth)?.month ?? ""}`
                 : drill.level === "PF_ESI" ? `${drill.contributionType ?? "PF / ESI"} Department & Designation Breakdown`
                   : drill.level === "OVERTIME" ? "Overtime Department & Designation Breakdown"
+                   : drill.level === "ATTRITION" ? `Attrition Breakdown · ${MONTH_OPTIONS.find(m => m.value === drill.selectedMonth)?.label ?? ""}`
                     : `${drill.designationName ?? drill.departmentName ?? "Department"} Deep Dive`}
           </Typography>
         </Stack>
@@ -1097,6 +1200,61 @@ export default function PayrollAnalyticsDashboard() {
                       </ChartCardContent>
                     </ResizableCard>
                   </Box>
+                </Box>
+
+                <Box sx={{ width: "100%", flex: "0 0 100%", display: "flex", gap: 1, flexWrap: "wrap", alignItems: "stretch" }}>
+                  <Box sx={{ flex: "1 1 480px", minWidth: 0 }}>
+                    <ResizableCard initialHeight={350} fullWidth>
+                      <ChartCardContent
+                        title="Attrition Analysis"
+                        hint={`Exits vs joinings · Attrition rate: ${attrition?.attritionRate ?? 0}% · Total exits: ${attrition?.totalExits ?? 0} · Total joinings: ${attrition?.totalJoinings ?? 0}`}
+                      >
+                        {hasData(attritionMonths) || hasData(joiningsMonths) ? (
+                          <Chart3D
+                            chartTitle="Attrition Analysis"
+                            chartKey={`attrition-${drill.level}-${attritionMonths.length}`}
+                            options={attritionMovement3D(
+                              attritionSeries.categories,
+                              attritionSeries.exits,
+                              attritionSeries.joinings,
+                              (i) => {
+                                const m = attritionMonths[i];
+                                if (m && (m.count > 0 || (attritionSeries.joinings[i] ?? 0) > 0)) {
+                                  goAttrition(m.monthNumber);
+                                }
+                              },
+                              { colors: { exits: "#e11d48", joinings: "#16a34a", net: "#2a78d6" } }
+                            )}
+                          />
+                        ) : (
+                          <Loading label="No attrition data for this period" />
+                        )}
+                      </ChartCardContent>
+                    </ResizableCard>
+                  </Box>
+
+                  {hasData(attritionAgeGroups) && (
+                    <Box sx={{ flex: "1 1 360px", minWidth: 0 }}>
+                      <ResizableCard initialHeight={350} fullWidth>
+                        <ChartCardContent title="Exits by Age Group" hint="Attrition age distribution">
+                          <Chart3D
+                            chartTitle="Exits by Age Group"
+                            chartKey={`attrition-age-${attritionAgeGroups.length}`}
+                            options={pie3D(
+                              attritionAgeGroups.filter(r => r.count > 0).map(r => ({
+                                label: r.label,
+                                value: r.count,
+                              })),
+                              {
+                                donut: true,
+                                colors: ["#581c87", "#0d9488", "#ec4899", "#eab308", "#7c3aed"],
+                              }
+                            )}
+                          />
+                        </ChartCardContent>
+                      </ResizableCard>
+                    </Box>
+                  )}
                 </Box>
 
                 <Box sx={{ width: "100%", flex: "0 0 100%", display: "flex", gap: 1, flexWrap: "wrap", alignItems: "stretch" }}>
@@ -1579,6 +1737,126 @@ export default function PayrollAnalyticsDashboard() {
                 )}
               </>
             )}
+
+            {/* STEP 2C: ATTRITION (month-scoped) */}
+{drill.level === "ATTRITION" && (
+  <>
+    <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center" }}>
+      <Button size="small" onClick={goCompany} sx={{ textTransform: "none" }}>
+        ← Company overview
+      </Button>
+      <Typography sx={{ fontSize: 12, color: MUTED }}>
+        · {MONTH_OPTIONS.find(m => m.value === drill.selectedMonth)?.label ?? "Selected month"} attrition
+        · {attrition?.totalExits ?? 0} exits · {attrition?.attritionRate ?? 0}% rate
+      </Typography>
+    </Stack>
+
+    {!attritionDepartments.length && !attritionReasons.length && !attritionAgeGroups.some(r => r.count > 0) ? (
+      <Alert severity="info">No attrition breakdown returned for this period.</Alert>
+    ) : (
+      <ChartLayout>
+        {/* Exits by Department */}
+        <ResizableCard initialHeight={350}>
+          <ChartCardContent
+            title="Exits by Department"
+            hint={`${attritionDepartments.reduce((s, d) => s + d.count, 0)} exits · click a bar for employee detail`}
+          >
+            {hasData(attritionDepartments) ? (
+              <Chart3D
+                chartTitle="Exits by Department"
+                chartKey={`attrition-dept-${drill.selectedMonth}-${attritionDepartments.length}`}
+                options={bar3D(
+                  attritionDepartments.map(d => ({ label: d.label, value: d.count })),
+                  "Exits",
+                  (i) => {
+                    const d = attritionDepartments[i];
+                    if (d?.departmentId) goDept(d.departmentId, d.label);
+                  },
+                  { colors: ["#e11d48", "#ea580c", "#f59e0b", "#0d9488", "#8b5cf6"], money: false }
+                )}
+              />
+            ) : <Loading label="No department exits" />}
+          </ChartCardContent>
+        </ResizableCard>
+
+        {/* Exits by Reason */}
+        <ResizableCard initialHeight={350}>
+          <ChartCardContent
+            title="Exits by Reason"
+            hint="Why employees left · click a slice"
+          >
+            {hasData(attritionReasons) ? (
+              <Chart3D
+                chartTitle="Exits by Reason"
+                chartKey={`attrition-reason-${drill.selectedMonth}-${attritionReasons.length}`}
+                options={pie3D(
+                  attritionReasons.filter(r => r.count > 0).map(r => ({
+                    label: r.label,
+                    value: r.count,
+                  })),
+                  {
+                    donut: true,
+                    colors: ["#be123c", "#ea580c", "#f59e0b", "#0d9488", "#8b5cf6"],
+                  }
+                )}
+              />
+            ) : <Loading label="No reason breakdown" />}
+          </ChartCardContent>
+        </ResizableCard>
+
+        {/* Exits by Age Group */}
+        <ResizableCard initialHeight={350}>
+          <ChartCardContent
+            title="Exits by Age Group"
+            hint="Attrition age distribution · click a slice"
+          >
+            {hasData(attritionAgeGroups) ? (
+              <Chart3D
+                chartTitle="Exits by Age Group"
+                chartKey={`attrition-age-${drill.selectedMonth}-${attritionAgeGroups.length}`}
+                options={pie3D(
+                  attritionAgeGroups.filter(r => r.count > 0).map(r => ({
+                    label: r.label,
+                    value: r.count,
+                  })),
+                  {
+                    donut: true,
+                    colors: ["#581c87", "#0d9488", "#ec4899", "#eab308", "#7c3aed"],
+                  }
+                )}
+              />
+            ) : <Loading label="No age breakdown" />}
+          </ChartCardContent>
+        </ResizableCard>
+
+        {/* Monthly trend recap */}
+        {/* <ResizableCard initialHeight={350}>
+          <ChartCardContent
+            title="Monthly Exits vs Joinings"
+            hint="Context for the selected month · click another month"
+          >
+            {hasData(attritionMonths) ? (
+              <Chart3D
+                chartTitle="Monthly Exits vs Joinings"
+                chartKey={`attrition-trend-${attritionMonths.length}`}
+                options={attritionMovement3D(
+                  attritionSeries.categories,
+                  attritionSeries.exits,
+                  attritionSeries.joinings,
+                  (i) => {
+                    const m = attritionMonths[i];
+                    if (m) goAttrition(m.monthNumber);
+                  },
+                  { colors: { exits: "#e11d48", joinings: "#16a34a", net: "#2a78d6" } }
+                )}
+              />
+            ) : <Loading label="No monthly data" />}
+          </ChartCardContent>
+        </ResizableCard> */}
+      </ChartLayout>
+    )}
+  </>
+)}
 
             {/* STEP 3: DEPARTMENT / SEGMENT */}
             {(drill.level === "DEPARTMENT" || drill.level === "SEGMENT") && (

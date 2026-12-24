@@ -45,6 +45,7 @@ import {
     HistoryOutlined as HistoryOutlinedIcon,
     ViewQuiltOutlined,
     LockOutlined,
+    AppsOutlined,
 } from "@mui/icons-material";
 import { useAuth } from "../auth/authContext";
 import { getWorkspaceLabel } from "../auth/authMapper";
@@ -78,6 +79,7 @@ interface TopNavBarProps {
     onRemovePage: (path: string) => void;
     onClearAllHistory: () => void;
     drawerWidth: number;
+    onModulesOpen: (e: React.MouseEvent<HTMLElement>) => void;
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -464,6 +466,7 @@ export default function TopNavBar({
     onNavigatePage,
     onRemovePage,
     onClearAllHistory,
+    onModulesOpen
 }: TopNavBarProps) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -691,6 +694,17 @@ export default function TopNavBar({
                                 </IconButton>
                             </Tooltip>
 
+                            <Tooltip title="Modules">
+                                <IconButton
+                                    size="small"
+                                    onClick={onModulesOpen}
+                                    aria-label="modules menu"
+                                    className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                                >
+                                    <AppsOutlined className="!w-4 !h-4" />
+                                </IconButton>
+                            </Tooltip>
+
                             <Tooltip title="Start guided tour">
                                 <IconButton
                                     size="small"
@@ -746,7 +760,7 @@ export default function TopNavBar({
                                                 }}
                                                 sx={{ fontSize: 10, minHeight: 30 }}
                                             >
-                                                <ListItemIcon
+                                                <ListItemIcon className="!text-primary"
                                                     sx={{ minWidth: 26, "& svg": { fontSize: 16 } }}
                                                 >
                                                     {item.icon}

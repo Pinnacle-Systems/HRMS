@@ -109,7 +109,7 @@ function Inner() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header onOpenReports={() => setScreen("reports")} />
-      <main className="px-4 py-3 space-y-3">
+      <main className="space-y-2 mt-2">
         <DashboardStrip />
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">

@@ -73,6 +73,7 @@ import {
   CardGiftcardOutlined,
   PostAddOutlined,
   VerifiedUserOutlined,
+  AppsOutlined,
 } from "@mui/icons-material";
 import Collapse from "@mui/material/Collapse";
 import ExpandLess from "@mui/icons-material/ExpandLess";
@@ -97,7 +98,7 @@ import { useLayoutMode } from "../context/LayoutModeContext";
 import TopNavBar from "../components/TopNavbar";
 import SwapHorizOutlined from "@mui/icons-material/SwapHorizOutlined";
 
-const drawerWidth = 220;
+const drawerWidth = 200;
 const guidedTourStorageKey = "hrms-guided-tour-completed";
 
 interface PreviousPage {
@@ -704,7 +705,8 @@ export default function Layout() {
       text: "Loan/Advance Request",
       path: "/payroll/loan-advance-request",
       icon: <RequestPageOutlined className="!w-4" />,
-      permissions: PAYROLL_PERMISSIONS.LOAN_ADVANCE,
+      // permissions: PAYROLL_PERMISSIONS.LOAN_ADVANCE,
+      permissions: []
     },
     {
       text: "Statutory Compliance",
@@ -809,8 +811,8 @@ export default function Layout() {
           ? [{ text: "HR Approvals", path: "/leaves/hr/requests" }]
           : []),
         // ...(user?.roles.some((role) => role === "HR" || role === "ADMIN")?
-          { text: "Leave Delegation", path: "/leaves/delegation" },
-          // : []),
+        { text: "Leave Delegation", path: "/leaves/delegation" },
+        // : []),
         ...(user?.roles.includes("ADMIN")
           ? [{ text: "Leave Settings", path: "/leaves/admin/leave-types" }]
           : []),
@@ -865,7 +867,7 @@ export default function Layout() {
         { text: "Reports", path: "/policies/reports" },
       ],
     },
-        {
+    {
       text: "Compliance",
       icon: <VerifiedUserOutlined />,
       path: "/compliance",
@@ -959,6 +961,32 @@ export default function Layout() {
   const routeLabelsRef = useRef(routeLabels);
   routeLabelsRef.current = routeLabels;
 
+  const extraModules = [
+    { text: "Insurance M/S", path: "/insurance", color: "#3b82f6" },
+    { text: "Fuel Token System", path: "/fuel-tokens", color: "#22c55e" },
+    { text: "Gate Pass", path: "/gate-pass", color: "#f97316" },
+    { text: "Canteen", path: "/canteen", color: "#a855f7" },
+    { text: "Visitor M/S", path: "/visitor-management", color: "#14b8a6" },
+    { text: "Hostel M/S", path: "/hostel", color: "#ec4899" },
+    { text: "Hostel Store POS", path: "/hostel-store-pos", color: "#700b85" },
+    { text: "Ticketing System", path: "/ticketing-system", color: "#ef4444" },
+  ];
+
+  const [modulesAnchorEl, setModulesAnchorEl] = useState<null | HTMLElement>(null);
+
+  const handleModulesOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setModulesAnchorEl(event.currentTarget);
+  };
+
+  const handleModulesClose = () => {
+    setModulesAnchorEl(null);
+  };
+
+  const handleModuleClick = (path: string) => {
+    navigate(path);
+    handleModulesClose();
+  };
+
   const getRouteLabel = useCallback(
     (path: string) => {
       const [pathname, search = ""] = path.split("?");
@@ -996,7 +1024,7 @@ export default function Layout() {
     const removePageHistoryPath =
       location.pathname === "/employees"
         ? (location.state as { removePageHistoryPath?: string } | null)
-            ?.removePageHistoryPath
+          ?.removePageHistoryPath
         : undefined;
 
     setPageHistory((currentHistory) => {
@@ -1009,10 +1037,10 @@ export default function Layout() {
         );
       const historyWithoutRemovedPage = shouldRemovePage
         ? currentHistory.filter(
-            (page) =>
-              page.path !== removePageHistoryPath &&
-              !page.path.startsWith(`${removePageHistoryPath}?`),
-          )
+          (page) =>
+            page.path !== removePageHistoryPath &&
+            !page.path.startsWith(`${removePageHistoryPath}?`),
+        )
         : currentHistory;
       const nextPage = { path: currentPath, label: getRouteLabel(currentPath) };
       const existingPage = historyWithoutRemovedPage.find(
@@ -1023,8 +1051,8 @@ export default function Layout() {
           ? historyWithoutRemovedPage
           : existingPage
             ? historyWithoutRemovedPage.map((page) =>
-                page.path === currentPath ? nextPage : page,
-              )
+              page.path === currentPath ? nextPage : page,
+            )
             : [...historyWithoutRemovedPage, nextPage];
 
       if (nextHistory === currentHistory) return currentHistory;
@@ -1055,16 +1083,16 @@ export default function Layout() {
       const parsedPages = storedPages ? JSON.parse(storedPages) : [];
       const normalizedPages: PreviousPage[] = Array.isArray(parsedPages)
         ? parsedPages
-            .filter((page): page is PreviousPage => typeof page?.path === "string")
-            .map((page) => ({ ...page, label: getRouteLabel(page.path) }))
+          .filter((page): page is PreviousPage => typeof page?.path === "string")
+          .map((page) => ({ ...page, label: getRouteLabel(page.path) }))
         : [];
       setPageHistory((currentHistory) =>
         currentHistory.length === normalizedPages.length &&
-        currentHistory.every(
-          (page, index) =>
-            page.path === normalizedPages[index].path &&
-            page.label === normalizedPages[index].label,
-        )
+          currentHistory.every(
+            (page, index) =>
+              page.path === normalizedPages[index].path &&
+              page.label === normalizedPages[index].label,
+          )
           ? currentHistory
           : normalizedPages,
       );
@@ -1179,7 +1207,7 @@ export default function Layout() {
             minHeight: "10px !important",
           }}
         >
-          <Toolbar className="bg-white !grid">
+          <Toolbar className="bg-white !grid !min-h-[48px] !py-0">
             <div className="bg-white w-full min-w-0">
               {/* First Row - Main Toolbar */}
               <div className="flex justify-between items-center mt-0.5 gap-4">
@@ -1287,6 +1315,18 @@ export default function Layout() {
                     </IconButton>
                   </Tooltip>
 
+                  {/* Modules Grid */}
+                  <Tooltip title="Modules">
+                    <IconButton
+                      size="small"
+                      onClick={handleModulesOpen}
+                      aria-label="modules menu"
+                      className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                    >
+                      <AppsOutlined className="!w-4 !h-4" />
+                    </IconButton>
+                  </Tooltip>
+
                   {/* Guided tour */}
                   <Tooltip title="Start guided tour">
                     <IconButton
@@ -1351,7 +1391,7 @@ export default function Layout() {
                 <Box
                   className="mb-1 min-w-0"
                   sx={{
-                    marginLeft: open ? "200px" : "40px",
+                    // marginLeft: open ? "180px" : "40px",
                     width: open
                       ? `calc(100% - ${drawerWidth}px)`
                       : "calc(100% - 60px)",
@@ -1396,11 +1436,10 @@ export default function Layout() {
                         label="Home"
                         onClick={() => navigate(homePath)}
                         variant="outlined"
-                        className={`${
-                          isHomeActive
-                            ? "!bg-primary !text-white"
-                            : "!text-gray-800 !bg-gray-200 hover:!bg-primary hover:!text-white"
-                        } !border-none !h-4 flex-shrink-0`}
+                        className={`${isHomeActive
+                          ? "!bg-primary !text-white"
+                          : "!text-gray-800 !bg-gray-200 hover:!bg-primary hover:!text-white"
+                          } !border-none !h-4 flex-shrink-0 !text-[10px]`}
                         aria-label="Go to Home"
                       />
                       <span className="text-gray-300 flex-shrink-0">|</span>
@@ -1423,12 +1462,11 @@ export default function Layout() {
                               />
                             }
                             variant="outlined"
-                            className={`${
-                              page.path ===
+                            className={`${page.path ===
                               `${location.pathname}${location.search}`
-                                ? "!bg-primary !text-white"
-                                : "!text-gray-800 !bg-gray-200 hover:!bg-primary hover:!text-white"
-                            } !border-none !h-4 flex-shrink-0`}
+                              ? "!bg-primary !text-white"
+                              : "!text-gray-800 !bg-gray-200 hover:!bg-primary hover:!text-white"
+                              } !border-none !h-4 flex-shrink-0 !text-[10px]`}
                             aria-label={`Go to ${page.label || "page"}`}
                           />
                           {index < pageHistory.length - 1 && (
@@ -1442,7 +1480,7 @@ export default function Layout() {
                           label="Clear All"
                           onClick={handleClearAllHistory}
                           variant="outlined"
-                          className="!h-4 !text-gray-800"
+                          className="!h-4 !text-gray-800 !text-[10px]"
                         />
                       </div>
                     </Box>
@@ -1480,6 +1518,7 @@ export default function Layout() {
           onRemovePage={handleRemovePage}
           onClearAllHistory={handleClearAllHistory}
           drawerWidth={drawerWidth}
+          onModulesOpen={handleModulesOpen}
         />
       )}
 
@@ -1738,6 +1777,43 @@ export default function Layout() {
         <ThemeSwitcher />
       </Popover>
 
+      <Popover
+        anchorEl={modulesAnchorEl}
+        open={Boolean(modulesAnchorEl)}
+        onClose={handleModulesClose}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        sx={{
+          "& .MuiPopover-paper": {
+            // borderRadius: 2,
+            p: 1.5,
+            width: 340,
+            boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
+            background: "var(--bg-primary)"
+          },
+        }}
+      >
+        <div className="grid grid-cols-4 gap-2">
+          {extraModules.map((mod) => (
+            <button
+              key={mod.path}
+              onClick={() => handleModuleClick(mod.path)}
+              className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-200 transition-colors"
+            >
+              <span
+                className="flex items-center justify-center w-9 h-9 rounded-lg text-white text-sm font-semibold"
+                style={{ backgroundColor: mod.color }}
+              >
+                {mod.text.charAt(0)}
+              </span>
+              <span className="text-[10px] text-gray-700 text-center leading-tight">
+                {mod.text}
+              </span>
+            </button>
+          ))}
+        </div>
+      </Popover>
+
       {/* Mini Variant Drawer */}
       {isSidebar && (
         <Drawer
@@ -1760,8 +1836,8 @@ export default function Layout() {
                 }),
               overflowX: "hidden",
               borderRight: "1px solid #afb0b1",
-              marginTop: "64px",
-              height: "calc(100% - 64px)",
+              marginTop: "55px",
+              height: "calc(100% - 55px)",
               position: "fixed",
               justifyContent: "space-between",
             },
@@ -1804,13 +1880,11 @@ export default function Layout() {
                         className="block whitespace-nowrap"
                       >
                         <ListItemButton
-                          className={`min-h-[30px] px-2.5 py-1 text-[12px] ${
-                            location.pathname.startsWith("/payroll")
-                              ? "text-primary !bg-primary-50"
-                              : "text-gray-400"
-                          } ${
-                            open ? "justify-start" : "justify-center"
-                          } hover:!bg-primary-50`}
+                          className={`min-h-[30px] px-2.5 py-1 text-[12px] ${location.pathname.startsWith("/payroll")
+                            ? "text-primary !bg-primary-50"
+                            : "text-gray-400"
+                            } ${open ? "justify-start" : "justify-center"
+                            } hover:!bg-primary-50`}
                           onClick={() => {
                             setOpen(true);
                             setPayrollOpen((prev) => !prev);
@@ -1821,10 +1895,9 @@ export default function Layout() {
                           }}
                         >
                           <ListItemIcon
-                            className={`!min-w-0 ml-2 dark:text-primary ${
-                              open ? "mr-5" : "mr-0"
-                            } w-2 justify-center`}
-                            sx={{ "& svg": { fontSize: 20 } }}
+                            className={`!min-w-0 ml-2 dark:text-primary ${open ? "mr-5" : "mr-0"
+                              } w-2 justify-center`}
+                            sx={{ "& svg": { fontSize: 10 } }}
                           >
                             <AttachMoneyOutlinedIcon />
                           </ListItemIcon>
@@ -1864,11 +1937,10 @@ export default function Layout() {
                             <ListItemButton
                               key={child.path}
                               sx={{ pl: 2 }}
-                              className={`min-h-[32px] text-[12px] ${
-                                location.pathname === child.path
-                                  ? "text-primary !bg-primary-50"
-                                  : "text-gray-400"
-                              }`}
+                              className={`min-h-[32px] text-[12px] ${location.pathname === child.path
+                                ? "text-primary !bg-primary-50"
+                                : "text-gray-400"
+                                }`}
                               onClick={() => navigate(child.path)}
                             >
                               <ListItemIcon
@@ -1936,11 +2008,10 @@ export default function Layout() {
                               <ListItemButton
                                 key={child.path}
                                 sx={{ pl: 4 }}
-                                className={`min-h-[32px] text-[12px] ${
-                                  location.pathname === child.path
-                                    ? "text-primary !bg-primary-50"
-                                    : "text-gray-400"
-                                }`}
+                                className={`min-h-[32px] text-[12px] ${location.pathname === child.path
+                                  ? "text-primary !bg-primary-50"
+                                  : "text-gray-400"
+                                  }`}
                                 onClick={() => navigate(child.path)}
                               >
                                 <ListItemIcon
@@ -2011,11 +2082,10 @@ export default function Layout() {
                               <ListItemButton
                                 key={child.path}
                                 sx={{ pl: 4 }}
-                                className={`min-h-[32px] text-[12px] ${
-                                  location.pathname === child.path
-                                    ? "text-primary !bg-primary-50"
-                                    : "text-gray-400"
-                                }`}
+                                className={`min-h-[32px] text-[12px] ${location.pathname === child.path
+                                  ? "text-primary !bg-primary-50"
+                                  : "text-gray-400"
+                                  }`}
                                 onClick={() => navigate(child.path)}
                               >
                                 <ListItemIcon
@@ -2086,11 +2156,10 @@ export default function Layout() {
                               <ListItemButton
                                 key={child.path}
                                 sx={{ pl: 4 }}
-                                className={`min-h-[32px] text-[12px] ${
-                                  location.pathname === child.path
-                                    ? "text-primary !bg-primary-50"
-                                    : "text-gray-400"
-                                }`}
+                                className={`min-h-[32px] text-[12px] ${location.pathname === child.path
+                                  ? "text-primary !bg-primary-50"
+                                  : "text-gray-400"
+                                  }`}
                                 onClick={() => navigate(child.path)}
                               >
                                 <ListItemIcon
@@ -2165,11 +2234,10 @@ export default function Layout() {
                               <ListItemButton
                                 key={child.path}
                                 sx={{ pl: 4 }}
-                                className={`min-h-[32px] text-[12px] ${
-                                  location.pathname === child.path
-                                    ? "text-primary !bg-primary-50"
-                                    : "text-gray-400"
-                                }`}
+                                className={`min-h-[32px] text-[12px] ${location.pathname === child.path
+                                  ? "text-primary !bg-primary-50"
+                                  : "text-gray-400"
+                                  }`}
                                 onClick={() => navigate(child.path)}
                               >
                                 <ListItemIcon
@@ -2238,11 +2306,10 @@ export default function Layout() {
                               <ListItemButton
                                 key={child.path}
                                 sx={{ pl: 4 }}
-                                className={`min-h-[32px] text-[12px] ${
-                                  location.pathname === child.path
-                                    ? "text-primary !bg-primary-50"
-                                    : "text-gray-400"
-                                }`}
+                                className={`min-h-[32px] text-[12px] ${location.pathname === child.path
+                                  ? "text-primary !bg-primary-50"
+                                  : "text-gray-400"
+                                  }`}
                                 onClick={() => navigate(child.path)}
                               >
                                 <ListItemIcon
@@ -2281,14 +2348,12 @@ export default function Layout() {
                         className="block whitespace-nowrap"
                       >
                         <ListItemButton
-                          className={`min-h-[30px] px-2.5 py-1 text-[12px] ${
-                            location.pathname === item.path ||
+                          className={`min-h-[30px] px-2.5 !py-1 text-[12px] ${location.pathname === item.path ||
                             location.pathname.startsWith(`${item.path}/`)
-                              ? "text-primary !bg-primary-50"
-                              : "text-gray-400"
-                          } ${
-                            open ? "justify-start" : "justify-center"
-                          } hover:!bg-primary-50`}
+                            ? "text-primary !bg-primary-50"
+                            : "text-gray-400"
+                            } ${open ? "justify-start" : "justify-center"
+                            } hover:!bg-primary-50`}
                           onClick={() => {
                             if (item.children) {
                               setOpen(true);
@@ -2323,10 +2388,9 @@ export default function Layout() {
                           }}
                         >
                           <ListItemIcon
-                            className={`!min-w-0 ml-2 dark:text-primary ${
-                              open ? "mr-5" : "mr-0"
-                            } w-2 justify-center`}
-                            sx={{ "& svg": { fontSize: 20 } }}
+                            className={`!min-w-0 ml-2 dark:text-primary ${open ? "mr-5" : "mr-0"
+                              } w-2 justify-center`}
+                            sx={{ "& svg": { fontSize: "16px !important" } }}
                           >
                             {item.icon}
                           </ListItemIcon>
@@ -2395,11 +2459,10 @@ export default function Layout() {
                             <ListItemButton
                               key={child.path}
                               sx={{ pl: 2 }}
-                              className={`min-h-[40px] text-[12px] ${
-                                location.pathname === child.path
-                                  ? "text-primary !bg-primary-50"
-                                  : "text-gray-400"
-                              }`}
+                              className={`min-h-[40px] text-[12px] ${location.pathname === child.path
+                                ? "text-primary !bg-primary-50"
+                                : "text-gray-400"
+                                }`}
                               onClick={() => navigate(child.path)}
                             >
                               <ListItemIcon
@@ -2439,11 +2502,10 @@ export default function Layout() {
                             <ListItemButton
                               key={child.path}
                               sx={{ pl: 2 }}
-                              className={`min-h-[40px] text-[12px] ${
-                                location.pathname === child.path
-                                  ? "text-primary !bg-primary-50"
-                                  : "text-gray-400"
-                              }`}
+                              className={`min-h-[40px] text-[12px] ${location.pathname === child.path
+                                ? "text-primary !bg-primary-50"
+                                : "text-gray-400"
+                                }`}
                               onClick={() => navigate(child.path)}
                             >
                               <ListItemIcon
@@ -2479,11 +2541,10 @@ export default function Layout() {
                             <ListItemButton
                               key={child.path}
                               sx={{ pl: 2 }}
-                              className={`min-h-[40px] text-[12px] ${
-                                location.pathname === child.path
-                                  ? "!bg-primary-50"
-                                  : "text-gray-400"
-                              }`}
+                              className={`min-h-[40px] text-[12px] ${location.pathname === child.path
+                                ? "!bg-primary-50"
+                                : "text-gray-400"
+                                }`}
                               onClick={() => navigate(child.path)}
                             >
                               <ListItemIcon
@@ -2524,22 +2585,19 @@ export default function Layout() {
                   <Tooltip title={!open ? item.text : ""}>
                     <ListItem disablePadding className="block whitespace-nowrap">
                       <ListItemButton
-                        className={`min-h-[48px] px-2.5 text-[12px] ${
-                          location.pathname === item.path ||
+                        className={`min-h-[48px] px-2.5 text-[12px] ${location.pathname === item.path ||
                           location.pathname.startsWith(`${item.path}/`)
-                            ? "text-primary !bg-primary-50"
-                            : "text-gray-400"
-                        } ${
-                          open ? "justify-start" : "justify-center"
-                        } hover:!bg-primary-50`}
+                          ? "text-primary !bg-primary-50"
+                          : "text-gray-400"
+                          } ${open ? "justify-start" : "justify-center"
+                          } hover:!bg-primary-50`}
                         onClick={() => {
                           navigate(item.path);
                         }}
                       >
                         <ListItemIcon
-                          className={`!min-w-0 ml-2 dark:text-primary ${
-                            open ? "mr-5" : "mr-0"
-                          } w-2 justify-center`}
+                          className={`!min-w-0 ml-2 dark:text-primary ${open ? "mr-5" : "mr-0"
+                            } w-2 justify-center`}
                           sx={{ "& svg": { fontSize: 20 } }}
                         >
                           {item.icon}
@@ -2583,18 +2641,16 @@ export default function Layout() {
                   <div className="flex items-center">
                     <Tooltip title="Logout" onClick={() => handleLogout()}>
                       <IconButton
-                        className={`dark:!text-primary ${
-                          open ? "!mr-1" : "!mr-4"
-                        }`}
+                        className={`dark:!text-primary ${open ? "!mr-1" : "!mr-4"
+                          }`}
                       >
                         <PowerSettingsNewOutlined />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Theme" onClick={() => toggleMode()}>
                       <IconButton
-                        className={`dark:!text-primary ${
-                          open ? "!mr-1" : "!mr-4"
-                        }`}
+                        className={`dark:!text-primary ${open ? "!mr-1" : "!mr-4"
+                          }`}
                       >
                         {mode === "dark" ? (
                           <LightModeOutlined className="h-5 w-5" />
@@ -2644,14 +2700,14 @@ export default function Layout() {
           flexGrow: 1,
           p: "15px",
           pb: 0,
-          mt: "64px",
+          mt: "58px",
           paddingLeft: isSidebar
             ? open
               ? `${drawerWidth + 16}px`
               : "76px"
             : "16px",
           backgroundColor: "var(--bg-gray-50)",
-          minHeight: "calc(100vh - 64px)",
+          minHeight: "calc(100vh - 58px)",
           overflowY: "auto",
           transition: (theme) =>
             theme.transitions.create("padding", {

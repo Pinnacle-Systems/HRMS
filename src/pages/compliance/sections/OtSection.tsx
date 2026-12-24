@@ -30,6 +30,7 @@ export default function OtSection() {
           {month}/{year} · limit 16 h/month
         </span>
       }
+      className="!rounded-md"
     >
       <div className="space-y-2">
         {headroom.isLoading ? (

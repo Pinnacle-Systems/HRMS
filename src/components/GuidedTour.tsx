@@ -75,13 +75,13 @@ export default function GuidedTour({ run, onComplete }: GuidedTourProps) {
                     backgroundColor: "var(--bg-primary)",
                 },
                 tooltipTitle: {
-                    fontSize: 18,
+                    fontSize: 14,
                     fontWeight: 600,
                     marginBottom: 8,
                     color: "var(--color-primary)",
                 },
                 tooltipContent: {
-                    fontSize: 14.5,
+                    fontSize: 12,
                     color: "var(--text-primary)",
                     padding: "4px 0",
                 },
@@ -90,14 +90,14 @@ export default function GuidedTour({ run, onComplete }: GuidedTourProps) {
                     borderRadius: 10,
                     color:"white",
                     padding: "10px 20px",
-                    fontSize: 14,
+                    fontSize: 12,
                     fontWeight: 600,
                     boxShadow: "0 4px 12px rgba(25, 118, 210, 0.35)",
                 },
                 buttonBack: {
                     color: "#64748b",
                     marginRight: 10,
-                    fontSize: 14,
+                    fontSize: 12,
                     fontWeight: 500,
                 },
                 buttonSkip: {
