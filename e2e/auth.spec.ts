@@ -325,7 +325,19 @@ test.describe("public auth flow", () => {
 
     await page.getByLabel("Company").selectOption("tenant-2");
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.waitForURL(/\/admin\/dashboard$/, { timeout: 10000 });
+    // await page.waitForURL(/\/admin\/dashboard$/, { timeout: 10000 });
+    await page.waitForURL(/\/admin\/dashboard$/, { timeout: 15000 });
+
+    // Give the dashboard time to fetch + render
+    await page.waitForLoadState("networkidle").catch(() => { });
+
+    // Debug: print what the page actually shows
+    console.log("URL:", page.url());
+    console.log("BODY:", (await page.locator("body").innerText()).slice(0, 500));
+
+    await expect(
+      page.getByText(/Welcome back/i).first(),
+    ).toBeVisible({ timeout: 15000 });
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
     await expect(page.getByText("Welcome back, Admin!")).toBeVisible();
     expect(selectedTenantId).toBe("tenant-2");

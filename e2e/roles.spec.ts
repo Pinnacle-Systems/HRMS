@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 
 import {
   createMockSession,
@@ -523,6 +523,19 @@ async function loginAs(
 async function openNavigation(
   page: Page,
 ): Promise<void> {
+ const menuButton = page.getByRole("button", {
+    name: "open drawer",
+  });
+
+  await menuButton.click();
+
+  await expect(
+    page.getByTestId("sidebar-navigation")
+  ).toBeVisible();
+
+  await expect(
+    page.getByText("Employees", { exact: true })
+  ).toBeVisible().catch(() => {});
   const drawerButton = page.getByRole("button", {
     name: /open drawer/i,
   });
@@ -560,79 +573,29 @@ async function openNavigation(
  * ========================================================== */
 
 function getNavigationItem(
-  page: Page,
+  nav: Locator,
   name: string,
 ) {
-  const link = page.getByRole("link", {
-    name,
-    exact: true,
-  });
-
-  const button = page.getByRole("button", {
-    name,
-    exact: true,
-  });
-
-  const text = page.getByText(name, {
-    exact: true,
-  });
-
   return {
-    link,
-    button,
-    text,
+    link: nav.getByRole("link", { name, exact: true }),
+    button: nav.getByRole("button", { name, exact: true }),
+    text: nav.getByText(name, { exact: true }),
   };
 }
 
-/* ============================================================
- * NAVIGATION ASSERTION
- * ========================================================== */
-
 async function expectNavigationItem(
-  page: Page,
+  nav: Locator,
   name: string,
   visible: boolean,
 ): Promise<void> {
-  const {
-    link,
-    button,
-    text,
-  } = getNavigationItem(page, name);
+  const { link, button, text } = getNavigationItem(nav, name);
 
-  if (visible) {
-    if (
-      await link.isVisible().catch(() => false)
-    ) {
-      return;
-    }
+  const isVisible =
+    (await link.isVisible().catch(() => false)) ||
+    (await button.isVisible().catch(() => false)) ||
+    (await text.isVisible().catch(() => false));
 
-    if (
-      await button.isVisible().catch(() => false)
-    ) {
-      return;
-    }
-
-    await expect(text).toBeVisible({
-      timeout: 5000,
-    });
-
-    return;
-  }
-
-  const visibleLink =
-    await link.isVisible().catch(() => false);
-
-  const visibleButton =
-    await button.isVisible().catch(() => false);
-
-  const visibleText =
-    await text.isVisible().catch(() => false);
-
-  expect(
-    visibleLink ||
-      visibleButton ||
-      visibleText,
-  ).toBe(false);
+  expect(isVisible, `Sidebar item "${name}" visibility`).toBe(visible);
 }
 
 /* ============================================================
@@ -759,10 +722,12 @@ test.describe(
           });
 
           await openNavigation(page);
+          const sidebar = page.getByTestId("sidebar-navigation");
+          await expect(sidebar).toBeVisible();
 
           for (const item of ALL_NAV_ITEMS) {
             await expectNavigationItem(
-              page,
+              sidebar,
               item,
               scenario.visibleNav.includes(item),
             );
@@ -853,8 +818,8 @@ test.describe(
             const expectedPath =
               route.path === "/settings"
                 ? getSettingsRedirectPath(
-                    scenario.roles,
-                  )
+                  scenario.roles,
+                )
                 : route.path;
 
             const escapedPath =

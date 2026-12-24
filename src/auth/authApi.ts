@@ -37,9 +37,10 @@ import type {
 
 async function loadAndSaveCompanyDetails(session: AuthSession): Promise<void> {
   try {
+    const roles = session.user.roles ?? [];
     if (!session.company.companyId || (
-      (session.user.roles.includes("EMPLOYEE")) && !(session.user.roles.includes("ADMIN")) &&
-      !(session.user.roles.includes("MANAGER")) && !(session.user.roles.includes("HR"))
+      roles.includes("EMPLOYEE") && !roles.includes("ADMIN") &&
+      !roles.includes("MANAGER") && !roles.includes("HR")
     )) {
       saveCompanyDetails({ stateId: "", cityId: "", companyAddress: "", gstNo: "", cityName: "", phone: "", stateName: "", pincode: "" });
       return;

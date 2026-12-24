@@ -36,9 +36,10 @@ function decodeJwtPayload(token: string): JwtPayload {
   }
 }
 
-export function parseJwtPermissions(token: string): string[] {
+export function parseJwtPermissions(token: string): Permission[] {
   const payload = decodeJwtPayload(token);
-  return Array.isArray(payload.permissions) ? payload.permissions : [];
+  const raw = Array.isArray(payload.permissions) ? payload.permissions : [];
+  return raw.map((p) => String(p).toUpperCase()) as Permission[];
 }
 
 export function parseJwtRoles(token: string): string[] {
@@ -47,17 +48,14 @@ export function parseJwtRoles(token: string): string[] {
 }
 
 export function mapApiRoleToAppRole(role: string): AppRole {
-  switch (role) {
-    case "ADMIN":
-      return "ADMIN";
-    case "HR":
-      return "HR";
-    case "MANAGER":
-      return "MANAGER";
+  const normalized = role.toUpperCase();
+  switch (normalized) {
+    case "ADMIN": return "ADMIN";
+    case "HR": return "HR";
+    case "MANAGER": return "MANAGER";
     case "EMPLOYEE":
-    case "ESS":
-    default:
-      return "EMPLOYEE";
+    case "ESS": return "EMPLOYEE";
+    default: return normalized as AppRole;
   }
 }
 
@@ -66,9 +64,13 @@ function uniqueRoles(roles: AppRole[]): AppRole[] {
 }
 
 export function mapAuthResponseToSession(data: AuthResponse): AuthSession {
-  if (!data.accessToken || !data.refreshToken) {
+  // if (!data.accessToken || !data.refreshToken) {
+  //   throw new Error("Token response is incomplete");
+  // }
+  if (!data.accessToken) {
     throw new Error("Token response is incomplete");
   }
+  const refreshToken = data.refreshToken ?? "";
 
   const rawRoles = data.roles?.length
     ? data.roles
@@ -96,7 +98,7 @@ export function mapAuthResponseToSession(data: AuthResponse): AuthSession {
 
   return {
     accessToken: data.accessToken,
-    refreshToken: data.refreshToken,
+    refreshToken,
     tokenType: data.tokenType === "Bearer" ? "Bearer" : "Bearer",
     expiresIn: data.expiresIn ?? 0,
     expiresAt: Date.now() + (data.expiresIn ?? 0) * 1000,
@@ -318,12 +320,10 @@ export function redirectAfterAuth(
 
 export function hasWorkspaceContext(session: AuthSession | null): boolean {
   if (!session) return false;
-  // if (!session.fiscalYearId) return false;
   if (session.branchId) return true;
-  // if (session.branchScoped === false) return true;
-  if (session.branchScoped === false && session.fiscalYearId) return true;
+  if (session.fiscalYearId) return true;
+  if (session.branchScoped === false) return true;
   return false;
-  // return !!(session.branchId && session.fiscalYearId);
 }
 
 export function redirectAfterSelect() {
