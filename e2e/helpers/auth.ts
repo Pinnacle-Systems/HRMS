@@ -10,37 +10,22 @@ export type E2ERole =
   | "ESS";
 
 const ADMIN_PERMISSIONS = [
-  // Employee
   "EMPLOYEE_READ",
   "EMPLOYEE_WRITE",
 
-  // Payroll
+  "ATTENDANCE_READ",
+  "ATTENDANCE_WRITE",
+
   "PAYROLL_READ",
   "PAYROLL_WRITE",
 
-  // Reports
   "REPORT_READ",
 
-  // Settings
   "SETTINGS_READ",
   "SETTINGS_WRITE",
 
-  // Company settings
   "COMPANY_SETTINGS_READ",
   "COMPANY_SETTINGS_WRITE",
-
-  // Onboarding
-  // "ONBOARDING_READ",
-  // "ONBOARDING_WRITE",
-  // "EMPLOYEE_ONBOARDING_READ",
-  // "EMPLOYEE_ONBOARDING_WRITE",
-
-  // Also keep lowercase variants in case
-  // the onboarding module checks these names.
-  // "onboarding:read",
-  // "onboarding:write",
-  // "employee:read",
-  // "employee:write",
 ];
 
 type MockSessionOptions = {
@@ -117,8 +102,10 @@ export async function mockLogoutApi(page: Page) {
   });
 }
 
-export async function mockAllApis(page: Page) {
-  /*
+export async function mockAllApis(
+  page: Page,
+  session = createMockAdminSession(),
+) {  /*
    * IMPORTANT:
    * Register the generic fallback first.
    * Specific routes below can override it.
@@ -205,7 +192,7 @@ export async function mockAllApis(page: Page) {
   await page.route(
     "**/api/auth/session",
     async (route) => {
-      const session = createMockAdminSession();
+      // const session = createMockAdminSession();
 
       await route.fulfill({
         status: 200,
@@ -221,7 +208,7 @@ export async function mockAllApis(page: Page) {
 
             accessToken: session.accessToken,
             refreshToken: session.refreshToken,
-
+            permissions: session.user.permissions,
             tenantId: session.tenantId,
             branchId: session.branchId,
             fiscalYearId: session.fiscalYearId,
@@ -253,8 +240,8 @@ export async function mockAllApis(page: Page) {
             roles: ["ADMIN"],
             rawRoles: ["ADMIN"],
 
-            permissions: ADMIN_PERMISSIONS,
-
+            // permissions: ADMIN_PERMISSIONS,
+            permissions: session.user.permissions,
             tenantId: session.tenantId,
             branchId: session.branchId,
             fiscalYearId: session.fiscalYearId,
@@ -277,7 +264,8 @@ export async function mockAllApis(page: Page) {
         body: JSON.stringify({
           success: true,
           data: {
-            permissions: ADMIN_PERMISSIONS,
+            // permissions: ADMIN_PERMISSIONS,
+            permissions: session.user.permissions,
           },
         }),
       });
@@ -440,7 +428,7 @@ export async function seedAuthSession(
   session = createMockAdminSession(),
 ) {
   // Register routes before navigation.
-  await mockAllApis(page);
+  await mockAllApis(page, session);
 
   await page.addInitScript(
     ({ key, value }) => {
