@@ -18,6 +18,7 @@ import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined
 import { useUI } from "../../context/Snackbar";
 import { getRowColor } from "../const";
 import NewVisitorDialog from "./NewVisitorDialog";
+import { RESUME_CHECK_IN_KEY } from "../../utils/httpsHandoff";
 import { QrImage, useQrDataUrl } from "./VisitorQr";
 import {
   downloadDataUrl, formatElapsed, formatIstDate,
@@ -38,7 +39,13 @@ export default function VisitorsPage() {
   const [page, setPage] = useState(1);
   // "Go to Visitors Inside" shows only visitors who have not checked out yet.
   const [insideOnly, setInsideOnly] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  // Set when arriving from the check-in's "secure (https) address" link.
+  const [resumeId, setResumeId] = useState(
+    () => sessionStorage.getItem(RESUME_CHECK_IN_KEY) ?? undefined,
+  );
+  const [addOpen, setAddOpen] = useState(() => Boolean(resumeId));
+  useEffect(() => sessionStorage.removeItem(RESUME_CHECK_IN_KEY), []);
+  if (!addOpen && resumeId) setResumeId(undefined); // resume only once
   const [qrFor, setQrFor] = useState<VisitorRecord | null>(null);
   const [photoFor, setPhotoFor] = useState<VisitorRecord | null>(null);
   // Re-render periodically so "Elapsed" keeps counting for visitors inside.
@@ -304,6 +311,7 @@ export default function VisitorsPage() {
 
       <NewVisitorDialog
         open={addOpen}
+        resumeRecordId={resumeId}
         onClose={() => setAddOpen(false)}
         onSaved={() => {
           /* the list is refreshed from the API once registration completes */

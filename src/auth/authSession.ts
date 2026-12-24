@@ -15,35 +15,58 @@ export function saveSession(session: AuthSession): void {
   });
 }
 
+// export function loadSession(): AuthSession | null {
+//   const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+
+//   if (!raw) {
+//     logger.debug("No stored auth session found");
+//     return null;
+//   }
+
+//   try {
+//     const session = JSON.parse(raw) as AuthSession;
+//     if (!session.accessToken || !session.refreshToken || !session.user) {
+//       logger.warn("Stored auth session is incomplete; clearing it");
+//       clearSession();
+//       return null;
+//     }
+
+//     if (session.expiresAt && session.expiresAt < Date.now()) {
+//       logger.debug("Access token expired; retaining session for refresh");
+//     }
+
+//     logger.debug("Loaded auth session", {
+//       userId: session.user.userId,
+//       tenantId: session.user.tenantId,
+//       roles: session.user.roles,
+//       expiresAt: session.expiresAt,
+//     });
+//     return session;
+//   } catch {
+//     logger.warn("Stored auth session could not be parsed; clearing it");
+//     clearSession();
+//     return null;
+//   }
+// }
+
 export function loadSession(): AuthSession | null {
   const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-
-  if (!raw) {
-    logger.debug("No stored auth session found");
-    return null;
-  }
-
+  if (!raw) return null;
   try {
     const session = JSON.parse(raw) as AuthSession;
     if (!session.accessToken || !session.refreshToken || !session.user) {
-      logger.warn("Stored auth session is incomplete; clearing it");
       clearSession();
       return null;
     }
-
-    if (session.expiresAt && session.expiresAt < Date.now()) {
-      logger.debug("Access token expired; retaining session for refresh");
-    }
-
-    logger.debug("Loaded auth session", {
-      userId: session.user.userId,
-      tenantId: session.user.tenantId,
-      roles: session.user.roles,
-      expiresAt: session.expiresAt,
-    });
+    // Normalize missing fields from older sessions
+    session.user.permissions = session.user.permissions ?? [];
+    session.user.roles = session.user.roles ?? [];
+    session.user.rawRoles = session.user.rawRoles ?? session.user.roles;
+    session.user.profilePic = session.user.profilePic ?? "";
+    session.user.employeeId = session.user.employeeId ?? "";
+    session.company = session.company ?? { companyId: "", companyName: "", logoUrl: "" };
     return session;
   } catch {
-    logger.warn("Stored auth session could not be parsed; clearing it");
     clearSession();
     return null;
   }
@@ -97,12 +120,10 @@ export function updateAccessToken(
 
   const updatedSession: AuthSession = {
     ...session,
+    ...additionalData, 
     accessToken,
     expiresIn: expiresIn ?? session.expiresIn,
-    expiresAt: expiresIn
-      ? Date.now() + expiresIn * 1000
-      : session.expiresAt,
-      ...additionalData, 
+    expiresAt: expiresIn ? Date.now() + expiresIn * 1000 : session.expiresAt,
   };
 
   saveSession(updatedSession);

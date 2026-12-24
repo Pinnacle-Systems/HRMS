@@ -386,6 +386,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { session, logout } = useAuth();
+  // const { session, hasPermission, hasAnyPermission, hasAllPermissions,logout } = useAuth();
   const user = session?.user;
   const userPermissions = user?.permissions || [];
   const pageHistoryStorageKey = `hrms-page-history-${user?.userId || "guest"}`;
@@ -1821,6 +1822,7 @@ export default function Layout() {
           slotProps={{
             paper: {
               "data-tour": "sidebar",
+              "data-testid": "sidebar-navigation",
             } as any,
           }}
           sx={{

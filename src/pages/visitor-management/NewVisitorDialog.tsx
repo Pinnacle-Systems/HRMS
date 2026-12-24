@@ -22,6 +22,7 @@ import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 
 import { useUI } from "../../context/Snackbar";
+import { openSecurePage } from "../../utils/httpsHandoff";
 import EmployeeAsyncCombobox from "../../components/employees/EmployeeAsyncCombobox";
 import type { EmployeeSummaryResponse } from "../../services/modules/employees";
 import { QrImage, printVisitorPass, useQrDataUrl } from "./VisitorQr";
@@ -43,6 +44,8 @@ interface Props {
   onCompleted: () => void;
   /** "Go to Visitors Inside" in the already-checked-in warning. Defaults to just closing. */
   onViewInside?: () => void;
+  /** Reopen this unfinished check-in on the pass step (after switching to https). */
+  resumeRecordId?: string;
 }
 
 type Step = "form" | "pass";
@@ -127,7 +130,9 @@ const fieldGridSx: SxProps<Theme> = {
   "& .MuiFormHelperText-root": { margin: "2px 0 0", lineHeight: 1.2 },
 };
 
-export default function NewVisitorDialog({ open, onClose, onSaved, onCompleted, onViewInside }: Props) {
+export default function NewVisitorDialog({
+  open, onClose, onSaved, onCompleted, onViewInside, resumeRecordId,
+}: Props) {
   const { showSnackbar } = useUI();
 
   const [step, setStep] = useState<Step>("form");
@@ -164,7 +169,17 @@ export default function NewVisitorDialog({ open, onClose, onSaved, onCompleted, 
     setSubmitting(false);
     setEmployee(null);
     setEmployeeRaw(null);
-  }, [open]);
+
+    const resumed = resumeRecordId ? loadVisitors().find((v) => v.id === resumeRecordId) : undefined;
+    if (!resumed) return;
+    const { employeeId: code, employeeName: name, department } = resumed;
+    lookedUpRef.current = resumed.mobile;
+    setRecord(resumed);
+    setForm(recordToForm(resumed));
+    setStep("pass");
+    setEmployee({ key: code, code, name, department });
+    setEmployeeRaw({ id: code, employeeId: code, name, department } as EmployeeSummaryResponse);
+  }, [open, resumeRecordId]);
 
   const setField = <K extends keyof VisitorFormValues>(key: K, value: VisitorFormValues[K]) => {
     if (key === "mobile") {
@@ -725,6 +740,7 @@ export default function NewVisitorDialog({ open, onClose, onSaved, onCompleted, 
                 onPrint={handlePrint}
                 onCopy={handleCopy}
                 onPhotoChange={handlePhotoChange}
+                autoStartCamera={record.id === resumeRecordId}
               />
             </DialogContent>
             <DialogActions className="!border-t !border-gray-200 !px-3 !flex-wrap !gap-1">
@@ -780,8 +796,9 @@ function SectionTitle({ children, right }: { children: ReactNode; right?: ReactN
 // ─── Pass step ────────────────────────────────────────────────────────────────
 
 function PassStep({
-  record, qrUrl, onDownloadQr, onPrint, onCopy, onPhotoChange,
+  record, qrUrl, onDownloadQr, onPrint, onCopy, onPhotoChange, autoStartCamera,
 }: {
+  autoStartCamera: boolean;
   record: VisitorRecord;
   qrUrl: string;
   onDownloadQr: () => void;
@@ -879,7 +896,12 @@ function PassStep({
           </div>
         </Paper>
 
-        <PhotoCard photo={record.photo} onChange={onPhotoChange} />
+        <PhotoCard
+          recordId={record.id}
+          photo={record.photo}
+          onChange={onPhotoChange}
+          autoStart={autoStartCamera}
+        />
       </div>
     </div>
   );
@@ -887,9 +909,17 @@ function PassStep({
 
 // ─── Photo (camera or upload) ─────────────────────────────────────────────────
 
+const CAMERA_ERRORS: Record<string, string> = {
+  NotAllowedError: "Camera permission denied. Allow camera access in the browser, or upload an image.",
+  NotFoundError: "No camera was found on this device. Upload an image instead.",
+  NotReadableError: "The camera is already in use by another app. Close it and try again.",
+};
+
 function PhotoCard({
-  photo, onChange,
+  recordId, photo, onChange, autoStart,
 }: {
+  recordId: string;
+  autoStart: boolean;
   photo?: string;
   onChange: (photo: string | undefined) => void;
 }) {
@@ -898,13 +928,20 @@ function PhotoCard({
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [streaming, setStreaming] = useState(false);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  // Bumped on every start/stop, so a stream that arrives late is released instead of shown.
+  const requestRef = useRef(0);
 
   const cameraSupported =
     typeof window !== "undefined" &&
     window.isSecureContext &&
     Boolean(navigator.mediaDevices?.getUserMedia);
 
+  // Same host, port, path and query as the current page, over https.
+  const httpsUrl = window.location.href.replace(/^http:/, "https:");
+
   const stopCamera = useCallback(() => {
+    requestRef.current += 1;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -914,12 +951,18 @@ function PhotoCard({
   // Always release the camera when leaving this step / closing the popup.
   useEffect(() => stopCamera, [stopCamera]);
 
-  const startCamera = async () => {
+  const startCamera = async (facing = facingMode) => {
+    stopCamera(); // never more than one stream at a time
+    const request = requestRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
+        video: { facingMode: facing },
         audio: false,
       });
+      if (request !== requestRef.current) {
+        stream.getTracks().forEach((t) => t.stop()); // closed or restarted meanwhile
+        return;
+      }
       streamRef.current = stream;
       setStreaming(true);
       // The <video> is always mounted, so the ref is available immediately.
@@ -927,10 +970,24 @@ function PhotoCard({
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => undefined);
       }
-    } catch {
+    } catch (err) {
+      if (request !== requestRef.current) return;
       stopCamera();
-      showSnackbar("Could not access the camera. Check browser permissions or upload an image.", "error");
+      const name = (err as { name?: string })?.name ?? "";
+      showSnackbar(CAMERA_ERRORS[name] ?? "Could not start the camera. Try again or upload an image.", "error");
     }
+  };
+
+  // Arriving from the "secure (https) address" link: show the preview straight away.
+  useEffect(() => {
+    if (autoStart && cameraSupported && !photo) void startCamera();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the card appears
+  }, []);
+
+  const switchCamera = () => {
+    const next = facingMode === "user" ? "environment" : "user";
+    setFacingMode(next);
+    void startCamera(next);
   };
 
   const capture = () => {
@@ -1004,6 +1061,9 @@ function PhotoCard({
             <Button size="small" variant="contained" className="!bg-primary !text-[11px]" onClick={capture}>
               Capture
             </Button>
+            <Button size="small" variant="outlined" className="!text-gray-800 !border-gray-200 !text-[11px]" onClick={switchCamera}>
+              Switch Camera
+            </Button>
             <Button size="small" variant="outlined" className="!text-gray-800 !border-gray-200 !text-[11px]" onClick={stopCamera}>
               Stop Camera
             </Button>
@@ -1015,7 +1075,7 @@ function PhotoCard({
               variant="contained"
               startIcon={<CameraAltOutlinedIcon fontSize="small" />}
               className="!bg-primary !text-[11px]"
-              onClick={startCamera}
+              onClick={() => void startCamera()}
               disabled={!cameraSupported}
             >
               {photo ? "Retake" : "Start Camera"}
@@ -1031,11 +1091,29 @@ function PhotoCard({
         )}
       </div>
 
-      {!cameraSupported && (
+      {!cameraSupported && window.isSecureContext && (
+        <Alert severity="info" className="!text-[10px] !py-0">
+          This browser does not support camera access. Use “Upload Image” below.
+        </Alert>
+      )}
+
+      {!cameraSupported && !window.isSecureContext && (
         <Alert severity="info" className="!text-[10px] !py-0">
           The browser blocks camera access because this page is not on a secure
-          connection (http://). Use “Choose Image” below — on a phone it can open
-          the camera directly.
+          connection (http://).{" "}
+          <a
+            href={httpsUrl}
+            className="font-semibold underline"
+            onClick={(e) => {
+              if (!import.meta.env.DEV) return; // the handoff exists only in the dev server
+              e.preventDefault();
+              void openSecurePage(httpsUrl, recordId);
+            }}
+          >
+            Open the secure (https) address
+          </a>{" "}
+          to use the live camera, or use “Upload Image” below — on a phone it can
+          open the camera directly.
         </Alert>
       )}
 

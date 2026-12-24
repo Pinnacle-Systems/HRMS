@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useAuth } from '../auth/authContext';
-import type { Permission } from './authTypes';
+import type { Permission } from './Permissions';
 
 interface PermissionGuardProps {
   children: ReactNode;
