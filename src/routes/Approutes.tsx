@@ -17,7 +17,7 @@ import { PERMISSIONS } from '../auth/Permissions.ts';
 import BranchFiscalYearSelectPage from "../pages/auth/BranchFYSelect.tsx";
 import WorkspaceGuard from "../auth/workSpaceGuard.tsx";
 import type { AppRole, Permission } from "../auth/authTypes.ts";
-import PayrollDashboard from "../pages/payroll/Payroll.tsx";
+import PayrollDashboard from "../pages/payroll/payroll.tsx";
 import BonusEntryPage from "../pages/payroll/payroll-adjustments/BonusEntry.tsx";
 import ArrearsEntryPage from "../pages/payroll/payroll-adjustments/ArrearsEntry.tsx";
 import SalaryRevisionList from "../pages/payroll/employee-management/SalaryRevisionList.tsx";
@@ -29,6 +29,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "../services/api/queryClient.ts";
 import { ToastProvider } from "../pages/compliance/Toast.tsx";
 import TicketingHome from "../pages/ticketingSystem/TicketingHome.tsx";
+import VisitorsPage from "../pages/visitor-management/visitorsPage.tsx";
 
 // Lazy imports (keeping your existing imports)
 const Employees = lazy(() => import("../pages/employees/EmployeeManagement.tsx"));
@@ -601,12 +602,12 @@ const routeConfigs: RouteConfig[] = [
   //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
   //   requiresWorkspace: true,
   // },
-  // {
-  //   path: "visitor-management",
-  //   element: <VisitorManagement />,
-  //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
-  //   requiresWorkspace: true,
-  // },
+  {
+    path: "visitor-management",
+    element: <VisitorsPage />,
+    allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+    requiresWorkspace: true,
+  },
   // {
   //   path: "hostel",
   //   element: <HostelManagement />,

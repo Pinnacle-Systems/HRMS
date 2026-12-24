@@ -1588,4 +1588,7 @@ export const API_ENDPOINTS = {
       UPDATE_STATUS: (id: string) => `/support/tickets/${id}/status`,
     },
   },
+  VISITORS: {
+    BASE: "/visitors"
+  }
 };
