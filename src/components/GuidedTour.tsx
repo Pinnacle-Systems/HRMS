@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+// import { useEffect } from "react";
 import { Joyride } from "react-joyride";
 import type { EventData, Step } from "react-joyride";
 
@@ -40,11 +40,11 @@ interface GuidedTourProps {
     onComplete: (data: EventData) => void;
 }
 
-const guidedTourStorageKey = "hrms-guided-tour-completed";
+// const guidedTourStorageKey = "hrms-guided-tour-completed";
 
-useEffect(() => {
-    if (localStorage.getItem(guidedTourStorageKey)) return;
-}, []);
+// useEffect(() => {
+//     if (localStorage.getItem(guidedTourStorageKey)) return;
+// }, []);
 
 export default function GuidedTour({ run, onComplete }: GuidedTourProps) {
     return (
