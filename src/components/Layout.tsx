@@ -521,7 +521,8 @@ export default function Layout() {
       ]);
 
       if (approvalsResult.status === "fulfilled") {
-        setNotifications(approvalsResult.value.data.items);
+        const items = approvalsResult.value?.data?.items;
+        setNotifications(Array.isArray(items) ? items : []);
       } else {
         console.error(
           "Error fetching pending approvals:",
@@ -530,7 +531,8 @@ export default function Layout() {
       }
 
       if (countResult.status === "fulfilled") {
-        setPendingApprovalCount(countResult.value.data.total);
+        const total = countResult.value?.data?.total;
+        setPendingApprovalCount(typeof total === "number" ? total : 0);
       } else {
         console.error(
           "Error fetching pending approval count:",
@@ -1158,7 +1160,7 @@ export default function Layout() {
   const fetchCompanyData = async () => {
     try {
       const companyData: any = await companyService.getCompany();
-      const companyId = companyData.data.length ? companyData.data?.[0].id : "";
+      const companyId = Array.isArray(companyData?.data) && companyData.data.length > 0 ? companyData.data?.[0].id : "";
       if (companyId) {
         const response: any = await companyService.getCompanyById(companyId);
         setCompanyInfo(response.data || []);
@@ -1653,7 +1655,7 @@ export default function Layout() {
               Loading pending approvals...
             </Typography>
           </Box>
-        ) : notifications.length === 0 ? (
+        ) : (notifications ?? []).length === 0 ? (
           <Box sx={{ p: 3, textAlign: "center" }}>
             <NotificationsNoneOutlinedIcon sx={{ fontSize: 40, mb: 1 }} />
             <Typography variant="body2" color="text.secondary">
@@ -1668,7 +1670,7 @@ export default function Layout() {
               maxHeight: "calc(100vh - 300px) !important",
             }}
           >
-            {notifications.map((notification) => (
+            {(notifications ?? []).map((notification) => (
               <MenuItem
                 key={`${notification.type}:${notification.id}`}
                 sx={{

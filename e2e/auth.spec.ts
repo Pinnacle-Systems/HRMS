@@ -5,12 +5,29 @@ function createJwt(payload: Record<string, unknown>) {
   const encodedPayload = Buffer.from(JSON.stringify(payload)).toString(
     "base64url",
   );
-
   return `header.${encodedPayload}.signature`;
 }
 
+const ADMIN_PERMISSIONS = [
+  "EMPLOYEE_READ",
+  "PAYROLL_READ",
+  "PAYROLL_WRITE",
+  "REPORT_READ",
+  "SETTINGS_READ",
+  "PROFILE_READ",
+];
+
 test.describe("public auth flow", () => {
   test("login page renders the sign-in form", async ({ page }) => {
+    page.on("pageerror", (err) => {
+  console.log("PAGEERROR:", err.message);
+  console.log("STACK:", err.stack);
+});
+page.on("console", (msg) => {
+  if (msg.type() === "error") {
+    console.log("CONSOLE ERROR:", msg.text());
+  }
+});
     await page.goto("/login");
 
     await expect(page.getByLabel("Email")).toBeVisible();
@@ -42,6 +59,44 @@ test.describe("public auth flow", () => {
     let selectedTenantId = "";
     let selectedSessionToken = "";
 
+    // -------------------------------------------------------
+    // Catch-all mock for ALL fetch/xhr requests.
+    //
+    // Using `resourceType()` is the canonical Playwright way to
+    // intercept only API calls. It skips:
+    //   - Vite's `/src/**` module scripts (resourceType "script")
+    //   - CSS, images, fonts
+    //   - Document requests
+    // so the app bundle always loads normally.
+    //
+    // Registered FIRST so the specific /api/auth/* mocks below
+    // take precedence (Playwright matches routes in reverse
+    // registration order).
+    //
+    // Without this, the dashboard's real data requests
+    // (/dashboard/pages, /bi/reports, /org/company,
+    // /notifications/approvals, /subscription/status, …)
+    // would hit the real backend, return 401, and trigger
+    // interceptors.ts to clear the session and redirect
+    // to /login — which is what's been failing the test.
+    // -------------------------------------------------------
+    await page.route("**/*", async (route) => {
+      const request = route.request();
+      const type = request.resourceType();
+      if (type === "fetch" || type === "xhr") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ success: true, data: {} }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    // -------------------------------------------------------
+    // Mock: POST /api/auth/login (initial multi-tenant login)
+    // -------------------------------------------------------
     await page.route("**/api/auth/login", async (route) => {
       const request = route.request();
       const body = request.postDataJSON() as {
@@ -50,7 +105,6 @@ test.describe("public auth flow", () => {
         tenantId?: string;
       };
 
-      // First login
       if (!body.tenantId) {
         selectedSessionToken = "temporary-tenant-token";
         await route.fulfill({
@@ -71,9 +125,7 @@ test.describe("public auth flow", () => {
         return;
       }
 
-      // Capture second login request
       selectedTenantId = body.tenantId;
-
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -82,14 +134,7 @@ test.describe("public auth flow", () => {
           data: {
             accessToken: createJwt({
               roles: ["ADMIN"],
-              permissions: [
-                "EMPLOYEE_READ",
-                "PAYROLL_READ",
-                "PAYROLL_WRITE",
-                "REPORT_READ",
-                "SETTINGS_READ",
-                "PROFILE_READ",
-              ],
+              permissions: ADMIN_PERMISSIONS,
             }),
             refreshToken: "refresh-token",
             expiresIn: 900,
@@ -106,23 +151,22 @@ test.describe("public auth flow", () => {
               firstName: "Admin",
               email: "admin@company.com",
               roles: ["ADMIN"],
-              permissions: [
-                "EMPLOYEE_READ",
-                "PAYROLL_READ",
-                "PAYROLL_WRITE",
-                "REPORT_READ",
-                "SETTINGS_READ",
-                "PROFILE_READ",
-              ],
+              permissions: ADMIN_PERMISSIONS,
             },
           },
         }),
       });
     });
 
+    // -------------------------------------------------------
+    // Mock: POST /api/auth/login/select-tenant
+    // -------------------------------------------------------
     await page.route("**/api/auth/login/select-tenant", async (route) => {
       const request = route.request();
-      const body = request.postDataJSON() as { tenantId: string; email?: string };
+      const body = request.postDataJSON() as {
+        tenantId: string;
+        email?: string;
+      };
       const authorization = request.headers()["authorization"] ?? "";
 
       selectedTenantId = body.tenantId;
@@ -138,14 +182,7 @@ test.describe("public auth flow", () => {
           data: {
             accessToken: createJwt({
               roles: ["ADMIN"],
-              permissions: [
-                "EMPLOYEE_READ",
-                "PAYROLL_READ",
-                "PAYROLL_WRITE",
-                "REPORT_READ",
-                "SETTINGS_READ",
-                "PROFILE_READ",
-              ],
+              permissions: ADMIN_PERMISSIONS,
             }),
             refreshToken: "refresh-token",
             expiresIn: 900,
@@ -162,21 +199,17 @@ test.describe("public auth flow", () => {
               firstName: "Admin",
               email: "admin@company.com",
               roles: ["ADMIN"],
-              permissions: [
-                "EMPLOYEE_READ",
-                "PAYROLL_READ",
-                "PAYROLL_WRITE",
-                "REPORT_READ",
-                "SETTINGS_READ",
-                "PROFILE_READ",
-              ],
+              permissions: ADMIN_PERMISSIONS,
             },
           },
         }),
       });
     });
 
-    await page.route("**/api/auth/refresh", async (route) => {
+    // -------------------------------------------------------
+    // Mock: POST /api/auth/refresh-token (interceptor path)
+    // -------------------------------------------------------
+    await page.route("**/api/auth/refresh-token", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -185,14 +218,7 @@ test.describe("public auth flow", () => {
           data: {
             accessToken: createJwt({
               roles: ["ADMIN"],
-              permissions: [
-                "EMPLOYEE_READ",
-                "PAYROLL_READ",
-                "PAYROLL_WRITE",
-                "REPORT_READ",
-                "SETTINGS_READ",
-                "PROFILE_READ",
-              ],
+              permissions: ADMIN_PERMISSIONS,
             }),
             refreshToken: "refresh-token",
             expiresIn: 900,
@@ -207,6 +233,34 @@ test.describe("public auth flow", () => {
       });
     });
 
+    // Alias for authApi.refreshSession path (`/auth/refresh`)
+    await page.route("**/api/auth/refresh", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          data: {
+            accessToken: createJwt({
+              roles: ["ADMIN"],
+              permissions: ADMIN_PERMISSIONS,
+            }),
+            refreshToken: "refresh-token",
+            expiresIn: 900,
+            userId: "user-1",
+            tenantId: "tenant-2",
+            email: "admin@company.com",
+            roles: ["ADMIN"],
+            branchId: "branch-1",
+            fiscalYearId: "fy-2025",
+          },
+        }),
+      });
+    });
+
+    // -------------------------------------------------------
+    // Mock: GET /api/auth/session
+    // -------------------------------------------------------
     await page.route("**/api/auth/session", async (route) => {
       await route.fulfill({
         status: 200,
@@ -217,14 +271,7 @@ test.describe("public auth flow", () => {
             user: {
               userId: "user-1",
               roles: ["ADMIN"],
-              permissions: [
-                "EMPLOYEE_READ",
-                "PAYROLL_READ",
-                "PAYROLL_WRITE",
-                "REPORT_READ",
-                "SETTINGS_READ",
-                "PROFILE_READ",
-              ],
+              permissions: ADMIN_PERMISSIONS,
               email: "admin@company.com",
               tenantId: "tenant-2",
               branchId: "branch-1",
@@ -235,6 +282,9 @@ test.describe("public auth flow", () => {
       });
     });
 
+    // -------------------------------------------------------
+    // Mock: GET /api/auth/context
+    // -------------------------------------------------------
     await page.route("**/api/auth/context", async (route) => {
       await route.fulfill({
         status: 200,
@@ -252,6 +302,9 @@ test.describe("public auth flow", () => {
       });
     });
 
+    // -------------------------------------------------------
+    // Mock: GET /api/auth/profile
+    // -------------------------------------------------------
     await page.route("**/api/auth/profile", async (route) => {
       await route.fulfill({
         status: 200,
@@ -265,14 +318,7 @@ test.describe("public auth flow", () => {
             email: "admin@company.com",
             firstName: "Admin",
             roles: ["ADMIN"],
-            permissions: [
-              "EMPLOYEE_READ",
-              "PAYROLL_READ",
-              "PAYROLL_WRITE",
-              "REPORT_READ",
-              "SETTINGS_READ",
-              "PROFILE_READ",
-            ],
+            permissions: ADMIN_PERMISSIONS,
             tenantId: "tenant-2",
             employee: {
               id: "emp-100",
@@ -284,15 +330,26 @@ test.describe("public auth flow", () => {
       });
     });
 
+    // -------------------------------------------------------
+    // Flow
+    // -------------------------------------------------------
+    page.on("pageerror", (err) => {
+  console.log("PAGEERROR:", err.message);
+  console.log("STACK:", err.stack);
+});
+page.on("console", (msg) => {
+  if (msg.type() === "error") {
+    console.log("CONSOLE ERROR:", msg.text());
+  }
+});
     await page.goto("/login");
     await page.getByLabel("Email").fill("admin@company.com");
     await page.getByLabel("Password").fill("password");
+
     const signInButton = page.getByRole("button", { name: "Sign in" });
     await expect(signInButton).toBeEnabled();
     await signInButton.click();
-    // await page.getByRole("button", { name: "Sign in" }).click();
 
-    // await expect(page).toHaveURL(/\/select-tenant$/);
     await expect(
       page.getByRole("heading", { name: "Select company" }),
     ).toBeVisible();
@@ -301,10 +358,15 @@ test.describe("public auth flow", () => {
     await page.getByRole("button", { name: "Continue" }).click();
 
     await page.waitForURL(/\/admin\/dashboard$/, { timeout: 15000 });
-    await page.waitForLoadState("networkidle").catch(() => { });
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForTimeout(2000);
+console.log("URL:", page.url());
+console.log("BODY:", (await page.locator("body").innerText()).slice(0, 600));
+console.log(
+  "HEADING TEXTS:",
+  await page.locator("h1, h2, h3, [class*='text-base font-bold']").allTextContents(),
+);
 
-    // The dashboard renders a time-of-day greeting, e.g.
-    // "Good Afternoon, admin". Accept that or legacy "Welcome back" copy.
     await expect(
       page
         .getByText(/(Good (Morning|Afternoon|Evening|Night),|Welcome back)/i)
