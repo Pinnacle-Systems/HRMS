@@ -94,9 +94,10 @@ export default function Login() {
               tenants: outcome.tenants,
               email: outcome.email || email,
               sessionToken: outcome.sessionToken,
-              // loginId: email,
-              // password: password,
-              // isMobileLogin: false,
+              loginId: email,
+              password,
+              // sessionToken: outcome.sessionToken,
+              isMobileLogin: false,
             },
           });
           break;

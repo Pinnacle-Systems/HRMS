@@ -74,7 +74,7 @@ export default function Login() {
             redirectAfterAuth(outcome.session, navigate);
           }
           break;
-
+        
         case "mfaRequired":
           navigate("/mfa", {
             replace: true,
@@ -93,9 +93,10 @@ export default function Login() {
             state: {
               tenants: outcome.tenants,
               email: outcome.email || email,
+              sessionToken: outcome.sessionToken,
               loginId: email,
               password,
-              sessionToken: outcome.sessionToken,
+              // sessionToken: outcome.sessionToken,
               isMobileLogin: false,
             },
           });
@@ -128,7 +129,7 @@ export default function Login() {
         setError(errMsg);
       }
       if (err.message.includes(409)) {
-        const errMsg = "This account is already logged in on another session."; showSnackbar(errMsg, "error");
+        const errMsg = "This account is already logged in on another session.";        showSnackbar(errMsg, "error");
         setError(errMsg);
       }
     } finally {
@@ -139,7 +140,7 @@ export default function Login() {
   // Handle mobile number + TOTP login
   const handleMobileLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-
+    
     // Validate mobile number
     if (!mobileNumber || mobileNumber.length < 10) {
       showSnackbar("Please enter a valid 10-digit mobile number", "warning");
@@ -194,8 +195,6 @@ export default function Login() {
             state: {
               tenants: outcome.tenants,
               email: outcome.email || mobileNumber,
-              loginId: `+91${mobileNumber}`,
-              password: mobileOtp,             
               sessionToken: outcome.sessionToken,
               mobileNumber,
               mobileOtp,
@@ -207,7 +206,7 @@ export default function Login() {
         case "mustChangePassword":
           navigate("/reset-password", {
             replace: true,
-            state: {
+            state: { 
               email: outcome.email || mobileNumber,
               token: outcome.session?.accessToken
             },
@@ -250,7 +249,7 @@ export default function Login() {
           <div>
             <div className="flex items-center gap-2 mb-6">
               {/* <div className="w-4 h-4 bg-primary rounded-sm rotate-45"></div> */}
-              <img src={dot} alt="Dot.HR Logo" width="100" />
+              <img src={dot} alt="Dot.HR Logo" width="100"/>
               {/* <span className="font-bold text-gray-700">
                 Dot.<span className="text-primary">HR</span>
               </span> */}
@@ -299,8 +298,8 @@ export default function Login() {
             Dot.<span className="text-primary">HR</span> Platform
           </h2>
           <div className="text-[12px] mb-8 text-gray-400">
-            {isMobile
-              ? "Enter your mobile number and TOTP to access your dashboard"
+            {isMobile 
+              ? "Enter your mobile number and TOTP to access your dashboard" 
               : "Enter your credentials to access your dashboard"
             }
           </div>
