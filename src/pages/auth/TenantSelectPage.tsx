@@ -8,8 +8,12 @@ import type { TenantInfo } from "../../auth/authTypes";
 interface TenantSelectLocationState {
   tenants?: TenantInfo[];
   email?: string;
+  loginId?: string;
+  password?: string;
   mobileNumber?: string;
+  mobileOtp?: string;
   sessionToken?: string;
+  isMobileLogin?: boolean;
 }
 
 export default function TenantSelectPage() {
@@ -18,7 +22,15 @@ export default function TenantSelectPage() {
   const { setSessionCall } = useAuth();
 
   const state = (location.state ?? {}) as TenantSelectLocationState;
-  const { tenants = [], email = "", mobileNumber = "", sessionToken = "" } = state;
+  const {
+    tenants = [],
+    email = "",
+    loginId = "",
+    password = "",
+    mobileNumber = "",
+    mobileOtp = "",
+    isMobileLogin = false,
+  } = state;
 
   const [selectedTenantId, setSelectedTenantId] = useState<string>(
     tenants[0]?.id ?? "",
@@ -40,25 +52,38 @@ export default function TenantSelectPage() {
     setError(null);
 
     try {
-      const outcome = await authApi.selectTenant({
+      // Backend requires the password (or mobileOtp for mobile flow) on the
+      // tenant-selected POST /api/auth/login. Without it the backend throws
+      // INTERNAL_ERROR ("Cannot read properties of undefined" on the password).
+      const resolvedLoginId = isMobileLogin
+        ? `+91${mobileNumber}` // matches what Login.tsx sends as mobileNumber
+        : loginId || email;
+
+      const resolvedPassword = isMobileLogin ? mobileOtp : password;
+
+      const outcome = await authApi.loginWithTenant({
+        loginId: resolvedLoginId,
+        password: resolvedPassword,
         tenantId: selectedTenantId,
-        email,
-        sessionToken,
+        forceLogin: true,
       });
 
       if (outcome.type === "authenticated") {
         if (outcome.mfaSetupRequired) {
           navigate("/mfa-setup", {
             replace: true,
-            state: { email, sessionToken, mfaType: outcome.mfaType },
+            state: {
+              email,
+              sessionToken: outcome.sessionToken,
+              mfaType: outcome.mfaType,
+            },
           });
           return;
         }
 
-        // *** THE FIX ***
-        // authApi.selectTenant writes to localStorage, but AuthProvider keeps
-        // its own React state. Sync it so ProtectedRoute on /admin/dashboard
-        // sees a non-null session.
+        // authApi.loginWithTenant already wrote the session to localStorage.
+        // Sync AuthProvider's React state so ProtectedRoute on
+        // /admin/dashboard sees a non-null session.
         setSessionCall(outcome.session ?? null);
 
         redirectAfterAuth(outcome.session ?? null, navigate);
@@ -68,14 +93,15 @@ export default function TenantSelectPage() {
       if (outcome.type === "mfaRequired") {
         navigate("/mfa", {
           replace: true,
-          state: { sessionToken: outcome.sessionToken, mfaType: outcome.mfaType },
+          state: {
+            sessionToken: outcome.sessionToken,
+            mfaType: outcome.mfaType,
+          },
         });
         return;
       }
 
       if (outcome.type === "mustChangePassword") {
-        // Also sync state for mustChangePassword — otherwise ProtectedRoute
-        // bounces to /login when navigating to /reset-password.
         setSessionCall(outcome.session ?? null);
         navigate("/reset-password", {
           replace: true,
@@ -87,7 +113,9 @@ export default function TenantSelectPage() {
       setError(outcome.message ?? "Unable to select company. Please try again.");
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Unable to select company. Please try again.",
+        e instanceof Error
+          ? e.message
+          : "Unable to select company. Please try again.",
       );
     } finally {
       setSubmitting(false);
@@ -100,7 +128,8 @@ export default function TenantSelectPage() {
         <div className="max-w-md w-full bg-white shadow rounded-lg p-6 text-center">
           <h1 className="text-lg font-semibold mb-2">No companies available</h1>
           <p className="text-sm text-gray-600 mb-4">
-            We couldn&apos;t find any companies for your account. Redirecting to login…
+            We couldn&apos;t find any companies for your account. Redirecting to
+            login…
           </p>
           <Link to="/login" className="text-sm text-blue-600 underline">
             Back to login
@@ -121,7 +150,8 @@ export default function TenantSelectPage() {
 
           {email || mobileNumber ? (
             <p className="text-xs text-gray-500 mb-4">
-              Signing in as <span className="font-medium">{email || mobileNumber}</span>
+              Signing in as{" "}
+              <span className="font-medium">{email || mobileNumber}</span>
             </p>
           ) : null}
         </div>

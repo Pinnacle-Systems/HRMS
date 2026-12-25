@@ -20,14 +20,14 @@ const ADMIN_PERMISSIONS = [
 test.describe("public auth flow", () => {
   test("login page renders the sign-in form", async ({ page }) => {
     page.on("pageerror", (err) => {
-  console.log("PAGEERROR:", err.message);
-  console.log("STACK:", err.stack);
-});
-page.on("console", (msg) => {
-  if (msg.type() === "error") {
-    console.log("CONSOLE ERROR:", msg.text());
-  }
-});
+      console.log("PAGEERROR:", err.message);
+      console.log("STACK:", err.stack);
+    });
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        console.log("CONSOLE ERROR:", msg.text());
+      }
+    });
     await page.goto("/login");
 
     await expect(page.getByLabel("Email")).toBeVisible();
@@ -58,6 +58,7 @@ page.on("console", (msg) => {
 
     let selectedTenantId = "";
     let selectedSessionToken = "";
+    let selectedPassword = "";
 
     // -------------------------------------------------------
     // Catch-all mock for ALL fetch/xhr requests.
@@ -126,6 +127,8 @@ page.on("console", (msg) => {
       }
 
       selectedTenantId = body.tenantId;
+      selectedPassword = body.password;
+
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -334,14 +337,14 @@ page.on("console", (msg) => {
     // Flow
     // -------------------------------------------------------
     page.on("pageerror", (err) => {
-  console.log("PAGEERROR:", err.message);
-  console.log("STACK:", err.stack);
-});
-page.on("console", (msg) => {
-  if (msg.type() === "error") {
-    console.log("CONSOLE ERROR:", msg.text());
-  }
-});
+      console.log("PAGEERROR:", err.message);
+      console.log("STACK:", err.stack);
+    });
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        console.log("CONSOLE ERROR:", msg.text());
+      }
+    });
     await page.goto("/login");
     await page.getByLabel("Email").fill("admin@company.com");
     await page.getByLabel("Password").fill("password");
@@ -358,14 +361,14 @@ page.on("console", (msg) => {
     await page.getByRole("button", { name: "Continue" }).click();
 
     await page.waitForURL(/\/admin\/dashboard$/, { timeout: 15000 });
-    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForLoadState("networkidle").catch(() => { });
     await page.waitForTimeout(2000);
-console.log("URL:", page.url());
-console.log("BODY:", (await page.locator("body").innerText()).slice(0, 600));
-console.log(
-  "HEADING TEXTS:",
-  await page.locator("h1, h2, h3, [class*='text-base font-bold']").allTextContents(),
-);
+    console.log("URL:", page.url());
+    console.log("BODY:", (await page.locator("body").innerText()).slice(0, 600));
+    console.log(
+      "HEADING TEXTS:",
+      await page.locator("h1, h2, h3, [class*='text-base font-bold']").allTextContents(),
+    );
 
     await expect(
       page
