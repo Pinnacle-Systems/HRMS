@@ -1,4 +1,3 @@
-// import { useEffect } from "react";
 import { Joyride } from "react-joyride";
 import type { EventData, Step } from "react-joyride";
 
@@ -39,12 +38,6 @@ interface GuidedTourProps {
     run: boolean;
     onComplete: (data: EventData) => void;
 }
-
-// const guidedTourStorageKey = "hrms-guided-tour-completed";
-
-// useEffect(() => {
-//     if (localStorage.getItem(guidedTourStorageKey)) return;
-// }, []);
 
 export default function GuidedTour({ run, onComplete }: GuidedTourProps) {
     return (
@@ -95,7 +88,7 @@ export default function GuidedTour({ run, onComplete }: GuidedTourProps) {
                 buttonPrimary: {
                     backgroundColor: "var(--color-primary)",
                     borderRadius: 10,
-                    color: "white",
+                    color:"white",
                     padding: "10px 20px",
                     fontSize: 12,
                     fontWeight: 600,
@@ -125,9 +118,6 @@ export default function GuidedTour({ run, onComplete }: GuidedTourProps) {
                     backgroundColor: "#f6fafd",
                     borderColor: "#d21919",
                 },
-                // options: {
-                //     overlay: { pointerEvents: 'none' },
-                // },
             }}
             locale={{
                 back: "Back",

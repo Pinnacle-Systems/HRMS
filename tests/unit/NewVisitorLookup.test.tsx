@@ -2,9 +2,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import NewVisitorDialog from "../../src/pages/visitors/NewVisitorDialog";
 import { UIProvider } from "../../src/context/Snackbar";
-import type { VisitorRecord } from "../../src/pages/visitor-management/visitorData";
-import NewVisitorDialog from "../../src/pages/visitor-management/NewVisitorDialog";
+import type { VisitorRecord } from "../../src/pages/visitors/visitorData";
 
 const lookupByMobile = vi.fn();
 vi.mock("../../src/services/modules/visitors", () => ({
@@ -165,5 +165,3 @@ describe("New Visitor – mobile lookup", () => {
     expect(lookupByMobile).toHaveBeenCalledTimes(1);
   });
 });
-
-

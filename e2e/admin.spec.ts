@@ -20,16 +20,19 @@ test.describe("mocked admin flow", () => {
             netPayroll: 1250000,
             pendingApprovals: 3,
             totalCost: 1850000,
+
             processingStatus: [
               { label: "Submitted", count: 5 },
               { label: "Processing", count: 2 },
               { label: "Approved", count: 8 },
               { label: "Failed", count: 1 },
             ],
+
             upcomingPayrolls: [
               { period: "Feb 2026", status: "pending" },
               { period: "Mar 2026", status: "scheduled" },
             ],
+
             recentActivities: [
               {
                 text: "Payroll processed for January",
@@ -38,17 +41,38 @@ test.describe("mocked admin flow", () => {
                 type: "processed",
               },
             ],
+
             departmentWiseData: [
-              { department: "Engineering", total: 450000 },
-              { department: "Sales", total: 320000 },
+              {
+                department: "Engineering",
+                total: 450000,
+              },
+              {
+                department: "Sales",
+                total: 320000,
+              },
             ],
+
             deductionComposition: [
-              { name: "Tax", value: 150000 },
-              { name: "Insurance", value: 45000 },
+              {
+                name: "Tax",
+                value: 150000,
+              },
+              {
+                name: "Insurance",
+                value: 45000,
+              },
             ],
+
             monthlyTrend: [
-              { month: "Jan", amount: 1200000 },
-              { month: "Feb", amount: 1250000 },
+              {
+                month: "Jan",
+                amount: 1200000,
+              },
+              {
+                month: "Feb",
+                amount: 1250000,
+              },
             ],
           },
         }),
@@ -61,13 +85,11 @@ test.describe("mocked admin flow", () => {
 
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
 
-    // The dashboard renders a time-of-day greeting ("Good Afternoon, admin").
-    // Match it case-insensitively; fall back to legacy "Welcome back" copy.
     await expect(
-      page
-        .getByText(/(Good (Morning|Afternoon|Evening|Night),|Welcome back)/i)
-        .first(),
-    ).toBeVisible({ timeout: 10000 });
+      page.getByText("Welcome back, Admin!", {
+        exact: true,
+      }),
+    ).toBeVisible();
   });
 
   test("admin can open primary workspaces", async ({ page }) => {
@@ -83,17 +105,20 @@ test.describe("mocked admin flow", () => {
     // --------------------------------------------------
     await page.getByLabel("open drawer").click();
 
-    // Scope to the sidebar so the heading inside <main>
-    // ("Employees") doesn't collide with the nav entry.
     await page
-      .getByTestId("sidebar-navigation")
-      .getByRole("button", { name: "Employees", exact: true })
+      .getByText("Employees", {
+        exact: true,
+      })
       .click();
 
     await expect(page).toHaveURL(/\/employees$/);
 
     await expect(
-      page.getByText("Employee Management", { exact: true }).first(),
+      page
+        .getByText("Employee Management", {
+          exact: true,
+        })
+        .first(),
     ).toBeVisible();
 
     // --------------------------------------------------
@@ -117,31 +142,42 @@ test.describe("mocked admin flow", () => {
     // Leave
     // --------------------------------------------------
     await page
-      .getByTestId("sidebar-navigation")
-      .getByRole("button", { name: "Leave", exact: true })
+      .getByText("Leave", {
+        exact: true,
+      })
       .click();
 
     if (roles.includes("ADMIN")) {
       await page
-        .getByText("Manager Approvals", { exact: true })
-        .first()
+        .getByText("Manager Approvals", {
+          exact: true,
+        })
         .click();
 
       await expect(page).toHaveURL(/\/leaves\/approvals$/);
 
       await expect(
-        page.getByText("Leave Approval Inbox", { exact: true }).first(),
+        page
+          .getByText("Leave Approval Inbox", {
+            exact: true,
+          })
+          .first(),
       ).toBeVisible();
     } else {
       await page
-        .getByText("My Dashboard", { exact: true })
-        .first()
+        .getByText("My Dashboard", {
+          exact: true,
+        })
         .click();
 
       await expect(page).toHaveURL(/\/leaves\/my-dashboard$/);
 
       await expect(
-        page.getByText("My Leave", { exact: true }).first(),
+        page
+          .getByText("My Leave", {
+            exact: true,
+          })
+          .first(),
       ).toBeVisible();
     }
 
@@ -149,21 +185,16 @@ test.describe("mocked admin flow", () => {
     // Payroll
     // --------------------------------------------------
     await page
-      .getByTestId("sidebar-navigation")
-      .getByRole("button", { name: "Payroll", exact: true })
+      .getByRole("button", {
+        name: "Payroll",
+      })
       .click();
 
-    // const payrollOperations = page.getByRole("button", {
-    //   name: "PAYROLL OPERATIONS",
-    // });
-
-    // await expect(payrollOperations).toBeVisible();
-
-    const payrollProcessing = page.getByRole("button", {
-      name: "PAYROLL PROCESSING",
+    const payrollOperations = page.getByRole("button", {
+      name: "PAYROLL OPERATIONS",
     });
 
-    await expect(payrollProcessing).toBeVisible();
+    await expect(payrollOperations).toBeVisible();
 
     const dashboardButton = page.getByRole("button", {
       name: "Dashboard",
@@ -179,8 +210,14 @@ test.describe("mocked admin flow", () => {
     await expect(page).toHaveURL(/\/payroll$/);
 
     await expect(
-      page.getByText("Payroll Dashboard", { exact: true }).first(),
-    ).toBeVisible({ timeout: 15000 });
+      page
+        .getByText("Payroll Dashboard", {
+          exact: true,
+        })
+        .first(),
+    ).toBeVisible({
+      timeout: 15000,
+    });
 
     await expect(page.locator("body")).toContainText(/Payroll|Dashboard/i);
 
@@ -188,8 +225,9 @@ test.describe("mocked admin flow", () => {
     // Settings
     // --------------------------------------------------
     await page
-      .getByTestId("sidebar-navigation")
-      .getByRole("button", { name: "Settings", exact: true })
+      .getByText("Settings", {
+        exact: true,
+      })
       .click();
 
     await expect(page).toHaveURL(/\/settings/);
@@ -199,14 +237,22 @@ test.describe("mocked admin flow", () => {
       name: "Unable to determine access",
     });
 
-    await expect(accessDenied).not.toBeVisible({ timeout: 5000 });
+    await expect(accessDenied).not.toBeVisible({
+      timeout: 5000,
+    });
 
     // --------------------------------------------------
     // Company Settings
     // --------------------------------------------------
     await expect(
-      page.getByText("Company Settings", { exact: true }).first(),
-    ).toBeVisible({ timeout: 10000 });
+      page
+        .getByText("Company Settings", {
+          exact: true,
+        })
+        .first(),
+    ).toBeVisible({
+      timeout: 10000,
+    });
   });
 
   test("logout clears the session and returns to login", async ({ page }) => {
@@ -214,12 +260,18 @@ test.describe("mocked admin flow", () => {
 
     await page.getByLabel("Account").click();
 
-    await page.getByRole("menuitem", { name: "Logout" }).click();
+    await page
+      .getByRole("menuitem", {
+        name: "Logout",
+      })
+      .click();
 
     await expect(page).toHaveURL(/\/login$/);
 
     await expect(
-      page.getByRole("button", { name: "Sign in" }),
+      page.getByRole("button", {
+        name: "Sign in",
+      }),
     ).toBeVisible();
 
     await expect(

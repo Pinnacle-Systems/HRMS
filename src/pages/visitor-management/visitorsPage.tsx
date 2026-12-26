@@ -1,9 +1,8 @@
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Avatar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, Paper, Stack, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, Tooltip, Typography,
+  Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
+  IconButton, Menu, MenuItem, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, TextField, Tooltip, Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
@@ -11,13 +10,26 @@ import QrCode2Icon from "@mui/icons-material/QrCode2";
 import LogoutIcon from "@mui/icons-material/Logout";
 import DirectionsCarFilledOutlinedIcon from "@mui/icons-material/DirectionsCarFilledOutlined";
 import DownloadIcon from "@mui/icons-material/Download";
+import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
+import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
 import CameraAltOutlinedIcon from "@mui/icons-material/CameraAltOutlined";
 import ApartmentOutlinedIcon from "@mui/icons-material/ApartmentOutlined";
 import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined";
+import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
+import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";
+import ExitToAppOutlinedIcon from "@mui/icons-material/ExitToAppOutlined";
+import TodayOutlinedIcon from "@mui/icons-material/TodayOutlined";
+import dayjs from "dayjs";
+import * as XLSX from "xlsx";
 
 import { useUI } from "../../context/Snackbar";
+import { GlobalPagination } from "../../components/GlobalPagination";
+import FilterPopup from "../../components/FilterPopup";
+import type { FilterConfig, FilterField, FilterRule } from "../../types/filter";
+import { operatorLabels } from "../../types/filterOperators";
 import { getRowColor } from "../const";
 import NewVisitorDialog from "./NewVisitorDialog";
+import { RESUME_CHECK_IN_KEY } from "../../utils/httpsHandoff";
 import { QrImage, useQrDataUrl } from "./VisitorQr";
 import {
   downloadDataUrl, formatElapsed, formatIstDate,
@@ -25,9 +37,116 @@ import {
 } from "./visitorData";
 import { visitorService } from "../../services/modules/visitors";
 
-const PAGE_SIZE = 15;
+type StatusView = "inside" | "checkedOut" | "all";
 
 const STATUS_STYLE = { bg: "#fef3c7", fg: "#92400e" }; // "Pending"
+const IST = "Asia/Kolkata";
+
+/** Returns "YYYY-MM-DD" in IST for comparing calendar days accurately. */
+function toIstDateKey(iso: string | number | Date): string {
+  const date = iso instanceof Date ? iso : new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: IST,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${pick("year")}-${pick("month")}-${pick("day")}`;
+}
+
+function getFilterFieldValue(record: VisitorRecord, fieldId: string): unknown {
+  switch (fieldId) {
+    case "company":
+      return record.company || "";
+    case "employeeName":
+      return record.employeeName || "";
+    case "department":
+      return record.department || "";
+    case "purpose":
+      return record.purpose || "";
+    case "hasVehicle":
+      return record.hasVehicle;
+    case "staffStatus":
+      return record.staffStatus || "";
+    case "gateStatus":
+      return record.gateStatus || "";
+    case "checkedInDate":
+      return toIstDateKey(record.checkedInAt);
+    default:
+      return "";
+  }
+}
+
+function matchesRule(record: VisitorRecord, rule: FilterRule): boolean {
+  const raw = getFilterFieldValue(record, rule.field);
+  const valStr = String(raw ?? "").trim().toLowerCase();
+  const targetStr = String(rule.value ?? "").trim().toLowerCase();
+
+  switch (rule.operator) {
+    case "isEmpty":
+    case "isNull":
+      return valStr === "";
+    case "isNotEmpty":
+    case "isNotNull":
+      return valStr !== "";
+    case "true":
+    case "yes":
+      return Boolean(raw) === true;
+    case "false":
+    case "no":
+      return Boolean(raw) === false;
+    case "equals": {
+      if (rule.field === "checkedInDate" && rule.value) {
+        return valStr === dayjs(rule.value).format("YYYY-MM-DD");
+      }
+      return valStr === targetStr;
+    }
+    case "notEquals": {
+      if (rule.field === "checkedInDate" && rule.value) {
+        return valStr !== dayjs(rule.value).format("YYYY-MM-DD");
+      }
+      return valStr !== targetStr;
+    }
+    case "contains":
+      return valStr.includes(targetStr);
+    case "notContains":
+      return !valStr.includes(targetStr);
+    case "startsWith":
+      return valStr.startsWith(targetStr);
+    case "endsWith":
+      return valStr.endsWith(targetStr);
+    case "before":
+    case "lessThan":
+      return rule.value ? valStr < dayjs(rule.value).format("YYYY-MM-DD") : true;
+    case "after":
+    case "greaterThan":
+      return rule.value ? valStr > dayjs(rule.value).format("YYYY-MM-DD") : true;
+    case "onOrBefore":
+    case "lessThanOrEqual":
+      return rule.value ? valStr <= dayjs(rule.value).format("YYYY-MM-DD") : true;
+    case "onOrAfter":
+    case "greaterThanOrEqual":
+      return rule.value ? valStr >= dayjs(rule.value).format("YYYY-MM-DD") : true;
+    case "between": {
+      if (!rule.value || !rule.value2) return true;
+      const start = dayjs(rule.value).format("YYYY-MM-DD");
+      const end = dayjs(rule.value2).format("YYYY-MM-DD");
+      return valStr >= start && valStr <= end;
+    }
+    case "in":
+      return Array.isArray(rule.value)
+        ? rule.value.map((v) => String(v).toLowerCase()).includes(valStr)
+        : valStr === targetStr;
+    case "notIn":
+      return Array.isArray(rule.value)
+        ? !rule.value.map((v) => String(v).toLowerCase()).includes(valStr)
+        : valStr !== targetStr;
+    default:
+      return true;
+  }
+}
 
 export default function VisitorsPage() {
   const { showSnackbar } = useUI();
@@ -36,9 +155,20 @@ export default function VisitorsPage() {
   const [rows, setRows] = useState<VisitorRecord[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [page, setPage] = useState(1);
-  // "Go to Visitors Inside" shows only visitors who have not checked out yet.
-  const [insideOnly, setInsideOnly] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  const [limit, setLimit] = useState(20);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusView, setStatusView] = useState<StatusView>("all");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [activeFilters, setActiveFilters] = useState<FilterConfig | null>(null);
+  const [exportAnchorEl, setExportAnchorEl] = useState<null | HTMLElement>(null);
+
+  // Set when arriving from the check-in's "secure (https) address" link.
+  const [resumeId, setResumeId] = useState(
+    () => sessionStorage.getItem(RESUME_CHECK_IN_KEY) ?? undefined,
+  );
+  const [addOpen, setAddOpen] = useState(() => Boolean(resumeId));
+  useEffect(() => sessionStorage.removeItem(RESUME_CHECK_IN_KEY), []);
+  if (!addOpen && resumeId) setResumeId(undefined); // resume only once
   const [qrFor, setQrFor] = useState<VisitorRecord | null>(null);
   const [photoFor, setPhotoFor] = useState<VisitorRecord | null>(null);
   // Re-render periodically so "Elapsed" keeps counting for visitors inside.
@@ -73,22 +203,132 @@ export default function VisitorsPage() {
     void reload();
   }, [reload]);
 
-  // Newest check-in first.
-  const sorted = useMemo(
-    () =>
-      rows
-        .filter((r) => !insideOnly || !r.checkedOutAt)
-        .sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt)),
-    [rows, insideOnly],
-  );
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pageRows = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const filterFields = useMemo<FilterField[]>(() => {
+    const unique = (vals: string[]) =>
+      [...new Set(vals.filter(Boolean))].sort().map((v) => ({ label: v, value: v }));
+    return [
+      { id: "company", label: "Company", type: "text", placeholder: "Company name" },
+      { id: "employeeName", label: "Person to Meet", type: "text", placeholder: "Employee name" },
+      { id: "department", label: "Department", type: "select", options: unique(rows.map((r) => r.department)) },
+      { id: "purpose", label: "Purpose", type: "text", placeholder: "Visit purpose" },
+      { id: "hasVehicle", label: "Vehicle Coming", type: "boolean" },
+      { id: "staffStatus", label: "Staff Status", type: "select", options: unique(rows.map((r) => r.staffStatus)) },
+      { id: "gateStatus", label: "Gate Status", type: "select", options: unique(rows.map((r) => r.gateStatus)) },
+      { id: "checkedInDate", label: "Entered Date", type: "date" },
+    ];
+  }, [rows]);
 
-  const stats = useMemo(
-    () => ({ total: rows.length, inside: rows.filter((r) => !r.checkedOutAt).length }),
-    [rows],
-  );
+  // Apply status toggle, search query, and advanced filters, newest check-in first.
+  const sorted = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return rows
+      .filter((r) => {
+        if (statusView === "inside" && r.checkedOutAt) return false;
+        if (statusView === "checkedOut" && !r.checkedOutAt) return false;
+        if (q) {
+          const matchesSearch =
+            r.name.toLowerCase().includes(q) ||
+            r.visitorId.toLowerCase().includes(q) ||
+            r.mobile.toLowerCase().includes(q) ||
+            r.company.toLowerCase().includes(q) ||
+            r.employeeName.toLowerCase().includes(q) ||
+            r.purpose.toLowerCase().includes(q) ||
+            r.vehicleNumber.toLowerCase().includes(q);
+          if (!matchesSearch) return false;
+        }
+        if (activeFilters && activeFilters.rules.length > 0) {
+          const results = activeFilters.rules.map((rule) => matchesRule(r, rule));
+          const pass =
+            activeFilters.condition === "OR"
+              ? results.some(Boolean)
+              : results.every(Boolean);
+          if (!pass) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt));
+  }, [rows, statusView, searchTerm, activeFilters]);
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / limit));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = sorted.slice((safePage - 1) * limit, safePage * limit);
+
+  const todayKey = toIstDateKey(now);
+  const stats = useMemo(() => {
+    const total = rows.length;
+    const inside = rows.filter((r) => !r.checkedOutAt).length;
+    const checkedOut = rows.filter((r) => Boolean(r.checkedOutAt)).length;
+    const today = rows.filter((r) => toIstDateKey(r.checkedInAt) === todayKey).length;
+    return {
+      total,
+      inside,
+      checkedOut,
+      today,
+      insideRate: total ? Math.round((inside / total) * 100) : 0,
+    };
+  }, [rows, todayKey]);
+
+  const summaryCards = [
+    {
+      label: "Total Visitors",
+      value: stats.total,
+      detail: `${pageRows.length} shown on this page`,
+      icon: <GroupsOutlinedIcon />,
+      tone: "text-blue-700 bg-blue-50",
+      bar: "bg-blue-600",
+      onClick: () => {
+        setStatusView("all");
+        setActiveFilters(null);
+        setPage(1);
+      },
+    },
+    {
+      label: "Inside Visitors",
+      value: stats.inside,
+      detail: `${stats.insideRate}% of total visitors`,
+      icon: <HowToRegOutlinedIcon />,
+      tone: "text-emerald-700 bg-emerald-50",
+      bar: "bg-emerald-500",
+      onClick: () => {
+        setStatusView("inside");
+        setPage(1);
+      },
+    },
+    {
+      label: "Checked Out Visitors",
+      value: stats.checkedOut,
+      detail: statusView !== "inside" ? "Included in this view" : "Select Checked Out to view",
+      icon: <ExitToAppOutlinedIcon />,
+      tone: "text-rose-700 bg-rose-50",
+      bar: "bg-rose-500",
+      onClick: () => {
+        setStatusView("checkedOut");
+        setPage(1);
+      },
+    },
+    {
+      label: "Today's Visitors",
+      value: stats.today,
+      detail: `Checked in on ${formatIstDate(new Date(now).toISOString())}`,
+      icon: <TodayOutlinedIcon />,
+      tone: "text-indigo-700 bg-indigo-50",
+      bar: "bg-indigo-500",
+      onClick: () => {
+        setActiveFilters({
+          condition: "AND",
+          rules: [
+            {
+              id: "today-rule",
+              field: "checkedInDate",
+              operator: "equals",
+              value: todayKey,
+            },
+          ],
+        });
+        setPage(1);
+      },
+    },
+  ];
 
   // Check-out must be saved on the server; until that endpoint is wired up, don't pretend to save it.
   const handleCheckOut = (record: VisitorRecord) => {
@@ -98,64 +338,297 @@ export default function VisitorsPage() {
     );
   };
 
+  // ---------- Filters ----------
+  const handleApplyFilters = (filters: FilterConfig) => {
+    setActiveFilters(filters.rules.length > 0 ? filters : null);
+    setPage(1);
+  };
+
+  const removeFilter = (ruleId: string) => {
+    if (!activeFilters) return;
+    const remaining = activeFilters.rules.filter((rule) => rule.id !== ruleId);
+    setActiveFilters(remaining.length > 0 ? { ...activeFilters, rules: remaining } : null);
+    setPage(1);
+  };
+
+  const clearAllFilters = () => {
+    setActiveFilters(null);
+    setPage(1);
+  };
+
+  const activeFilterCount = activeFilters?.rules.length ?? 0;
+
+  // ---------- Export ----------
+  const handleExport = (format: "csv" | "xlsx") => {
+    setExportAnchorEl(null);
+    if (sorted.length === 0) {
+      showSnackbar("No visitors to export", "info");
+      return;
+    }
+
+    const exportRows = sorted.map((r, i) => ({
+      "S.No": i + 1,
+      "Visitor Name": r.name,
+      "Visitor ID": r.visitorId,
+      "Mobile No": r.mobile,
+      Company: r.company || "",
+      "Person to Meet": r.employeeName
+        ? r.department
+          ? `${r.employeeName} (${r.department})`
+          : r.employeeName
+        : "N/A",
+      Purpose: r.purpose,
+      "Vehicle No": r.hasVehicle ? r.vehicleNumber : "",
+      "Checked In (IST)": formatIstDateTime(r.checkedInAt),
+      "Entered Date": formatIstDate(r.checkedInAt),
+      Elapsed: formatElapsed(r.checkedInAt, r.checkedOutAt ? new Date(r.checkedOutAt).getTime() : now),
+      "Staff Status": r.staffStatus,
+      "Gate Status": r.gateStatus,
+      "Checked Out (IST)": r.checkedOutAt ? formatIstDateTime(r.checkedOutAt) : "",
+    }));
+
+    const stamp = toIstDateKey(new Date());
+    const worksheet = XLSX.utils.json_to_sheet(exportRows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Visitors");
+
+    if (format === "csv") {
+      XLSX.writeFile(workbook, `visitors-${stamp}.csv`, { bookType: "csv" });
+      showSnackbar("Visitors exported as CSV", "success");
+    } else {
+      XLSX.writeFile(workbook, `visitors-${stamp}.xlsx`, { bookType: "xlsx" });
+      showSnackbar("Visitors exported as Excel", "success");
+    }
+  };
+
   return (
-    <Box className="p-1.5">
-      <div className="mb-4">
-        <div className="!font-bold !text-gray-800 text-[12px]">Visitors</div>
-        <div className="text-gray-500 text-[12px]">
-          Register visitors at the gate, issue access passes and track who is inside.
+    <Box>
+      {/* Page Header */}
+      <div className="flex justify-between items-center mb-4">
+        <div>
+          <div className="font-semibold text-gray-800">Security</div>
+          <div className="text-gray-500 text-[12px]">
+            Register visitors at the gate, issue access passes and track who is inside.
+          </div>
+        </div>
+        <div className="flex gap-3 items-center">
+          <Button
+            variant="contained"
+            startIcon={<AddIcon fontSize="small" />}
+            onClick={() => setAddOpen(true)}
+            className="!bg-primary"
+          >
+            Add Visitor
+          </Button>
         </div>
       </div>
 
-      <Paper variant="outlined" className="!rounded-md mb-1.5 px-2 py-1.5 !bg-white">
-        <div className="flex items-center justify-between gap-2">
-          <Stack direction="row" spacing={0.5}>
-            <MiniStat label="Total" value={String(stats.total)} />
-            <MiniStat label="Inside" value={String(stats.inside)} tone="green" />
-            {insideOnly && (
-              <Button
+      {/* Active Filters Display */}
+      {activeFilters && activeFilters.rules.length > 0 && (
+        <Box
+          sx={{
+            mb: 1,
+            display: "flex",
+            gap: 1,
+            alignItems: "center",
+            p: 1,
+            bgcolor: "grey.100",
+            borderRadius: 1,
+            overflow: "auto",
+          }}
+        >
+          <Typography variant="caption" color="textSecondary">
+            Filters ({activeFilters.condition}):
+          </Typography>
+          {activeFilters.rules.map((rule) => {
+            const field = filterFields.find((f) => f.id === rule.field);
+            const displayValue =
+              field?.type === "boolean"
+                ? rule.value === true || rule.value === "true" || rule.value === "yes"
+                  ? "Yes"
+                  : "No"
+                : field?.type === "date" && rule.value
+                  ? rule.operator === "between" && rule.value2
+                    ? `${dayjs(rule.value).format("DD/MM/YYYY")} - ${dayjs(rule.value2).format("DD/MM/YYYY")}`
+                    : dayjs(rule.value).format("DD/MM/YYYY")
+                  : rule.value ?? "";
+            const operatorLabel = operatorLabels[rule.operator] || rule.operator;
+            return (
+              <Chip
+                key={rule.id}
+                label={`${field?.label || rule.field} ${operatorLabel} ${displayValue}`}
+                onDelete={() => removeFilter(rule.id)}
                 size="small"
+                color="primary"
                 variant="outlined"
-                onClick={() => {
-                  setInsideOnly(false);
-                  setPage(1);
-                }}
-                className="!text-[10px] !h-[22px] !min-w-0 !px-1.5 !text-gray-800 !border-gray-200"
-              >
-                Showing visitors inside · Show all
-              </Button>
-            )}
-          </Stack>
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<AddIcon fontSize="small" />}
-            onClick={() => setAddOpen(true)}
-            className="!text-[11px] !h-7 !min-w-0 !px-2 !bg-primary"
-          >
-            New Visitor
+              />
+            );
+          })}
+          <Button size="small" onClick={clearAllFilters}>
+            Clear All
           </Button>
+        </Box>
+      )}
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3 text-[12px]">
+        {summaryCards.map((card) => (
+          <div
+            key={card.label}
+            className="relative overflow-hidden rounded-xl border border-gray-200 px-4 py-2 shadow-sm transition-shadow cursor-pointer"
+            onClick={card.onClick}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="font-medium text-gray-500 whitespace-nowrap">
+                  {card.label}
+                </div>
+                <div className="text-xl font-semibold tracking-tight text-gray-900">
+                  {card.value}
+                </div>
+              </div>
+              <div
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg ${card.tone}`}
+              >
+                {card.icon}
+              </div>
+            </div>
+            <div className="text-[10px] truncate text-gray-500" title={card.detail}>
+              {card.detail}
+            </div>
+            <div className="absolute bottom-0 left-0 h-1 w-full bg-gray-100">
+              <div
+                className={`h-full ${card.bar}`}
+                style={{
+                  width: `${stats.total ? Math.min((card.value / stats.total) * 100, 100) : 0}%`,
+                }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Search and Filter Bar */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <TextField
+          variant="outlined"
+          placeholder="Search by visitor name, visitor ID, mobile number, company..."
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setPage(1);
+          }}
+          className="min-w-[240px] flex-1"
+          sx={{ minWidth: 240 }}
+        />
+        <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-gray-300">
+          {(["inside", "checkedOut", "all"] as const).map((view) => (
+            <Button
+              key={view}
+              variant={statusView === view ? "contained" : "text"}
+              onClick={() => {
+                setStatusView(view);
+                setPage(1);
+              }}
+              className={statusView === view ? "!bg-primary !text-white" : "!text-gray-600"}
+              sx={{
+                borderRadius: 0,
+                minWidth: view === "checkedOut" ? 96 : 68,
+                textTransform: "capitalize",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {view === "inside" ? "Inside" : view === "checkedOut" ? "Checked Out" : "All"}
+            </Button>
+          ))}
         </div>
-      </Paper>
+        <Button
+          variant="outlined"
+          startIcon={<FilterAltOutlinedIcon />}
+          onClick={() => setFilterOpen(true)}
+          sx={{ position: "relative", flexShrink: 0 }}
+        >
+          <div>Filters</div>
+          {activeFilterCount > 0 && (
+            <div className="bg-blue-700 text-white font-bold ml-2 rounded-full px-1.5 min-w-[20px] h-5 flex items-center justify-center text-[11px]">
+              {activeFilterCount}
+            </div>
+          )}
+        </Button>
+
+        <Button
+          variant="outlined"
+          startIcon={<DownloadOutlinedIcon />}
+          onClick={(e) => setExportAnchorEl(e.currentTarget)}
+          sx={{ flexShrink: 0 }}
+        >
+          Export
+        </Button>
+
+        <Menu
+          anchorEl={exportAnchorEl}
+          open={Boolean(exportAnchorEl)}
+          onClose={() => setExportAnchorEl(null)}
+        >
+          <MenuItem className="!text-[12px]" onClick={() => handleExport("csv")}>
+            Export as CSV
+          </MenuItem>
+          <MenuItem className="!text-[12px]" onClick={() => handleExport("xlsx")}>
+            Export as Excel
+          </MenuItem>
+        </Menu>
+      </div>
 
       {/* Horizontal scroll stays inside the table container only */}
       <TableContainer
         className="!rounded-md !border !border-gray-200"
-        sx={{ maxHeight: "calc(100vh - 220px)", overflowX: "auto", maxWidth: "100%" }}
+        sx={{
+          maxHeight: activeFilterCount > 0 ? "calc(100vh - 380px)" : "calc(100vh - 335px)",
+          overflowX: "auto",
+          maxWidth: "100%",
+        }}
       >
-        <Table size="small" stickyHeader sx={{ minWidth: 1500 }}>
+        <Table
+          size="small"
+          stickyHeader
+          sx={{
+            minWidth: 1050,
+            "& .MuiTableCell-head": {
+              padding: "10px 8px !important",
+            },
+            "& .MuiTableCell-body": {
+              padding: "4px 8px !important",
+            },
+          }}
+        >
           <TableHead>
             <TableRow>
+              <TableCell
+                align="center"
+                className="!font-bold !whitespace-nowrap"
+                sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
+              >
+                S.No
+              </TableCell>
+              <TableCell className="!font-bold !whitespace-nowrap">Visitor & Ref</TableCell>
+              <TableCell className="!font-bold !whitespace-nowrap">Visitor ID</TableCell>
+              <TableCell className="!font-bold !whitespace-nowrap">Mobile No</TableCell>
+              <TableCell
+                align="center"
+                className="!font-bold !whitespace-nowrap"
+                sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
+              >
+                QR
+              </TableCell>
               {[
-                "S.No", "Visitor & Ref", "Visitor ID", "Mobile No", "QR Code", "Company",
-                "Person to Meet", "Purpose & Vehicle", "Checked In (IST)", "Entered Date",
+                "Company", "Person to Meet", "Purpose & Vehicle", "Checked In (IST)",
                 "Elapsed", "Staff Status", "Gate Status",
               ].map((h) => (
                 <TableCell key={h} className="!font-bold !whitespace-nowrap">
                   {h}
                 </TableCell>
               ))}
-              <TableCell align="center" className="!font-bold !whitespace-nowrap" sx={{ width: 80 }}>
+              <TableCell align="center" className="!font-bold !whitespace-nowrap" sx={{ width: 64 }}>
                 Action
               </TableCell>
             </TableRow>
@@ -163,7 +636,7 @@ export default function VisitorsPage() {
           <TableBody>
             {pageRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={14} align="center" className="!py-8">
+                <TableCell colSpan={13} align="center" className="!py-8">
                   <Typography className="!text-[12px] !text-gray-500 py-6">
                     {loadError ? "Could not load visitors" : "No visitors found"}
                   </Typography>
@@ -172,8 +645,12 @@ export default function VisitorsPage() {
             ) : (
               pageRows.map((r, i) => (
                 <TableRow key={r.id} sx={getRowColor(i)}>
-                  <TableCell className="!text-[11px] !text-gray-600">
-                    {(safePage - 1) * PAGE_SIZE + i + 1}
+                  <TableCell
+                    align="center"
+                    className="!text-[11px] !text-gray-600"
+                    sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
+                  >
+                    {(safePage - 1) * limit + i + 1}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1.5">
@@ -207,7 +684,10 @@ export default function VisitorsPage() {
                   </TableCell>
                   <TableCell className="!text-[11px] !text-gray-700 !whitespace-nowrap">{r.visitorId}</TableCell>
                   <TableCell className="!text-[11px] !text-gray-600">{r.mobile}</TableCell>
-                  <TableCell>
+                  <TableCell
+                    align="center"
+                    sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
+                  >
                     <Tooltip title="View QR code">
                       <IconButton
                         size="small"
@@ -237,9 +717,6 @@ export default function VisitorsPage() {
                   </TableCell>
                   <TableCell className="!text-[11px] !text-gray-600 !whitespace-nowrap">
                     {formatIstDateTime(r.checkedInAt)}
-                  </TableCell>
-                  <TableCell className="!text-[11px] !text-gray-600 !whitespace-nowrap">
-                    {formatIstDate(r.checkedInAt)}
                   </TableCell>
                   <TableCell className="!text-[11px] !font-semibold !text-gray-800 !whitespace-nowrap">
                     {formatElapsed(r.checkedInAt, r.checkedOutAt ? new Date(r.checkedOutAt).getTime() : now)}
@@ -273,37 +750,34 @@ export default function VisitorsPage() {
         </Table>
       </TableContainer>
 
+      {/* Pagination */}
       {sorted.length > 0 && (
-        <div className="flex items-center justify-between mt-1.5 px-1">
-          <div className="text-[11px] text-gray-600">
-            Page <b>{safePage}</b> of <b>{totalPages}</b>{" "}
-            <span className="text-gray-400">({sorted.length} total)</span>
-          </div>
-          <Stack direction="row" spacing={0.5}>
-            <Button
-              size="small"
-              variant="outlined"
-              className="!text-gray-800 !border-gray-200 !text-[11px] !min-w-0"
-              disabled={safePage <= 1}
-              onClick={() => setPage(safePage - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              className="!text-gray-800 !border-gray-200 !text-[11px] !min-w-0"
-              disabled={safePage >= totalPages}
-              onClick={() => setPage(safePage + 1)}
-            >
-              Next
-            </Button>
-          </Stack>
-        </div>
+        <GlobalPagination
+          total={sorted.length}
+          page={safePage}
+          limit={limit}
+          onPageChange={(newPage) => setPage(newPage)}
+          onLimitChange={(newLimit) => {
+            setLimit(newLimit);
+            setPage(1);
+          }}
+          pageSizeOptions={[10, 20, 50, 100]}
+          showTotal={true}
+        />
       )}
+
+      <FilterPopup
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        onApply={handleApplyFilters}
+        fields={filterFields}
+        initialFilters={activeFilters || undefined}
+        title="Filter Visitors"
+      />
 
       <NewVisitorDialog
         open={addOpen}
+        resumeRecordId={resumeId}
         onClose={() => setAddOpen(false)}
         onSaved={() => {
           /* the list is refreshed from the API once registration completes */
@@ -314,7 +788,7 @@ export default function VisitorsPage() {
           setAddOpen(false);
         }}
         onViewInside={() => {
-          setInsideOnly(true);
+          setStatusView("inside");
           setPage(1);
           setAddOpen(false);
         }}
@@ -538,15 +1012,5 @@ function StatusChip({ label }: { label: string }) {
       <span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_STYLE.fg }} />
       {label}
     </span>
-  );
-}
-
-function MiniStat({ label, value, tone = "gray" }: { label: string; value: string; tone?: "gray" | "green" }) {
-  const map = { gray: "text-gray-600", green: "text-green-700" } as const;
-  return (
-    <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-gray-50 border border-gray-200">
-      <span className="text-[10px] uppercase text-gray-400 font-semibold">{label}</span>
-      <span className={`text-[12px] font-semibold tabular-nums ${map[tone]}`}>{value}</span>
-    </div>
   );
 }

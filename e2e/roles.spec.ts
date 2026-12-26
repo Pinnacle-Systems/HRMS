@@ -340,17 +340,10 @@ const protectedRoutes: ProtectedRoute[] = [
 
 /* ============================================================
  * DASHBOARD GREETING
- *
- * The dashboard renders a time-of-day greeting:
- *   "Good Afternoon, admin" / "Good Morning, hr" / etc.
- * (lowercased role name, no exclamation mark)
- *
- * We keep a permissive regex so the test does not couple to
- * the exact time of day or role casing.
  * ========================================================== */
 
 const DASHBOARD_GREETING_REGEX =
-  /Good (Morning|Afternoon|Evening|Night),/i;
+  /Welcome back, (Admin|Hr|HR|Manager|Employee|ESS)!/;
 
 /* ============================================================
  * PERMISSIONS
@@ -499,28 +492,6 @@ function getSettingsRedirectPath(
 }
 
 /* ============================================================
- * DISABLE JOYRIDE
- *
- * The guided tour (`react-joyride`) renders a full-screen
- * overlay that intercepts pointer events until the user
- * dismisses it. Seed the completion flag BEFORE the app
- * boots so the overlay never mounts.
- * ========================================================== */
-
-async function disableJoyride(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem(
-        "hrms-guided-tour-completed",
-        "true",
-      );
-    } catch {
-      /* localStorage may be unavailable on about:blank */
-    }
-  });
-}
-
-/* ============================================================
  * LOGIN
  * ========================================================== */
 
@@ -528,8 +499,6 @@ async function loginAs(
   page: Page,
   scenario: RoleScenario,
 ): Promise<void> {
-  await disableJoyride(page);
-
   const permissions = getPermissionsForRole(
     scenario.roles,
   );
@@ -554,45 +523,49 @@ async function loginAs(
 async function openNavigation(
   page: Page,
 ): Promise<void> {
-  const menuButton = page.getByRole("button", {
+ const menuButton = page.getByRole("button", {
+    name: "open drawer",
+  });
+
+  await menuButton.click();
+
+  await expect(
+    page.getByTestId("sidebar-navigation")
+  ).toBeVisible();
+
+  await expect(
+    page.getByText("Employees", { exact: true })
+  ).toBeVisible().catch(() => {});
+  const drawerButton = page.getByRole("button", {
     name: /open drawer/i,
   });
 
-  // Wait for the app shell to settle (auth bootstrap + joyride init)
-  await expect(menuButton).toBeVisible({ timeout: 10_000 });
+  const homeLink = page.getByRole("link", {
+    name: "Home",
+    exact: true,
+  });
 
-  // Only click if the drawer is actually closed. On wide viewports
-  // the permanent drawer may already be open, in which case the
-  // toggle button can be hidden/disabled.
-  if (await menuButton.isEnabled().catch(() => false)) {
-    const sidebarVisible = await page
-      .getByTestId("sidebar-navigation")
-      .isVisible()
-      .catch(() => false);
+  const homeButton = page.getByRole("button", {
+    name: "Home",
+    exact: true,
+  });
 
-    if (!sidebarVisible) {
-      await menuButton.click();
-    }
+  const hasVisibleHome =
+    (await homeLink.isVisible().catch(() => false)) ||
+    (await homeButton.isVisible().catch(() => false));
+
+  if (
+    !hasVisibleHome &&
+    (await drawerButton.isVisible().catch(() => false))
+  ) {
+    await drawerButton.click();
   }
 
   await expect(
-    page.getByTestId("sidebar-navigation"),
-  ).toBeVisible({ timeout: 10_000 });
-
-  // Home entry is a stable anchor — it is present for every role
-  // that reaches this point. Use role-based locators (not text)
-  // to avoid strict-mode collisions with page headings.
-  const homeLink = page
-    .getByTestId("sidebar-navigation")
-    .getByRole("link", { name: "Home", exact: true });
-
-  const homeButton = page
-    .getByTestId("sidebar-navigation")
-    .getByRole("button", { name: "Home", exact: true });
-
-  await expect(
     homeLink.or(homeButton).first(),
-  ).toBeVisible({ timeout: 5_000 });
+  ).toBeVisible({
+    timeout: 5000,
+  });
 }
 
 /* ============================================================
@@ -637,7 +610,7 @@ async function waitForDashboard(
     await expect(page).toHaveURL(
       expectedDashboard,
       {
-        timeout: 10_000,
+        timeout: 10000,
       },
     );
   } catch {
@@ -669,8 +642,8 @@ async function expectRouteContent(
 
   if (route.path === "/payroll") {
     await expect(
-      page.getByText("Payroll Dashboard", { exact: true }).first(),
-    ).toBeVisible({ timeout: 15_000 });
+      page.getByText("Payroll Dashboard", { exact: true }),
+    ).toBeVisible({ timeout: 15000 });
     return;
   }
 
@@ -688,7 +661,7 @@ async function expectRouteContent(
         exact: true,
       }).first(),
     ).toBeVisible({
-      timeout: 15_000,
+      timeout: 15000,
     });
 
     return;
@@ -703,7 +676,7 @@ async function expectRouteContent(
       exact: false,
     }).first(),
   ).toBeVisible({
-    timeout: 15_000,
+    timeout: 15000,
   });
 }
 
@@ -743,9 +716,9 @@ test.describe(
               {
                 exact: true,
               },
-            ).first(),
+            ),
           ).toBeVisible({
-            timeout: 10_000,
+            timeout: 10000,
           });
 
           await openNavigation(page);
@@ -832,7 +805,7 @@ test.describe(
                   name: "Unable to determine access",
                 }),
               ).toBeVisible({
-                timeout: 10_000,
+                timeout: 10000,
               });
 
               return;
@@ -862,7 +835,7 @@ test.describe(
                 `${escapedPath}$`,
               ),
               {
-                timeout: 15_000,
+                timeout: 15000,
               },
             );
 
@@ -875,16 +848,17 @@ test.describe(
                 "/dashboard",
               )
             ) {
-              // The dashboard renders a time-of-day greeting,
-              // e.g. "Good Afternoon, admin". Assert on that
-              // (case-insensitive) instead of the legacy
-              // "Welcome back, Admin!" copy.
+              const dashboardGreeting =
+                route.path === "/employee/dashboard"
+                  ? /Good (Morning|Afternoon|Evening|Night),/
+                  : DASHBOARD_GREETING_REGEX;
+
               await expect(
-                page
-                  .getByText(DASHBOARD_GREETING_REGEX)
-                  .first(),
+                page.getByText(
+                  dashboardGreeting,
+                ).first(),
               ).toBeVisible({
-                timeout: 20_000,
+                timeout: 20000,
               });
 
               return;

@@ -122,7 +122,12 @@ const IncrementLetter = lazy(() => import("../pages/payroll/operations/Increment
 const RevisionTemplates = lazy(() => import("../pages/payroll/configuration/RevisionTemplates.tsx"));
 const SalaryHistory = lazy(() => import("../pages/payroll/advanced-feature/SalaryHistory.tsx"));
 const ComplianceShell = lazy(() => import("../pages/compliance/ComplianceShell.tsx"));
-// const InsuranceManagement = lazy(() => import("../pages/modules/InsuranceManagement.tsx"));
+const InsuranceDashboardPage = lazy(() => import("../pages/insurance/InsuranceDashboardPage.tsx"));
+const InsuranceListPage = lazy(() => import("../pages/insurance/InsuranceListPage.tsx"));
+const InsuranceFormPage = lazy(() => import("../pages/insurance/InsuranceFormPage.tsx"));
+const InsurancePlaceholderPage = lazy(() => import("../pages/insurance/InsurancePlaceholderPage.tsx"));
+const VehicleMasterPage = lazy(() => import("../pages/insurance/vehicle-master/VehicleMasterPage.tsx"));
+const VehicleMasterRedirect = lazy(() => import("../pages/insurance/VehicleMasterRedirect.tsx"));
 // const FuelTokenSystem = lazy(() => import("../pages/modules/FuelTokenSystem.tsx"));
 // const GatePass = lazy(() => import("../pages/modules/GatePass.tsx"));
 // const Canteen = lazy(() => import("../pages/modules/Canteen.tsx"));
@@ -578,12 +583,96 @@ const routeConfigs: RouteConfig[] = [
   },
 
   // ===================== EXTRA MODULES =====================
-  // {
-  //   path: "insurance",
-  //   element: <InsuranceManagement />,
-  //   allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
-  //   requiresWorkspace: true,
-  // },
+  {
+    path: "insurance",
+    element: <InsuranceDashboardPage />,
+    allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/insurance",
+    element: <InsuranceListPage />,
+    allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/add",
+    element: <InsuranceFormPage />,
+    allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/edit/:id",
+    element: <InsuranceFormPage />,
+    allowedRoles: ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ESS"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/vehicle-master",
+    element: <VehicleMasterPage />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/transaction",
+    element: <InsurancePlaceholderPage title="Transaction" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/vehicle-type",
+    element: <VehicleMasterRedirect master="vehicleType" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/vehicle-category",
+    element: <VehicleMasterRedirect master="vehicleCategory" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/fuel-type",
+    element: <VehicleMasterRedirect master="fuelType" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/vehicle-ownership-type",
+    element: <VehicleMasterRedirect master="ownershipType" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/owner-type",
+    element: <VehicleMasterRedirect master="ownerType" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/insurance-type",
+    element: <VehicleMasterRedirect master="insuranceType" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/machine-master",
+    element: <InsurancePlaceholderPage title="Machine Master" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/building-master",
+    element: <InsurancePlaceholderPage title="Building Master" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/insurance-configuration",
+    element: <InsurancePlaceholderPage title="Insurance Page" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
   // {
   //   path: "fuel-tokens",
   //   element: <FuelTokenSystem />,
