@@ -1,220 +1,202 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import * as authApi from "../../auth/authApi";
 import { useAuth } from "../../auth/authContext";
 import { redirectAfterAuth } from "../../auth/authMapper";
-import { buildLoginRequest } from "../../auth/authApi";
 import type { TenantInfo } from "../../auth/authTypes";
 
-type TenantLocationState = {
+interface TenantSelectLocationState {
   tenants?: TenantInfo[];
   email?: string;
-  sessionToken?: string;
   loginId?: string;
   password?: string;
   mobileNumber?: string;
   mobileOtp?: string;
+  sessionToken?: string;
   isMobileLogin?: boolean;
-};
+}
 
 export default function TenantSelectPage() {
-  const location = useLocation();
   const navigate = useNavigate();
-  const { login } = useAuth();
-  const state = (location.state || {}) as TenantLocationState;
-  const tenants = state.tenants || [];
-  const email = state.email || "";
-  const loginId = state.loginId || email;
-  const password = state.password || "";
-  const mobileNumber = state.mobileNumber || "";
-  const mobileOtp = state.mobileOtp || "";
-  const isMobileLogin = state.isMobileLogin || false;
+  const location = useLocation();
+  const { setSessionCall } = useAuth();
 
-  const [selectedTenantId, setSelectedTenantId] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const state = (location.state ?? {}) as TenantSelectLocationState;
+  const {
+    tenants = [],
+    email = "",
+    loginId = "",
+    password = "",
+    mobileNumber = "",
+    mobileOtp = "",
+    isMobileLogin = false,
+  } = state;
 
-  // Set default tenant
+  const [selectedTenantId, setSelectedTenantId] = useState<string>(
+    tenants[0]?.id ?? "",
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
-    if (tenants.length > 0 && !selectedTenantId) {
-      setSelectedTenantId(tenants[0].id);
-    }
-  }, [tenants]);
-
-  // Validate state
-  useEffect(() => {
-    if (tenants.length === 0) {
-      setError("No companies available. Please sign in again.");
-      const timer = setTimeout(() => navigate("/login", { replace: true }), 3000);
+    if (!tenants.length) {
+      const timer = setTimeout(() => navigate("/login", { replace: true }), 1500);
       return () => clearTimeout(timer);
     }
-
-    if (!email && !mobileNumber) {
-      setError("Session expired. Please sign in again.");
-      const timer = setTimeout(() => navigate("/login", { replace: true }), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [tenants, email, mobileNumber, navigate]);
+  }, [tenants, navigate]);
 
   const handleContinue = async () => {
-    if (!selectedTenantId) {
-      setError("Please select a company.");
-      return;
-    }
-    setError("");
-    setLoading(true);
+    if (!selectedTenantId || submitting) return;
+
+    setSubmitting(true);
+    setError(null);
+
     try {
-      // Build login request with tenantId
-      const loginRequest = isMobileLogin
-        ? buildLoginRequest({
-          mobileNumber: mobileNumber,
-          mobileOtp: mobileOtp,
-          tenantId: selectedTenantId,
-        })
-        : buildLoginRequest({
-          loginId: loginId,
-          password: password,
-          tenantId: selectedTenantId,
-        });
+      // Backend requires the password (or mobileOtp for mobile flow) on the
+      // tenant-selected POST /api/auth/login. Without it the backend throws
+      // INTERNAL_ERROR ("Cannot read properties of undefined" on the password).
+      const resolvedLoginId = isMobileLogin
+        ? `+91${mobileNumber}` // matches what Login.tsx sends as mobileNumber
+        : loginId || email;
 
-      // Complete the login with the selected tenant
-      const outcome: any = await login(loginRequest);
-      switch (outcome.type) {
-        case "authenticated": {
-          if (outcome.mfaSetupRequired) {
-            navigate("/mfa-setup", {
-              replace: true,
-              state: { session: outcome.session, fromLogin: true }
-            });
-          } else {
-            // navigate(getDefaultRoute(outcome.session.user), { replace: true });
-            // navigate("/branch-fiscal-year", {
-            //   replace: true,
-            //   state: { fromLogin: true }
-            // });
-             redirectAfterAuth(outcome.session, navigate);
-          }
-          break;
-        }
+      const resolvedPassword = isMobileLogin ? mobileOtp : password;
 
-        case "mfaRequired": {
-          navigate("/mfa", {
+      const outcome = await authApi.loginWithTenant({
+        loginId: resolvedLoginId,
+        password: resolvedPassword,
+        tenantId: selectedTenantId,
+        forceLogin: true,
+      });
+
+      if (outcome.type === "authenticated") {
+        if (outcome.mfaSetupRequired) {
+          navigate("/mfa-setup", {
             replace: true,
             state: {
+              email,
               sessionToken: outcome.sessionToken,
-              mfaType: outcome.mfaType || "TOTP",
-              email: email || mobileNumber,
-              password: password
+              mfaType: outcome.mfaType,
             },
           });
-          break;
+          return;
         }
 
-        case "tenantSelection": {
-          setError("Multiple companies found. Please select a specific company.");
-          break;
-        }
+        // authApi.loginWithTenant already wrote the session to localStorage.
+        // Sync AuthProvider's React state so ProtectedRoute on
+        // /admin/dashboard sees a non-null session.
+        setSessionCall(outcome.session ?? null);
 
-        case "mustChangePassword": {
-          navigate("/reset-password", {
-            replace: true,
-            state: { email: outcome.email || email || mobileNumber },
-          });
-          break;
-        }
-
-        case "failed": {
-          setError(outcome.message || "Unable to select company. Please try again.");
-          break;
-        }
-
-        default: {
-          setError("An unexpected error occurred. Please try again.");
-        }
+        redirectAfterAuth(outcome.session ?? null, navigate);
+        return;
       }
-    } catch (err) {
-      setError("Unable to select company. Please try again.");
+
+      if (outcome.type === "mfaRequired") {
+        navigate("/mfa", {
+          replace: true,
+          state: {
+            sessionToken: outcome.sessionToken,
+            mfaType: outcome.mfaType,
+          },
+        });
+        return;
+      }
+
+      if (outcome.type === "mustChangePassword") {
+        setSessionCall(outcome.session ?? null);
+        navigate("/reset-password", {
+          replace: true,
+          state: { email: outcome.email ?? email },
+        });
+        return;
+      }
+
+      setError(outcome.message ?? "Unable to select company. Please try again.");
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Unable to select company. Please try again.",
+      );
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
+  if (!tenants.length) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
+        <div className="max-w-md w-full bg-white shadow rounded-lg p-6 text-center">
+          <h1 className="text-lg font-semibold mb-2">No companies available</h1>
+          <p className="text-sm text-gray-600 mb-4">
+            We couldn&apos;t find any companies for your account. Redirecting to
+            login…
+          </p>
+          <Link to="/login" className="text-sm text-blue-600 underline">
+            Back to login
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white rounded-sm shadow-xl p-8">
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-semibold text-gray-900">
-            Select Company
-          </h1>
-          <p className="text-sm text-gray-500 mt-2">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
+      <div className="max-w-md w-full bg-white shadow rounded-lg p-6">
+        <div className="text-center">
+          <h1 className="!text-[22px] font-semibold mb-1">Select Company</h1>
+          <p className="text-sm text-gray-600 mb-2">
             Choose the company workspace to continue signing in.
           </p>
-          {(email || mobileNumber) && (
-            <p className="text-xs text-gray-400 mt-1">
-              Signed in as: <span className="font-medium">{email || mobileNumber}</span>
+
+          {email || mobileNumber ? (
+            <p className="text-xs text-gray-500 mb-4">
+              Signing in as{" "}
+              <span className="font-medium">{email || mobileNumber}</span>
             </p>
-          )}
+          ) : null}
         </div>
 
-        {tenants.length > 0 ? (
-          <>
-            <div className="space-y-2 mb-6">
-              <label className="text-sm font-medium text-gray-700">
-                Company
-              </label>
-              <select
-                aria-label="Select company"
-                value={selectedTenantId}
-                onChange={(event) => setSelectedTenantId(event.target.value)}
-                className="w-full bg-white text-sm px-4 py-2.5 border border-gray-300 rounded-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                disabled={loading}
-              >
-                {tenants.map((tenant) => (
-                  <option key={tenant.id} value={tenant.id}>
-                    {tenant.name} {tenant.subdomain ? `(${tenant.subdomain})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {error && (
-              <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-sm px-3 py-2 mb-4">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="button"
-              disabled={!selectedTenantId || loading}
-              onClick={handleContinue}
-              className="w-full bg-primary text-white text-sm py-3 rounded-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Continuing...
-                </span>
-              ) : (
-                "Continue"
-              )}
-            </button>
-          </>
-        ) : (
-          <div className="text-center py-4">
-            <div className="text-sm text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-sm px-3 py-2">
-              {error || "No companies available"}
-            </div>
-          </div>
-        )}
-
-        <Link
-          to="/login"
-          className="block text-center text-sm text-primary hover:text-primary-dark mt-6 transition-colors"
+        <label
+          htmlFor="tenant-select"
+          className="block text-sm font-medium text-gray-700 mb-1"
         >
-          ← Back to Sign In
-        </Link>
+          Company
+        </label>
+        <select
+          id="tenant-select"
+          aria-label="Company"
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-4"
+          value={selectedTenantId}
+          onChange={(e) => setSelectedTenantId(e.target.value)}
+          disabled={submitting}
+        >
+          {tenants.map((tenant) => (
+            <option key={tenant.id} value={tenant.id}>
+              {tenant.name}
+            </option>
+          ))}
+        </select>
+
+        {error ? (
+          <p role="alert" className="text-sm text-red-600 mb-3">
+            {error}
+          </p>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={handleContinue}
+          disabled={submitting || !selectedTenantId}
+          className="w-full bg-primary text-white rounded px-4 py-2 text-sm font-medium disabled:opacity-60"
+        >
+          {submitting ? "Continuing…" : "Continue"}
+        </button>
+
+        <div className="mt-4 text-center">
+          <Link to="/login" className="text-xs text-gray-500 underline">
+            Use a different account
+          </Link>
+        </div>
       </div>
     </div>
   );

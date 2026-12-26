@@ -95,7 +95,8 @@ export default function Login() {
               email: outcome.email || email,
               sessionToken: outcome.sessionToken,
               loginId: email,
-              password: password,
+              password,
+              // sessionToken: outcome.sessionToken,
               isMobileLogin: false,
             },
           });
@@ -195,8 +196,8 @@ export default function Login() {
               tenants: outcome.tenants,
               email: outcome.email || mobileNumber,
               sessionToken: outcome.sessionToken,
-              mobileNumber: mobileNumber,
-              mobileOtp: mobileOtp,
+              mobileNumber,
+              mobileOtp,
               isMobileLogin: true,
             },
           });
