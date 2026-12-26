@@ -1,0 +1,253 @@
+import { useState } from "react";
+import {
+  Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
+  IconButton, TextField,
+} from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
+import RestartAltIcon from "@mui/icons-material/RestartAlt";
+import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
+
+import { useUI } from "../../../context/Snackbar";
+import { SectionTitle } from "../InsuranceShared";
+import { fieldGridSx } from "../fieldGridSx";
+import {
+  BASIC_SECTION, INSURANCE_SECTION, OWNER_SECTION, REGISTRATION_SECTION,
+  emptyVehicleForm, loadVehicles, nextVehicleId, recordToForm, saveVehicle, validateVehicle,
+  type VehicleField, type VehicleFormErrors, type VehicleFormValues, type VehicleRecord,
+  type VehicleSection,
+} from "./vehicleData";
+import {
+  MASTER_FIELDS, MASTER_FIELD_KEYS, isMasterField, type useVehicleMasters,
+} from "./vehicleMasters";
+
+interface Props {
+  open: boolean;
+  /** Edit mode when provided. */
+  record?: VehicleRecord;
+  masters: ReturnType<typeof useVehicleMasters>;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+/** Grows with the screen height so the tall popup is filled; 12px on short screens. */
+const VERTICAL_GAP = "clamp(12px, calc(10vh - 48px), 24px)";
+
+/** Several fields per row inside each half, so the desktop form fits without scrolling. */
+const sectionGridSx = {
+  ...fieldGridSx,
+  gridTemplateColumns: {
+    xs: "minmax(0, 1fr)",
+    md: "repeat(2, minmax(0, 1fr))",
+    lg: "repeat(3, minmax(0, 1fr))",
+  },
+  columnGap: "10px",
+  rowGap: VERTICAL_GAP,
+  "& .MuiInputBase-multiline": { minHeight: 38, paddingTop: "8px", paddingBottom: "8px" },
+};
+
+/** Mount with a fresh `key` for each opening so the form starts clean. */
+export default function VehicleFormDialog({ open, record, masters, onClose, onSaved }: Props) {
+  const { showSnackbar } = useUI();
+  const initialForm = () => (record ? recordToForm(record) : emptyVehicleForm());
+  const [form, setForm] = useState<VehicleFormValues>(initialForm);
+  const [errors, setErrors] = useState<VehicleFormErrors>({});
+  const [previewId] = useState(() => {
+    if (record) return record.vehicleId;
+    try {
+      return nextVehicleId(loadVehicles());
+    } catch {
+      return "";
+    }
+  });
+
+  const setField = (key: keyof VehicleFormValues, value: string) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+
+  const handleSave = () => {
+    try {
+      const found = validateVehicle(form, loadVehicles(), record?.id);
+      setErrors(found);
+      if (Object.keys(found).length > 0) {
+        showSnackbar("Please correct the highlighted fields", "error");
+        return;
+      }
+      // Records saved before the masters were linked have only a name.
+      const values = { ...form };
+      MASTER_FIELD_KEYS.forEach((key) => {
+        const { idKey } = MASTER_FIELDS[key];
+        values[idKey] ||= masters.options[key].find((o) => o.name === form[key])?.id ?? "";
+      });
+      saveVehicle(values, record?.id);
+      showSnackbar(record ? "Vehicle updated successfully" : "Vehicle added successfully", "success");
+      onSaved();
+    } catch (err) {
+      showSnackbar(`Could not save vehicle: ${(err as Error).message}`, "error");
+    }
+  };
+
+  const renderField = (field: VehicleField) => {
+    const { key, label, type, required } = field;
+    const common = { required, label, error: Boolean(errors[key]), helperText: errors[key] };
+
+    if (isMasterField(key)) {
+      const { idKey, label: masterName } = MASTER_FIELDS[key];
+      const { loading, failed } = masters;
+      const options = masters.options[key];
+      const match = options.find((o) => (form[idKey] ? o.id === form[idKey] : o.name === form[key]));
+      const selected = match ?? (form[key] ? { id: form[idKey], name: form[key] } : null);
+      const hint = failed
+        ? `Could not load ${masterName} master`
+        : !loading && options.length === 0
+          ? `No active items in ${masterName} master`
+          : undefined;
+      return (
+        <Autocomplete
+          key={key}
+          loading={loading}
+          // A saved value that is no longer active stays visible, but cannot be picked again.
+          options={selected && !match ? [...options, selected] : options}
+          getOptionDisabled={(o) => !options.some((x) => x.id === o.id)}
+          getOptionKey={(o) => o.id || o.name}
+          getOptionLabel={(o) => o.name}
+          isOptionEqualToValue={(o, v) => o.id === v.id && o.name === v.name}
+          value={selected}
+          onChange={(_, v) => {
+            setField(key, v?.name ?? "");
+            setField(idKey, v?.id ?? "");
+          }}
+          renderInput={(params) => (
+            <TextField {...params} {...common} helperText={errors[key] ?? hint} />
+          )}
+        />
+      );
+    }
+    if (type === "select") {
+      return (
+        <Autocomplete
+          key={key}
+          options={field.options ?? []}
+          value={form[key] || null}
+          disableClearable={key === "status"}
+          onChange={(_, v) => setField(key, v ?? "")}
+          renderInput={(params) => <TextField {...params} {...common} />}
+        />
+      );
+    }
+    if (type === "date") {
+      return (
+        <DatePicker
+          key={key}
+          label={label}
+          format="DD-MM-YYYY"
+          value={form[key] ? dayjs(form[key]) : null}
+          minDate={key === "policyExpiryDate" && form.policyStartDate ? dayjs(form.policyStartDate) : undefined}
+          onChange={(v) =>
+            setField(key, !v ? "" : dayjs(v).isValid() ? dayjs(v).format("YYYY-MM-DD") : "invalid")
+          }
+          slotProps={{
+            textField: {
+              required,
+              fullWidth: true,
+              error: Boolean(errors[key]),
+              helperText: errors[key],
+            },
+            field: { clearable: true },
+          }}
+        />
+      );
+    }
+    return (
+      <TextField
+        key={key}
+        {...common}
+        value={form[key]}
+        multiline={type === "multiline"}
+        maxRows={type === "multiline" ? 2 : undefined}
+        sx={type === "multiline" ? { gridColumn: { md: "span 2" } } : undefined}
+        onChange={(e) => setField(key, e.target.value)}
+        slotProps={{ htmlInput: { inputMode: type === "number" ? "decimal" : undefined } }}
+      />
+    );
+  };
+
+  const renderSection = (section: VehicleSection, lead?: React.ReactNode) => (
+    <div>
+      <SectionTitle>{section.title}</SectionTitle>
+      <Box sx={sectionGridSx} className="mt-2.5">
+        {lead}
+        {section.fields.map(renderField)}
+      </Box>
+    </div>
+  );
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth={false}
+      scroll="paper"
+      sx={{
+        "& .MuiDialog-paper": {
+          m: { xs: 1, sm: "16px 0" },
+          width: { xs: "calc(100% - 16px)", sm: "95vw", lg: "94vw" },
+          maxWidth: "none",
+          height: { xs: "calc(100% - 16px)", sm: "83vh" },
+          maxHeight: "calc(100% - 16px)",
+        },
+      }}
+    >
+      <DialogTitle className="!py-2 !px-3 !border-b border-gray-200">
+        <Box className="flex items-center justify-between">
+          <span className="text-[12px] text-gray-800">{record ? "Edit Vehicle" : "Add Vehicle"}</span>
+          <IconButton size="small" aria-label="close" onClick={onClose}>
+            <CloseIcon fontSize="small" className="text-gray-800 !w-4" />
+          </IconButton>
+        </Box>
+      </DialogTitle>
+
+      <DialogContent className="!px-3 !py-3">
+        <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="en-gb">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4" style={{ rowGap: VERTICAL_GAP }}>
+            <div className="flex flex-col gap-4 min-w-0" style={{ gap: VERTICAL_GAP }}>
+              {renderSection(
+                BASIC_SECTION,
+                <TextField label="Vehicle ID (Auto Generated)" value={previewId} disabled />,
+              )}
+              {renderSection(OWNER_SECTION)}
+            </div>
+            <div className="flex flex-col gap-4 min-w-0" style={{ gap: VERTICAL_GAP }}>
+              {renderSection(REGISTRATION_SECTION)}
+              {/* Sits at the bottom, level with Owner Details. */}
+              <div className="mt-auto">{renderSection(INSURANCE_SECTION)}</div>
+            </div>
+          </div>
+        </LocalizationProvider>
+      </DialogContent>
+
+      <DialogActions className="!border-t !border-gray-200 !px-3 !flex-wrap !gap-1">
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<RestartAltIcon fontSize="small" />}
+          className="!text-gray-800 !border-gray-200 !mr-auto"
+          onClick={() => {
+            setForm(initialForm());
+            setErrors({});
+          }}
+        >
+          {record ? "Reset Changes" : "Clear Form"}
+        </Button>
+        <Button size="small" variant="outlined" className="!text-gray-800 !border-gray-200" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button size="small" variant="contained" className="!bg-primary" onClick={handleSave}>
+          {record ? "Update Vehicle" : "Save Vehicle"}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
