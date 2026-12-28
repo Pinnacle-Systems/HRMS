@@ -1168,12 +1168,12 @@ export default function Home() {
                   color="error"
                   onClick={() => setEditingMode(false)}
                   className="!h-8 !rounded-lg !text-[11px] !font-semibold backdrop-blur-md"
-                  // sx={{
-                  //   backgroundColor: theme1.controlBg,
-                  //   color: theme1.controlText,
-                  //   borderColor: theme1.controlBorder,
-                  //   "&:hover": { borderColor: theme1.controlText },
-                  // }}
+                // sx={{
+                //   backgroundColor: theme1.controlBg,
+                //   color: theme1.controlText,
+                //   borderColor: theme1.controlBorder,
+                //   "&:hover": { borderColor: theme1.controlText },
+                // }}
                 >
                   Cancel
                 </Button>

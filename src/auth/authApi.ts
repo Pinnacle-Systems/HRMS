@@ -469,3 +469,28 @@ export async function silentRefresh(): Promise<AuthSession | null> {
     return null;
   }
 }
+
+export async function loginWithTenant(request: {
+  loginId: string;
+  password: string;
+  tenantId: string;
+  forceLogin?: boolean;
+}): Promise<LoginOutcome> {
+  const response = (await apiService.post(API_ENDPOINTS.AUTH.LOGIN, {
+    forceLogin: request.forceLogin ?? true,
+    tenantId: request.tenantId,
+    loginId: request.loginId,
+    password: request.password,
+  })) as LoginApiResponse;
+
+  const outcome: any = mapLoginResponseToOutcome(response, request.loginId);
+
+  if (outcome.type === "authenticated" || outcome.type === "mustChangePassword") {
+    if (outcome.session) {
+      saveSession(outcome.session);
+      await loadAndSaveCompanyDetails(outcome.session);
+    }
+  }
+
+  return outcome;
+}

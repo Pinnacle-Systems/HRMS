@@ -790,31 +790,69 @@ export default function PayrollAnalyticsDashboard() {
       try {
         const deptRes: any = await departmentService.getActiveDepartments();
         const category: any = await categoryService.getActiveCategoryItem();
-        const categoriesList = category.data || [];
-        const designationCategory = categoriesList.find((el: any) => el.categoryName?.toLowerCase().includes("designation"));
-        const genderCategory = categoriesList.find((el: any) => el.categoryName?.toLowerCase().includes("gender"));
-        const bloodGroupCategory = categoriesList.find((el: any) => el.categoryName?.toLowerCase().includes("blood"));
-        const rawDesignations = designationCategory ? designationCategory.items : [];
-        const rawGenders = genderCategory ? genderCategory.items : [];
-        const rawBloodGroups = bloodGroupCategory ? bloodGroupCategory.items : [];
+
+        // `category.data` may come back as `undefined`, `null`, or an object
+        // instead of an array — guard against that so `.find` doesn't throw.
+        const categoriesList: any[] = Array.isArray(category?.data)
+          ? category.data
+          : Array.isArray(category)
+            ? category
+            : [];
+
+        const designationCategory = categoriesList.find(
+          (el: any) => String(el?.categoryName ?? "").toLowerCase().includes("designation"),
+        );
+        const genderCategory = categoriesList.find(
+          (el: any) => String(el?.categoryName ?? "").toLowerCase().includes("gender"),
+        );
+        const bloodGroupCategory = categoriesList.find(
+          (el: any) => String(el?.categoryName ?? "").toLowerCase().includes("blood"),
+        );
+
+        const rawDesignations = Array.isArray(designationCategory?.items) ? designationCategory.items : [];
+        const rawGenders = Array.isArray(genderCategory?.items) ? genderCategory.items : [];
+        const rawBloodGroups = Array.isArray(bloodGroupCategory?.items) ? bloodGroupCategory.items : [];
+
         let rawFiscalYears: any[] = [];
         try {
-          const fyRes: any = await fiscalYearService.getFiscalYears(session?.company.companyId || "");
-          rawFiscalYears = fyRes.data;
-        } catch (e) { console.warn("Fiscal years fetch failed", e); }
+          const fyRes: any = await fiscalYearService.getFiscalYears(session?.company?.companyId || "");
+          rawFiscalYears = Array.isArray(fyRes?.data) ? fyRes.data : [];
+        } catch (e) {
+          console.warn("Fiscal years fetch failed", e);
+        }
+
         const mappedFiscalYears = asArray<any>(rawFiscalYears).map((fy: any) => ({
           id: String(fy.id || fy.financialYearId || fy.year),
           name: String(fy.name || fy.yearLabel || fy.year || fy.financialYearId),
         }));
-        setFilters(prev => ({ ...prev, financialYearId: prev.financialYearId || mappedFiscalYears[0]?.id || "" }));
+
+        setFilters((prev) => ({
+          ...prev,
+          financialYearId: prev.financialYearId || mappedFiscalYears[0]?.id || "",
+        }));
+
         setDropdowns({
-          departments: asArray<any>(deptRes.data?.content ?? deptRes.data).map((d: any) => ({ id: String(d.id || d.departmentId), name: d.name || d.departmentName })),
-          designations: asArray<any>(rawDesignations).map((d: any) => ({ id: String(d.id || d.itemId), name: d.name || d.itemName })),
-          genders: asArray<any>(rawGenders).map((g: any) => ({ id: String(g.id || g.itemId), name: g.name || g.itemName })),
-          bloodGroups: asArray<any>(rawBloodGroups).map((b: any) => ({ id: String(b.id || b.itemId), name: b.name || b.itemName })),
+          departments: asArray<any>(deptRes?.data?.content ?? deptRes?.data).map((d: any) => ({
+            id: String(d.id || d.departmentId),
+            name: d.name || d.departmentName,
+          })),
+          designations: asArray<any>(rawDesignations).map((d: any) => ({
+            id: String(d.id || d.itemId),
+            name: d.name || d.itemName,
+          })),
+          genders: asArray<any>(rawGenders).map((g: any) => ({
+            id: String(g.id || g.itemId),
+            name: g.name || g.itemName,
+          })),
+          bloodGroups: asArray<any>(rawBloodGroups).map((b: any) => ({
+            id: String(b.id || b.itemId),
+            name: b.name || b.itemName,
+          })),
           financialYears: mappedFiscalYears,
         });
-      } catch (err) { console.error("Failed to load dropdowns", err); }
+      } catch (err) {
+        console.error("Failed to load dropdowns", err);
+      }
     };
     fetchDropdowns();
   }, []);
@@ -1029,17 +1067,17 @@ export default function PayrollAnalyticsDashboard() {
   //   crumbs.push({ label: month ?? `Month ${drill.selectedMonth}`, onClick: drill.level !== "MONTH" ? () => goMonth(drill.selectedMonth!) : undefined });
   // }
   if (drill.selectedMonth) {
-  const month = monthRows.find(x => x.monthNumber === drill.selectedMonth)?.month;
-  crumbs.push({
-    label: month ?? `Month ${drill.selectedMonth}`,
-    onClick:
-      drill.level === "MONTH"
-        ? undefined
-        : drill.level === "ATTRITION"
-          ? () => goMonth(drill.selectedMonth!)   // step back to payroll month view
-          : () => goMonth(drill.selectedMonth!),
-  });
-}
+    const month = monthRows.find(x => x.monthNumber === drill.selectedMonth)?.month;
+    crumbs.push({
+      label: month ?? `Month ${drill.selectedMonth}`,
+      onClick:
+        drill.level === "MONTH"
+          ? undefined
+          : drill.level === "ATTRITION"
+            ? () => goMonth(drill.selectedMonth!)   // step back to payroll month view
+            : () => goMonth(drill.selectedMonth!),
+    });
+  }
   if (drill.designationId && drill.designationName) crumbs.push({ label: drill.designationName });
   if (drill.departmentId) crumbs.push({ label: drill.departmentName ?? "Department", onClick: drill.level !== "DEPARTMENT" ? () => goDept(drill.departmentId!, drill.departmentName ?? "") : undefined });
   const isSegment = drill.level === "SEGMENT";
@@ -1065,8 +1103,8 @@ export default function PayrollAnalyticsDashboard() {
               : drill.level === "MONTH" ? `Department Breakdown · ${monthRows.find(m => m.monthNumber === drill.selectedMonth)?.month ?? ""}`
                 : drill.level === "PF_ESI" ? `${drill.contributionType ?? "PF / ESI"} Department & Designation Breakdown`
                   : drill.level === "OVERTIME" ? "Overtime Department & Designation Breakdown"
-                   : drill.level === "ATTRITION" ? `Attrition Breakdown · ${MONTH_OPTIONS.find(m => m.value === drill.selectedMonth)?.label ?? ""}`
-                    : `${drill.designationName ?? drill.departmentName ?? "Department"} Deep Dive`}
+                    : drill.level === "ATTRITION" ? `Attrition Breakdown · ${MONTH_OPTIONS.find(m => m.value === drill.selectedMonth)?.label ?? ""}`
+                      : `${drill.designationName ?? drill.departmentName ?? "Department"} Deep Dive`}
           </Typography>
         </Stack>
 
@@ -1739,98 +1777,98 @@ export default function PayrollAnalyticsDashboard() {
             )}
 
             {/* STEP 2C: ATTRITION (month-scoped) */}
-{drill.level === "ATTRITION" && (
-  <>
-    <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center" }}>
-      <Button size="small" onClick={goCompany} sx={{ textTransform: "none" }}>
-        ← Company overview
-      </Button>
-      <Typography sx={{ fontSize: 12, color: MUTED }}>
-        · {MONTH_OPTIONS.find(m => m.value === drill.selectedMonth)?.label ?? "Selected month"} attrition
-        · {attrition?.totalExits ?? 0} exits · {attrition?.attritionRate ?? 0}% rate
-      </Typography>
-    </Stack>
+            {drill.level === "ATTRITION" && (
+              <>
+                <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center" }}>
+                  <Button size="small" onClick={goCompany} sx={{ textTransform: "none" }}>
+                    ← Company overview
+                  </Button>
+                  <Typography sx={{ fontSize: 12, color: MUTED }}>
+                    · {MONTH_OPTIONS.find(m => m.value === drill.selectedMonth)?.label ?? "Selected month"} attrition
+                    · {attrition?.totalExits ?? 0} exits · {attrition?.attritionRate ?? 0}% rate
+                  </Typography>
+                </Stack>
 
-    {!attritionDepartments.length && !attritionReasons.length && !attritionAgeGroups.some(r => r.count > 0) ? (
-      <Alert severity="info">No attrition breakdown returned for this period.</Alert>
-    ) : (
-      <ChartLayout>
-        {/* Exits by Department */}
-        <ResizableCard initialHeight={350}>
-          <ChartCardContent
-            title="Exits by Department"
-            hint={`${attritionDepartments.reduce((s, d) => s + d.count, 0)} exits · click a bar for employee detail`}
-          >
-            {hasData(attritionDepartments) ? (
-              <Chart3D
-                chartTitle="Exits by Department"
-                chartKey={`attrition-dept-${drill.selectedMonth}-${attritionDepartments.length}`}
-                options={bar3D(
-                  attritionDepartments.map(d => ({ label: d.label, value: d.count })),
-                  "Exits",
-                  (i) => {
-                    const d = attritionDepartments[i];
-                    if (d?.departmentId) goDept(d.departmentId, d.label);
-                  },
-                  { colors: ["#e11d48", "#ea580c", "#f59e0b", "#0d9488", "#8b5cf6"], money: false }
-                )}
-              />
-            ) : <Loading label="No department exits" />}
-          </ChartCardContent>
-        </ResizableCard>
+                {!attritionDepartments.length && !attritionReasons.length && !attritionAgeGroups.some(r => r.count > 0) ? (
+                  <Alert severity="info">No attrition breakdown returned for this period.</Alert>
+                ) : (
+                  <ChartLayout>
+                    {/* Exits by Department */}
+                    <ResizableCard initialHeight={350}>
+                      <ChartCardContent
+                        title="Exits by Department"
+                        hint={`${attritionDepartments.reduce((s, d) => s + d.count, 0)} exits · click a bar for employee detail`}
+                      >
+                        {hasData(attritionDepartments) ? (
+                          <Chart3D
+                            chartTitle="Exits by Department"
+                            chartKey={`attrition-dept-${drill.selectedMonth}-${attritionDepartments.length}`}
+                            options={bar3D(
+                              attritionDepartments.map(d => ({ label: d.label, value: d.count })),
+                              "Exits",
+                              (i) => {
+                                const d = attritionDepartments[i];
+                                if (d?.departmentId) goDept(d.departmentId, d.label);
+                              },
+                              { colors: ["#e11d48", "#ea580c", "#f59e0b", "#0d9488", "#8b5cf6"], money: false }
+                            )}
+                          />
+                        ) : <Loading label="No department exits" />}
+                      </ChartCardContent>
+                    </ResizableCard>
 
-        {/* Exits by Reason */}
-        <ResizableCard initialHeight={350}>
-          <ChartCardContent
-            title="Exits by Reason"
-            hint="Why employees left · click a slice"
-          >
-            {hasData(attritionReasons) ? (
-              <Chart3D
-                chartTitle="Exits by Reason"
-                chartKey={`attrition-reason-${drill.selectedMonth}-${attritionReasons.length}`}
-                options={pie3D(
-                  attritionReasons.filter(r => r.count > 0).map(r => ({
-                    label: r.label,
-                    value: r.count,
-                  })),
-                  {
-                    donut: true,
-                    colors: ["#be123c", "#ea580c", "#f59e0b", "#0d9488", "#8b5cf6"],
-                  }
-                )}
-              />
-            ) : <Loading label="No reason breakdown" />}
-          </ChartCardContent>
-        </ResizableCard>
+                    {/* Exits by Reason */}
+                    <ResizableCard initialHeight={350}>
+                      <ChartCardContent
+                        title="Exits by Reason"
+                        hint="Why employees left · click a slice"
+                      >
+                        {hasData(attritionReasons) ? (
+                          <Chart3D
+                            chartTitle="Exits by Reason"
+                            chartKey={`attrition-reason-${drill.selectedMonth}-${attritionReasons.length}`}
+                            options={pie3D(
+                              attritionReasons.filter(r => r.count > 0).map(r => ({
+                                label: r.label,
+                                value: r.count,
+                              })),
+                              {
+                                donut: true,
+                                colors: ["#be123c", "#ea580c", "#f59e0b", "#0d9488", "#8b5cf6"],
+                              }
+                            )}
+                          />
+                        ) : <Loading label="No reason breakdown" />}
+                      </ChartCardContent>
+                    </ResizableCard>
 
-        {/* Exits by Age Group */}
-        <ResizableCard initialHeight={350}>
-          <ChartCardContent
-            title="Exits by Age Group"
-            hint="Attrition age distribution · click a slice"
-          >
-            {hasData(attritionAgeGroups) ? (
-              <Chart3D
-                chartTitle="Exits by Age Group"
-                chartKey={`attrition-age-${drill.selectedMonth}-${attritionAgeGroups.length}`}
-                options={pie3D(
-                  attritionAgeGroups.filter(r => r.count > 0).map(r => ({
-                    label: r.label,
-                    value: r.count,
-                  })),
-                  {
-                    donut: true,
-                    colors: ["#581c87", "#0d9488", "#ec4899", "#eab308", "#7c3aed"],
-                  }
-                )}
-              />
-            ) : <Loading label="No age breakdown" />}
-          </ChartCardContent>
-        </ResizableCard>
+                    {/* Exits by Age Group */}
+                    <ResizableCard initialHeight={350}>
+                      <ChartCardContent
+                        title="Exits by Age Group"
+                        hint="Attrition age distribution · click a slice"
+                      >
+                        {hasData(attritionAgeGroups) ? (
+                          <Chart3D
+                            chartTitle="Exits by Age Group"
+                            chartKey={`attrition-age-${drill.selectedMonth}-${attritionAgeGroups.length}`}
+                            options={pie3D(
+                              attritionAgeGroups.filter(r => r.count > 0).map(r => ({
+                                label: r.label,
+                                value: r.count,
+                              })),
+                              {
+                                donut: true,
+                                colors: ["#581c87", "#0d9488", "#ec4899", "#eab308", "#7c3aed"],
+                              }
+                            )}
+                          />
+                        ) : <Loading label="No age breakdown" />}
+                      </ChartCardContent>
+                    </ResizableCard>
 
-        {/* Monthly trend recap */}
-        {/* <ResizableCard initialHeight={350}>
+                    {/* Monthly trend recap */}
+                    {/* <ResizableCard initialHeight={350}>
           <ChartCardContent
             title="Monthly Exits vs Joinings"
             hint="Context for the selected month · click another month"
@@ -1853,10 +1891,10 @@ export default function PayrollAnalyticsDashboard() {
             ) : <Loading label="No monthly data" />}
           </ChartCardContent>
         </ResizableCard> */}
-      </ChartLayout>
-    )}
-  </>
-)}
+                  </ChartLayout>
+                )}
+              </>
+            )}
 
             {/* STEP 3: DEPARTMENT / SEGMENT */}
             {(drill.level === "DEPARTMENT" || drill.level === "SEGMENT") && (
