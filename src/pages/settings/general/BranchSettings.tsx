@@ -1139,7 +1139,7 @@ export default function BranchSettings() {
                   value={formData.branchName || ""}
                   onChange={handleInputChange}
                   required
-                  disabled={isDefaultBranch}
+                  // disabled={isDefaultBranch}
                 />
               </div>
               <div className="w-full">

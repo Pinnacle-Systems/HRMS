@@ -3,7 +3,6 @@ import {
   Autocomplete,
   Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -23,7 +22,6 @@ import {
   TableRow,
   TextField,
   Tooltip,
-  Typography,
 } from "@mui/material";
 import {
   Add as AddIcon,
@@ -39,6 +37,7 @@ import {
   type ApprovalOperator,
 } from "../../../../services/modules/approvalWorkflow";
 import { useUI } from "../../../../context/Snackbar";
+import { Toolbar, cardClass, dialogSlotProps, mutedClass } from "./approvalUi";
 import { getRowColor } from "../../../const";
 
 const getErrorMessage = (error: unknown, fallback: string) => {
@@ -142,7 +141,7 @@ export default function ApprovalFieldManagement() {
 
   useEffect(() => {
     void loadFields();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [filterModuleId]);
 
   // ---- Load DB columns for the dialog's selected module ----
@@ -157,10 +156,10 @@ export default function ApprovalFieldManagement() {
       .getDbFieldsByModule(form.moduleId)
       .then((res) => {
         if (cancelled) return;
-        const raw: any[] = res.data ?? [];
+        const raw: Partial<DbColumn>[] = res.data ?? [];
         const normalized: DbColumn[] = raw
           .filter(
-            (c) =>
+            (c): c is DbColumn =>
               c &&
               typeof c.tableName === "string" &&
               typeof c.columnName === "string" &&
@@ -270,121 +269,92 @@ export default function ApprovalFieldManagement() {
   }, [modules]);
 
   return (
-    <Box className="space-y-4">
-      <div className="flex bg-white border border-gray-200 items-center justify-between gap-4 rounded-md p-2">
-        <Box className="flex items-center gap-3">
-          <Typography variant="h6" className="!font-bold">Field Dictionary</Typography>
-          <Chip label={`${fields.length} total`} size="small" className="!border-primary !text-primary" variant="outlined" />
-        </Box>
-        <Box className="flex items-center gap-2">
-          <FormControl sx={{ minWidth: 200 }}>
-            <InputLabel>Filter by Module</InputLabel>
-            <Select
-              value={filterModuleId}
-              label="Filter by Module"
-              onChange={(e) => setFilterModuleId(e.target.value)}
-            >
-              <MenuItem value="">All Modules</MenuItem>
-              {modules.map((m) => (
-                <MenuItem key={m.id} value={m.id}>{m.moduleName}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <Button variant="contained" className="whitespace-nowrap !px-6 !bg-primary" startIcon={<AddIcon />} onClick={openCreate}>
-            New Field
-          </Button>
-          <Tooltip title="Refresh">
-            <IconButton onClick={loadFields}>
-              <RefreshIcon className="!w-4 text-gray-800" />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      </div>
+    <div className="space-y-2">
+      <Toolbar hint="Fields are the values a workflow condition can check, such as Amount or Department.">
+        <FormControl sx={{ width: 200 }}>
+          <InputLabel>Module</InputLabel>
+          <Select
+            value={filterModuleId}
+            label="Module"
+            onChange={(e) => setFilterModuleId(e.target.value)}
+          >
+            <MenuItem value="">All modules</MenuItem>
+            {modules.map((m) => (
+              <MenuItem key={m.id} value={m.id}>{m.moduleName}</MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        <Button size="small" variant="contained" disableElevation className="!bg-primary !text-white" startIcon={<AddIcon />} onClick={openCreate}>
+          New field
+        </Button>
+        <Tooltip title="Refresh">
+          <IconButton size="small" aria-label="Refresh" onClick={loadFields} sx={{ color: "inherit" }}>
+            <RefreshIcon fontSize="small" className="!w-4"/>
+          </IconButton>
+        </Tooltip>
+      </Toolbar>
 
-      <div className="">
-        <TableContainer className="border border-gray-200 max-h-[calc(100vh-320px)] overflow-auto">
-          <Table size="small" stickyHeader>
-            <TableHead>
-              <TableRow>
-                <TableCell className="!font-bold" width="50px">#</TableCell>
-                <TableCell className="!font-bold">Module</TableCell>
-                <TableCell className="!font-bold">UI Label</TableCell>
-                <TableCell className="!font-bold">DB Variable</TableCell>
-                <TableCell className="!font-bold">Data Type</TableCell>
-                <TableCell className="!font-bold">Parent / Path</TableCell>
-                <TableCell className="!font-bold">Allowed Operators</TableCell>
-                <TableCell width="100px" className="!font-bold">Status</TableCell>
-                <TableCell width="120px" align="right" className="!font-bold">Actions</TableCell>
+      <TableContainer className={`${cardClass} max-h-[calc(100vh-320px)]`}>
+        <Table size="small" stickyHeader>
+          <TableHead>
+            <TableRow>
+              <TableCell>S No</TableCell>
+              <TableCell>Field</TableCell>
+              <TableCell>Module</TableCell>
+              <TableCell>Type</TableCell>
+              <TableCell>Comparisons</TableCell>
+              <TableCell width={90}>Status</TableCell>
+              <TableCell width={96} align="right">Actions</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {fields.map((f, idx) => (
+              <TableRow key={f.id} sx={getRowColor(idx)}>
+                <TableCell>{idx + 1}</TableCell>
+                <TableCell>
+                  <span className="font-medium">{f.uiLabel}</span>
+                  <span className={`block text-[11px] ${mutedClass}`}>
+                    {f.dbVariableName}
+                    {f.parentRelation
+                      ? ` · ${f.parentRelation}${f.nestedPath ? `.${f.nestedPath}` : ""}`
+                      : ""}
+                  </span>
+                </TableCell>
+                <TableCell>{f.moduleName || moduleNameById[f.moduleId] || "—"}</TableCell>
+                <TableCell>{f.dataType}</TableCell>
+                <TableCell>
+                  {(f.allowedOperatorIds || [])
+                    .map((id) => operators.find((o) => o.id === id)?.symbol)
+                    .filter(Boolean)
+                    .join("  ") || "—"}
+                </TableCell>
+                <TableCell>
+                  <span className={f.active ? "text-green-600" : mutedClass}>
+                    {f.active ? "Active" : "Inactive"}
+                  </span>
+                </TableCell>
+                <TableCell align="right" className="whitespace-nowrap">
+                  <IconButton size="small" aria-label={`Edit ${f.uiLabel}`} onClick={() => openEdit(f)}>
+                    <EditIcon  className="text-blue-500 !w-3.5" />
+                  </IconButton>
+                  <IconButton size="small" color="error" aria-label={`Delete ${f.uiLabel}`} onClick={() => handleDelete(f)}>
+                    <DeleteIcon className="!w-4" />
+                  </IconButton>
+                </TableCell>
               </TableRow>
-            </TableHead>
-            <TableBody>
-              {fields.map((f, idx) => (
-                <TableRow key={f.id} sx={getRowColor(idx)}>
-                  <TableCell>{idx + 1}</TableCell>
-                  <TableCell>{f.moduleName || moduleNameById[f.moduleId] || "—"}</TableCell>
-                  <TableCell className="!font-medium">{f.uiLabel}</TableCell>
-                  <TableCell>
-                    <code className="rounded bg-gray-100 px-1 text-xs">{f.dbVariableName}</code>
-                  </TableCell>
-                  <TableCell>
-                    <Chip label={f.dataType} size="small" variant="outlined" className="!text-gray-800" />
-                  </TableCell>
-                  <TableCell>
-                    {f.parentRelation ? (
-                      <span className="text-xs text-gray-600">
-                        {f.parentRelation}
-                        {f.nestedPath ? `.${f.nestedPath}` : ""}
-                      </span>
-                    ) : "-"}
-                  </TableCell>
-                  <TableCell>
-                    <Box className="flex flex-wrap gap-1">
-                      {(f.allowedOperatorIds || []).slice(0, 3).map((opId) => {
-                        const op = operators.find((o) => o.id === opId);
-                        return op ? (
-                          <Chip key={opId} label={op.symbol} size="small" className="!text-primary !border-primary" variant="outlined" />
-                        ) : null;
-                      })}
-                      {(f.allowedOperatorIds || []).length > 3 && (
-                        <Chip
-                          label={`+${f.allowedOperatorIds.length - 3}`}
-                          size="small"
-                          variant="outlined"
-                          className="!text-gray-800"
-                        />
-                      )}
-                    </Box>
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={f.active ? "Active" : "Inactive"}
-                      size="small"
-                      color={f.active ? "success" : "default"}
-                    />
-                  </TableCell>
-                  <TableCell align="right">
-                    <IconButton size="small" onClick={() => openEdit(f)}>
-                      <EditIcon fontSize="small" className="!w-4 text-blue-500" />
-                    </IconButton>
-                    <IconButton size="small" color="error" onClick={() => handleDelete(f)}>
-                      <DeleteIcon fontSize="small" className="!w-4" />
-                    </IconButton>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {fields.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={9} align="center">
-                     <div className="py-6 text-gray-500"> No fields configured{filterModuleId ? " for this module" : ""}.</div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </div>
+            ))}
+            {fields.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                  <div className="py-6">No fields configured{filterModuleId ? " for this module" : ""}.</div>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
 
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm">
+      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm" slotProps={dialogSlotProps}>
         <DialogTitle className="flex items-center justify-between !p-2 border-b border-gray-200">
           <div className="!ml-4">{form.id ? "Edit Field" : "New Field"}</div>
           <IconButton onClick={() => setDialogOpen(false)}>
@@ -461,7 +431,7 @@ export default function ApprovalFieldManagement() {
                   <li {...props} key={`${opt.tableName}.${opt.columnName}`}>
                     <Box className="flex w-full flex-col">
                       <span className="text-xs font-medium">{opt.columnName}</span>
-                      <span className="text-[10px] text-gray-500">
+                      <span className="text-[10px] opacity-60">
                         {opt.tableName}.{opt.columnName} · {opt.dataType}
                       </span>
                     </Box>
@@ -567,6 +537,6 @@ export default function ApprovalFieldManagement() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </div>
   );
 }

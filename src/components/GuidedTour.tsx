@@ -1,140 +1,221 @@
-// import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { Joyride } from "react-joyride";
-import type { EventData, Step } from "react-joyride";
+import type { EventData, Step, TooltipRenderProps } from "react-joyride";
 
+// Steps whose target is not on screen are dropped before the tour starts, so one
+// list serves both the sidebar and the top-bar layouts.
 const steps: Step[] = [
     {
+        target: "body",
+        placement: "center",
+        title: "Welcome! Let's take a quick look",
+        content:
+            "This short tour shows you where the main things are. Press Next to continue, or Skip tour if you would rather explore on your own.",
+    },
+    {
         target: '[data-tour="menu-toggle"]',
-        title: "Your workspace",
-        content: "Use the menu button to expand or collapse your HRMS navigation.",
+        title: "Open the menu",
+        content: "Press this button to show or hide the names of the menu items on the left.",
         placement: "bottom-start",
     },
     {
         target: '[data-tour="sidebar"]',
-        title: "Move around quickly",
-        content: "Open a workspace such as Employees, Leave, Attendance, or Payroll from here.",
+        title: "Your pages",
+        content: "Choose a page here to start working. You only see the pages your role can open.",
         placement: "right",
     },
     {
+        target: '[data-tour="nav-menu"]',
+        title: "Your pages",
+        content: "Choose a page here to start working. You only see the pages your role can open.",
+        placement: "bottom",
+    },
+    {
         target: '[data-tour="global-search"]',
-        title: "Find anything",
-        content: "Search across the application from the top bar when you need a fast route to a record or page.",
+        title: "Search",
+        content: "Not sure where something is? Click here, or press Ctrl + P, and type what you need.",
         placement: "bottom",
     },
     {
         target: '[data-tour="notifications"]',
-        title: "Stay up to date",
-        content: "Your latest alerts and updates are collected here.",
+        title: "Notifications",
+        content: "Requests waiting for your attention appear here. A red number shows how many there are.",
+        placement: "bottom",
+    },
+    {
+        target: '[data-tour="theme-settings"]',
+        title: "Light or dark",
+        content: "Change the colours of the screen to whatever is comfortable for you.",
+        placement: "bottom",
+    },
+    {
+        target: '[data-tour="modules"]',
+        title: "More modules",
+        content: "Other tools you can use, outside the main menu, are collected here.",
         placement: "bottom",
     },
     {
         target: '[data-tour="account-menu"]',
         title: "Your account",
-        content: "Open your profile, switch workspace, review audit logs, or sign out here.",
+        content: "Open your profile, switch workspace or sign out from here.",
         placement: "bottom-end",
+    },
+    {
+        target: '[data-tour="start-tour"]',
+        title: "Need this again?",
+        content: "Press this question mark any time to replay the tour.",
+        placement: "bottom",
     },
 ];
 
+const isOnScreen = (step: Step) => {
+    const element = document.querySelector(step.target as string);
+    return Boolean(element && element.getClientRects().length > 0);
+};
+
+const buttonStyle: CSSProperties = {
+    border: "1px solid var(--border-color)",
+    borderRadius: 8,
+    padding: "7px 14px",
+    fontSize: 12,
+    fontWeight: 600,
+    color: "var(--text-primary)",
+    background: "transparent",
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+};
+
+function TourTooltip({
+    index,
+    size,
+    isLastStep,
+    step,
+    backProps,
+    primaryProps,
+    skipProps,
+    tooltipProps,
+}: TooltipRenderProps) {
+    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== "Escape") return;
+        event.currentTarget
+            .querySelector<HTMLButtonElement>('[data-testid="button-skip"]')
+            ?.click();
+    };
+    const primaryLabel = isLastStep ? "Finish" : "Next";
+
+    return (
+        <div
+            {...tooltipProps}
+            onKeyDown={handleKeyDown}
+            aria-labelledby="guided-tour-title"
+            aria-describedby="guided-tour-content"
+            style={{
+                width: 360,
+                maxWidth: "calc(100vw - 32px)",
+                padding: 20,
+                borderRadius: 14,
+                textAlign: "left",
+                backgroundColor: "var(--bg-primary)",
+                border: "1px solid var(--border-color)",
+                boxShadow: "0 20px 45px rgba(0, 0, 0, 0.25)",
+            }}
+        >
+            <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                Step {index + 1} of {size}
+            </div>
+            <h4
+                id="guided-tour-title"
+                style={{ margin: "4px 0 8px", fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}
+            >
+                {step.title}
+            </h4>
+            <div
+                id="guided-tour-content"
+                style={{ fontSize: 13, lineHeight: 1.6, color: "var(--text-secondary)" }}
+            >
+                {step.content}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 16 }}>
+                <button
+                    {...skipProps}
+                    type="button"
+                    data-testid="button-skip"
+                    aria-label="Skip tour"
+                    title="End the tour (Esc)"
+                    style={{ ...buttonStyle, marginRight: "auto" }}
+                >
+                    Skip tour
+                </button>
+                {index > 0 && (
+                    <button {...backProps} type="button" title={undefined} style={buttonStyle}>
+                        Back
+                    </button>
+                )}
+                <button
+                    {...primaryProps}
+                    type="button"
+                    data-testid="button-primary"
+                    aria-label={primaryLabel}
+                    title={undefined}
+                    style={{
+                        ...buttonStyle,
+                        color: "#ffffff",
+                        backgroundColor: "var(--color-primary-dark)",
+                        borderColor: "var(--color-primary-dark)",
+                    }}
+                >
+                    {primaryLabel}
+                </button>
+            </div>
+        </div>
+    );
+}
+
 interface GuidedTourProps {
     run: boolean;
+    hasModules: boolean;
     onComplete: (data: EventData) => void;
 }
 
-// const guidedTourStorageKey = "hrms-guided-tour-completed";
+export default function GuidedTour({ run, hasModules, onComplete }: GuidedTourProps) {
+    const [visibleSteps, setVisibleSteps] = useState<Step[]>([]);
 
-// useEffect(() => {
-//     if (localStorage.getItem(guidedTourStorageKey)) return;
-// }, []);
+    useEffect(() => {
+        if (!run) return;
+        // Wait a frame so the header and menu are laid out before looking for them.
+        const frame = requestAnimationFrame(() => {
+            setVisibleSteps(
+                steps.filter(
+                    (step) =>
+                        (hasModules || step.target !== '[data-tour="modules"]') && isOnScreen(step),
+                ),
+            );
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [run, hasModules]);
 
-export default function GuidedTour({ run, onComplete }: GuidedTourProps) {
+    if (visibleSteps.length === 0) return null;
+
     return (
         <Joyride
-            steps={steps}
+            steps={visibleSteps}
             run={run}
             continuous
-            scrollToFirstStep
-            // spotlightClicks
             onEvent={onComplete}
+            tooltipComponent={TourTooltip}
             options={{
-                primaryColor: "#72d219",
-                textColor: "#263238",
-                // backgroundColor: "red",
-                arrowColor: "white",
+                arrowColor: "var(--bg-primary)",
                 overlayColor: "rgba(15, 23, 42, 0.65)",
                 overlayClickAction: false,
+                dismissKeyAction: false,
+                blockTargetInteraction: true,
+                skipBeacon: true,
+                // Every target sits in the fixed header or menu.
+                skipScroll: true,
                 zIndex: 1500,
-                showProgress: true,
-                scrollOffset: 120,
-                width: 380,
-                spotlightRadius: 12,
-            }}
-            styles={{
-                tooltip: {
-                    borderRadius: 16,
-                    padding: "20px 22px",
-                    boxShadow:
-                        "0 20px 45px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08)",
-                    backgroundColor: "var(--bg-primary)",
-                },
-                tooltipContainer: {
-                    textAlign: "left",
-                    lineHeight: 1.6,
-                    backgroundColor: "var(--bg-primary)",
-                },
-                tooltipTitle: {
-                    fontSize: 14,
-                    fontWeight: 600,
-                    marginBottom: 8,
-                    color: "var(--color-primary)",
-                },
-                tooltipContent: {
-                    fontSize: 12,
-                    color: "var(--text-primary)",
-                    padding: "4px 0",
-                },
-                buttonPrimary: {
-                    backgroundColor: "var(--color-primary)",
-                    borderRadius: 10,
-                    color: "white",
-                    padding: "10px 20px",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    boxShadow: "0 4px 12px rgba(25, 118, 210, 0.35)",
-                },
-                buttonBack: {
-                    color: "#64748b",
-                    marginRight: 10,
-                    fontSize: 12,
-                    fontWeight: 500,
-                },
-                buttonSkip: {
-                    color: "#94a3b8",
-                    fontSize: 13.5,
-                },
-                buttonClose: {
-                    color: "#94a3b8",
-                    height: 12,
-                    width: 12,
-                    top: 14,
-                    right: 14,
-                },
-                beaconInner: {
-                    backgroundColor: "#d22519",
-                },
-                beaconOuter: {
-                    backgroundColor: "#f6fafd",
-                    borderColor: "#d21919",
-                },
-                // options: {
-                //     overlay: { pointerEvents: 'none' },
-                // },
-            }}
-            locale={{
-                back: "Back",
-                close: "Close",
-                last: "Finish",
-                next: "Next",
-                skip: "Skip tour",
+                spotlightPadding: 4,
+                spotlightRadius: 10,
             }}
         />
     );

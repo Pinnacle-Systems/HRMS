@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Chip,
   CircularProgress,
+  type ChipProps,
   Divider,
   Drawer,
   IconButton,
@@ -12,10 +13,8 @@ import {
   TableHead,
   TableRow,
   TextField,
-  Tooltip,
   Typography,
 } from "@mui/material";
-import RefreshIcon from "@mui/icons-material/Refresh";
 import CloseIcon from "@mui/icons-material/Close";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
@@ -26,8 +25,10 @@ import {
 import { useUI } from "../../../../context/Snackbar";
 import { formatDateTime } from "../../../../utils/dateFormatter";
 import { getRowColor } from "../../../const";
+import { getErrorMessage } from "./approvalMatrixShared";
+import { Toolbar, cardClass, drawerProps, mutedClass } from "./approvalUi";
 
-const statusColor = (status: string) => {
+const statusColor = (status: string): ChipProps["color"] => {
   switch (status?.toLowerCase()) {
     case "pending":
       return "warning";
@@ -40,7 +41,7 @@ const statusColor = (status: string) => {
   }
 };
 
-const decisionColor = (decision: string) => {
+const decisionColor = (decision: string): ChipProps["color"] => {
   switch (decision?.toLowerCase()) {
     case "approved":
       return "success";
@@ -72,8 +73,8 @@ export default function PendingApprovals() {
     try {
       const res = await approvalWorkflowService.getPendingApprovalsForMe();
       setRequests(res?.data ?? []);
-    } catch (e: any) {
-      setError(e?.message || "Failed to load pending approvals");
+    } catch (e) {
+      setError(getErrorMessage(e, "Failed to load pending approvals"));
       setRequests([]);
     } finally {
       hideSpinner();
@@ -82,6 +83,7 @@ export default function PendingApprovals() {
 
   useEffect(() => {
     void loadPending();
+     
   }, []);
 
   const filtered = useMemo(() => {
@@ -108,76 +110,70 @@ export default function PendingApprovals() {
   };
 
   return (
-    <div className="p-2">
-      {/* Toolbar */}
-      <div className="mb-3 flex items-center gap-2">
+    <div className="space-y-2">
+      <Toolbar hint="Requests waiting for your decision. Select one to see its approval steps. Held changes are approved or rejected under All changes.">
         <TextField
           size="small"
-          placeholder="Search by workflow, module, submitter…"
+          placeholder="Search requests"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          sx={{ minWidth: 320 }}
+          sx={{width: "250px"}}
         />
-        <Tooltip title="Refresh">
-          <span>
-            <IconButton onClick={loadPending}>
-              <RefreshIcon className="!text-gray-800"/>
-            </IconButton>
-          </span>
-        </Tooltip>
-      </div>
+        {/* <Tooltip title="Refresh">
+          <IconButton size="small" aria-label="Refresh" onClick={loadPending} sx={{ color: "inherit" }}>
+            <RefreshIcon fontSize="small" />
+          </IconButton>
+        </Tooltip> */}
+      </Toolbar>
 
       {/* Body */}
       {error ? (
         <div className="py-10 text-center text-red-600">{error}</div>
       ) : (
-        <TableContainer className="!border !border-gray-200">
+        <TableContainer className={cardClass}>
           <Table size="small">
             <TableHead>
-              <TableRow className="!bg-gray-50">
-                <TableCell className="!font-semibold">S No</TableCell>
-                <TableCell className="!font-semibold">Workflow</TableCell>
-                <TableCell className="!font-semibold">Module</TableCell>
-                <TableCell className="!font-semibold">Submitted By</TableCell>
-                <TableCell className="!font-semibold">Submitted At</TableCell>
-                <TableCell className="!font-semibold">Current Level</TableCell>
-                <TableCell className="!font-semibold">Status</TableCell>
+              <TableRow>
+                <TableCell>Request</TableCell>
+                <TableCell>Submitted by</TableCell>
+                <TableCell>Waiting at</TableCell>
+                <TableCell width={110}>Status</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} align="center">
-                    <div className="py-10 text-[12px] text-gray-500">
-                      No pending approvals for you.
-                    </div>
+                  <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
+                    <div className="py-6">{search ? "Nothing matches your search." : "Nothing is waiting for you."}</div>
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((r,idx) => {
+                filtered.map((r, idx) => {
                   const currentLevel = r.levels?.find((l) => l.current);
                   return (
                     <TableRow
                       key={r.id}
                       sx={getRowColor(idx)}
                       className="!cursor-pointer"
+                      tabIndex={0}
                       onClick={() => openDetail(r)}
+                      onKeyDown={(e) => e.key === "Enter" && void openDetail(r)}
                     >
-                      <TableCell>{idx + 1 }</TableCell>
-                      <TableCell>{r.workflowName}</TableCell>
-                      <TableCell>{r.moduleName}</TableCell>
-                      <TableCell>{r.submittedByName || "-"}</TableCell>
-                      <TableCell>{formatDateTime(r.submittedAt)}</TableCell>
                       <TableCell>
-                        {currentLevel?.levelTitle ??
-                          `Level ${r.currentLevelSeq ?? "-"}`}
+                        <span className="font-medium">{r.workflowName}</span>
+                        <span className={`block text-[11px] ${mutedClass}`}>{r.moduleName}</span>
                       </TableCell>
                       <TableCell>
-                        <Chip
-                          size="small"
-                          label={r.status}
-                          color={statusColor(r.status) as any}
-                        />
+                        {r.submittedByName || "-"}
+                        <span className={`block text-[11px] ${mutedClass}`}>
+                          {formatDateTime(r.submittedAt)}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {currentLevel?.levelTitle ?? `Level ${r.currentLevelSeq ?? "-"}`}
+                      </TableCell>
+                      <TableCell>
+                        <Chip size="small" label={r.status} color={statusColor(r.status)} />
                       </TableCell>
                     </TableRow>
                   );
@@ -189,23 +185,23 @@ export default function PendingApprovals() {
       )}
 
       {/* Detail Drawer */}
-      <Drawer anchor="right" open={!!selected} onClose={() => setSelected(null)}>
-        <div className="bg-white relative top-[68px]">
+      <Drawer {...drawerProps} open={!!selected} onClose={() => setSelected(null)}>
+        <div className="flex h-full flex-col">
           <div className="flex items-center justify-between border-b border-gray-200 p-2">
-            <Typography variant="h6" className="!font-bold text-gray-800">
-              Approval Request
+            <Typography variant="h6" className="!font-bold">
+              Approval request
             </Typography>
             <IconButton onClick={() => setSelected(null)}>
-              <CloseIcon className="!text-gray-800 !w-4" />
+              <CloseIcon fontSize="small" sx={{ color: "var(--text-primary)" }} />
             </IconButton>
           </div>
 
           {detailLoading ? (
-            <div className="flex justify-center py-16 p-4 h-[calc(100vh-119px)] overflow-y-auto">
+            <div className="flex justify-center py-16 p-4 flex-1">
               <CircularProgress size={28} />
             </div>
           ) : selected ? (
-            <div className="p-4 h-[calc(100vh-119px)] overflow-y-auto">
+            <div className="flex-1 overflow-y-auto p-4">
               <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                 <Info label="Workflow" value={selected.workflowName} />
                 <Info label="Module" value={selected.moduleName} />
@@ -213,7 +209,7 @@ export default function PendingApprovals() {
                   <Chip
                     size="small"
                     label={selected.status}
-                    color={statusColor(selected.status) as any}
+                    color={statusColor(selected.status)}
                   />
                 </Info>
                 <Info
@@ -231,7 +227,7 @@ export default function PendingApprovals() {
 
               <Divider className="!my-4 border border-gray-200" />
 
-              <Typography variant="subtitle1" className="!font-semibold text-gray-800 mb-2">
+              <Typography variant="subtitle1" className="!font-semibold text-[var(--text-primary)] mb-2">
                 Levels
               </Typography>
 
@@ -241,7 +237,7 @@ export default function PendingApprovals() {
                     key={lvl.seqNo}
                     className={`rounded-lg border p-3 ${
                       lvl.current
-                        ? "border-blue-400 bg-blue-50 dark:bg-blue-100/50"
+                        ? "border-blue-400 bg-[color-mix(in_srgb,#3b82f6_10%,transparent)]"
                         : "border-gray-200"
                     }`}
                   >
@@ -310,7 +306,7 @@ export default function PendingApprovals() {
                               <Chip
                                 size="small"
                                 label={d.decision}
-                                color={decisionColor(d.decision) as any}
+                                color={decisionColor(d.decision)}
                               />
                             </div>
                             {d.comments && (
@@ -361,7 +357,7 @@ function Info({
       <Typography variant="caption" className="!text-gray-500">
         {label}
       </Typography>
-      <div className="mt-0.5 text-gray-800">
+      <div className="mt-0.5 text-[var(--text-primary)]">
         {children ?? <Typography variant="body2">{value || "—"}</Typography>}
       </div>
     </div>

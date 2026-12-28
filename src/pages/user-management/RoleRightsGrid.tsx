@@ -43,6 +43,19 @@ const RESETTABLE = new Set(["HR", "MANAGER", "ESS"]);
 const keyOf = (mod: string, code: string, action: string) =>
   `${mod}|${code}|${action}`;
 
+/* The only actions the grid shows, in column order. Rights held for any other
+   action stay in `selected`, so saving sends them back unchanged. */
+const VISIBLE_ACTIONS = ["VIEW", "EDIT", "DELETE", "NEW"];
+
+/* keys a row's checkboxes and bulk buttons may change */
+const visibleKeys = (
+  mod: string,
+  r: AccessModuleGroup["resources"][number]
+) =>
+  r.actions
+    .filter((a) => VISIBLE_ACTIONS.includes(a.code))
+    .map((a) => keyOf(mod, r.code, a.code));
+
 /* sticky column widths — used for `left` offsets */
 const RESOURCE_COL_W = 180;
 const TYPE_COL_W = 84;
@@ -99,8 +112,14 @@ export function RoleRightsGrid({
 
   useEffect(() => {
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role.id]);
+
+  const visibleSelected = useMemo(
+    () =>
+      [...selected].filter((k) => VISIBLE_ACTIONS.includes(k.split("|")[2]))
+        .length,
+    [selected]
+  );
 
   const dirty = useMemo(() => {
     if (selected.size !== initial.size) return true;
@@ -112,7 +131,7 @@ export function RoleRightsGrid({
     if (readOnly) return;
     setSelected((prev) => {
       const n = new Set(prev);
-      n.has(k) ? n.delete(k) : n.add(k);
+      if (!n.delete(k)) n.add(k);
       return n;
     });
   };
@@ -122,7 +141,7 @@ export function RoleRightsGrid({
     r: AccessModuleGroup["resources"][number]
   ) => {
     if (readOnly) return;
-    const keys = r.actions.map((a) => keyOf(g.module, r.code, a.code));
+    const keys = visibleKeys(g.module, r);
     const allOn = keys.every((k) => selected.has(k));
     setSelected((prev) => {
       const n = new Set(prev);
@@ -133,10 +152,7 @@ export function RoleRightsGrid({
 
   const toggleModule = (g: AccessModuleGroup) => {
     if (readOnly) return;
-    const keys: string[] = [];
-    g.resources.forEach((r) =>
-      r.actions.forEach((a) => keys.push(keyOf(g.module, r.code, a.code)))
-    );
+    const keys = g.resources.flatMap((r) => visibleKeys(g.module, r));
     const allOn = keys.every((k) => selected.has(k));
     setSelected((prev) => {
       const n = new Set(prev);
@@ -173,7 +189,7 @@ export function RoleRightsGrid({
     try {
       const grants: AccessGrant[] = [];
       selected.forEach((k) => {
-        const [_mod, code, action] = k.split("|");
+        const [, code, action] = k.split("|");
         grants.push({ resource: code, action });
       });
       await accessService.saveRights(role.id, grants);
@@ -251,7 +267,7 @@ export function RoleRightsGrid({
             )}
           </Typography>
           <Typography variant="caption" className="text-gray-500">
-            {role.label} · {selected.size} action(s) selected
+            {role.label} · {visibleSelected} action(s) selected
           </Typography>
         </div>
         <div className="flex gap-2">
@@ -327,23 +343,14 @@ export function RoleRightsGrid({
         {filtered.map((g) => {
           const isOpen = open[g.module] ?? false;
 
-          const actionColumns: Array<{ code: string; label: string }> = [];
-          const seen = new Set<string>();
-          g.resources.forEach((r) =>
-            r.actions.forEach((a) => {
-              if (!seen.has(a.code)) {
-                seen.add(a.code);
-                actionColumns.push({ code: a.code, label: a.label });
-              }
-            })
-          );
+          const actionColumns = VISIBLE_ACTIONS.flatMap((code) => {
+            const found = g.resources
+              .flatMap((r) => r.actions)
+              .find((a) => a.code === code);
+            return found ? [{ code, label: found.label }] : [];
+          });
 
-          const allKeys: string[] = [];
-          g.resources.forEach((r) =>
-            r.actions.forEach((a) =>
-              allKeys.push(keyOf(g.module, r.code, a.code))
-            )
-          );
+          const allKeys = g.resources.flatMap((r) => visibleKeys(g.module, r));
           const allOn =
             allKeys.length > 0 && allKeys.every((k) => selected.has(k));
           const someOn = allKeys.some((k) => selected.has(k));
@@ -365,7 +372,7 @@ export function RoleRightsGrid({
                 <Box sx={{ ml: "auto" }}>
                   <Button
                     size="small"
-                    disabled={readOnly}
+                    disabled={readOnly || allKeys.length === 0}
                     className={`${allOn ? "!text-error" : "!text-green-700"}`}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -498,9 +505,7 @@ export function RoleRightsGrid({
 
                     <TableBody>
                       {g.resources.map((r, i) => {
-                        const rowKeys = r.actions.map((a) =>
-                          keyOf(g.module, r.code, a.code)
-                        );
+                        const rowKeys = visibleKeys(g.module, r);
                         const rowAllOn =
                           rowKeys.length > 0 &&
                           rowKeys.every((k) => selected.has(k));
@@ -603,7 +608,7 @@ export function RoleRightsGrid({
                             >
                               <Button
                                 size="small"
-                                disabled={readOnly}
+                                disabled={readOnly || rowKeys.length === 0}
                                 onClick={() => toggleResource(g, r)}
                                 className={`${
                                   rowAllOn ? "!text-error" : "!text-blue-700"

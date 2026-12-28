@@ -1447,7 +1447,6 @@ export const API_ENDPOINTS = {
     RIGHTS: "/me/rights",
   },
 
-
   PERMISSION_REQUESTS: {
     BASE: "/permission-requests",
     LIMIT: "/permission-requests/limit-exceeded",

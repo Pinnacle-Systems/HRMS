@@ -382,9 +382,6 @@ const getTabRouteLabel = (pathname: string, search: string, isAdmin: boolean) =>
 export default function Layout() {
   const [open, setOpen] = useState(false);
   const [tourKey, setTourKey] = useState(0);
-  const [tourRun, setTourRun] = useState(
-    () => localStorage.getItem(guidedTourStorageKey) !== "true",
-  );
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [settingsAnchorEl, setSettingsAnchorEl] = useState<null | HTMLElement>(
     null,
@@ -396,6 +393,14 @@ export default function Layout() {
   // const { session, hasPermission, hasAnyPermission, hasAllPermissions,logout } = useAuth();
   const user = session?.user;
   const userPermissions = user?.permissions || [];
+  // Remembered per user, so skipping survives logout without hiding the tour
+  // from the next person on the same browser.
+  const userTourStorageKey = `${guidedTourStorageKey}:${user?.userId || "guest"}`;
+  const [tourRun, setTourRun] = useState(
+    () =>
+      localStorage.getItem(guidedTourStorageKey) !== "true" &&
+      localStorage.getItem(userTourStorageKey) !== "true",
+  );
   const pageHistoryStorageKey = `hrms-page-history-${user?.userId || "guest"}`;
 
   const { layoutMode, toggleLayoutMode } = useLayoutMode();
@@ -452,7 +457,7 @@ export default function Layout() {
 
   const handleTourComplete = (data: EventData) => {
     if (data.status === "finished" || data.status === "skipped") {
-      localStorage.setItem(guidedTourStorageKey, "true");
+      localStorage.setItem(userTourStorageKey, "true");
       setTourRun(false);
     }
   };
@@ -481,7 +486,11 @@ export default function Layout() {
     } finally {
       clearPageHistories();
       try {
-        localStorage.removeItem(guidedTourStorageKey);
+        // Move a dismissal saved by the older, browser-wide flag to this user.
+        if (localStorage.getItem(guidedTourStorageKey) === "true") {
+          localStorage.setItem(userTourStorageKey, "true");
+          localStorage.removeItem(guidedTourStorageKey);
+        }
       } catch {
         /* noop */
       }
@@ -995,7 +1004,7 @@ export default function Layout() {
   routeLabelsRef.current = routeLabels;
 
   const extraModules = [
-    { text: "Insurance M/S", path: "/insurance", color: "#3b82f6" },
+    { text: "Document M/S", path: "/insurance", color: "#3b82f6" },
     { text: "Fuel Token System", path: "/fuel-tokens", color: "#22c55e" },
     { text: "Gate Pass", path: "/gate-pass", color: "#f97316" },
     { text: "Canteen", path: "/canteen", color: "#a855f7" },
@@ -1234,6 +1243,7 @@ export default function Layout() {
       <GuidedTour
         key={tourKey}
         run={tourRun}
+        hasModules={visibleExtraModules.length > 0}
         onComplete={handleTourComplete}
       />
       {isSidebar ? (
@@ -1349,6 +1359,7 @@ export default function Layout() {
                       onClick={handleConMenuOpen}
                       aria-label="theme settings"
                       className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                      data-tour="theme-settings"
                     >
                       <ContrastOutlinedIcon className="!w-4 !h-4" />
                     </IconButton>
@@ -1361,6 +1372,7 @@ export default function Layout() {
                       onClick={handleModulesOpen}
                       aria-label="modules menu"
                       className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                      data-tour="modules"
                     >
                       <AppsOutlined className="!w-4 !h-4" />
                     </IconButton>
@@ -1373,6 +1385,7 @@ export default function Layout() {
                       onClick={startGuidedTour}
                       aria-label="start guided tour"
                       className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                      data-tour="start-tour"
                     >
                       <HelpOutlineTwoTone className="!w-4 !h-4" />
                     </IconButton>
@@ -1527,14 +1540,6 @@ export default function Layout() {
                 </Box>
               )}
             </div>
-
-            {/* Global Search Modal */}
-            {searchOpen !== undefined && (
-              <GlobalSearch
-                open={searchOpen}
-                onClose={() => setSearchOpen?.(false)}
-              />
-            )}
           </Toolbar>
         </AppBar>
       ) : (
@@ -1560,6 +1565,9 @@ export default function Layout() {
           onModulesOpen={handleModulesOpen}
         />
       )}
+
+      {/* Outside the header so it works in both sidebar and topbar layouts */}
+      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Profile Menu */}
       <Menu

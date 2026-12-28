@@ -5,31 +5,23 @@ import {
     Button,
     Chip,
     CircularProgress,
+    type ChipProps,
     Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
     Divider,
     Drawer,
-    FormControl,
     IconButton,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    Tab,
     Table,
     TableBody,
     TableCell,
     TableContainer,
     TableHead,
     TableRow,
-    Tabs,
     TextField,
-    Tooltip,
     Typography,
 } from "@mui/material";
-import RefreshIcon from "@mui/icons-material/Refresh";
 import CloseIcon from "@mui/icons-material/Close";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
@@ -44,26 +36,10 @@ import {
 import { useUI } from "../../../../context/Snackbar";
 import { formatDateTime } from "../../../../utils/dateFormatter";
 import { getRowColor } from "../../../const";
+import { getErrorMessage } from "./approvalMatrixShared";
+import { Segmented, Toolbar, cardClass, dialogSlotProps, drawerProps, mutedClass } from "./approvalUi";
 
 // ---------- Helpers ----------
-const getErrorMessage = (error: unknown, fallback: string) => {
-    if (typeof error === "object" && error !== null && "response" in error) {
-        const response = error.response;
-        if (typeof response === "object" && response !== null && "data" in response) {
-            const data = response.data;
-            if (
-                typeof data === "object" &&
-                data !== null &&
-                "message" in data &&
-                typeof data.message === "string"
-            ) {
-                return data.message;
-            }
-        }
-    }
-    return error instanceof Error ? error.message : fallback;
-};
-
 const formatDate = (value?: string | null) => {
     if (!value) return "—";
     const d = new Date(value);
@@ -71,7 +47,7 @@ const formatDate = (value?: string | null) => {
     return d.toLocaleString();
 };
 
-const statusColor = (status: string) => {
+const statusColor = (status: string): ChipProps["color"] => {
     switch (status?.toLowerCase()) {
         case "pending_approval":
         case "pending":
@@ -90,7 +66,7 @@ const statusColor = (status: string) => {
 const statusLabel = (status: string) => {
     switch (status?.toLowerCase()) {
         case "pending_approval":
-            return "Pending";
+            return "Waiting";
         case "approved":
             return "Approved";
         case "rejected":
@@ -102,24 +78,24 @@ const statusLabel = (status: string) => {
     }
 };
 
-const methodColor = (method: string) => {
+/** What a held request does, in everyday words. */
+const methodLabel = (method: string) => {
     switch (method?.toUpperCase()) {
         case "POST":
-            return "success";
+            return "Create";
         case "PUT":
-            return "info";
         case "PATCH":
-            return "warning";
+            return "Edit";
         case "DELETE":
-            return "error";
+            return "Delete";
         default:
-            return "default";
+            return method;
     }
 };
 
 const TABS: Array<{ label: string; value: "" | ApprovalChangeStatus }> = [
     { label: "All", value: "" },
-    { label: "Pending", value: "pending_approval" },
+    { label: "Waiting", value: "pending_approval" },
     { label: "Approved", value: "approved" },
     { label: "Rejected", value: "rejected" },
     { label: "Returned", value: "returned" },
@@ -171,6 +147,7 @@ export default function PendingChanges() {
 
     useEffect(() => {
         void loadChanges();
+         
     }, [statusTab]);
 
     // ---------- Filtered ----------
@@ -240,58 +217,30 @@ export default function PendingChanges() {
 
     // ---------- Render ----------
     return (
-        <div className="p-2">
-            {/* Toolbar */}
-            <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="space-y-2">
+            <Toolbar hint="Changes that were held for approval. Select one to see it and decide.">
                 <TextField
                     size="small"
-                    placeholder="Search by workflow, module, path, requester…"
+                    placeholder="Search changes"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    sx={{ minWidth: 320 }}
+                    sx={{width: "250px"}}
                 />
-                <Tooltip title="Refresh">
+                {/* <Tooltip title="Refresh">
                     <span>
-                        <IconButton onClick={() => void loadChanges()} disabled={loading}>
-                            <RefreshIcon className="!text-gray-800" />
+                        <IconButton size="small" aria-label="Refresh" onClick={() => void loadChanges()} disabled={loading} sx={{ color: "inherit" }}>
+                            <RefreshIcon fontSize="small" />
                         </IconButton>
                     </span>
-                </Tooltip>
-                {!loading && (
-                    <Chip
-                        size="small"
-                        variant="outlined"
-                        className="!text-primary !border-primary"
-                        label={`${filtered.length} changes`}
-                    />
-                )}
-            </div>
+                </Tooltip> */}
+            </Toolbar>
 
-            {/* Status tabs */}
-            <Paper elevation={0} className="!border !border-gray-200 !mb-3 bg-white">
-                <Tabs
-                    value={statusTab}
-                    onChange={(_e, v) => setStatusTab(v)}
-                    variant="scrollable"
-                    scrollButtons="auto"
-                    className="text-gray-800"
-                    sx={{
-                        "& .MuiTabs-indicator": {
-                            backgroundColor: "var(--color-primary)",
-                            height: 3,
-                        },
-                    }}
-                >
-                    {TABS.map((t) => (
-                        <Tab
-                            key={t.value || "all"}
-                            value={t.value}
-                            label={t.label}
-                            className="!text-gray-800"
-                        />
-                    ))}
-                </Tabs>
-            </Paper>
+            <Segmented
+                label="Filter by status"
+                value={statusTab || "all"}
+                onChange={(v) => setStatusTab(v === "all" ? "" : v)}
+                options={TABS.map((t) => ({ value: t.value || ("all" as const), label: t.label }))}
+            />
 
             {/* Body */}
             {error ? (
@@ -307,79 +256,55 @@ export default function PendingChanges() {
                     {error}
                 </Alert>
             ) : (
-                <TableContainer className="!border !border-gray-200">
+                <TableContainer className={cardClass}>
                     <Table size="small">
                         <TableHead>
-                            <TableRow className="!bg-gray-50">
-                                <TableCell className="!font-semibold" width="50">#</TableCell>
-                                <TableCell className="!font-semibold">Workflow</TableCell>
-                                {/* <TableCell className="!font-semibold">Module</TableCell> */}
-                                <TableCell className="!font-semibold">Request</TableCell>
-                                <TableCell className="!font-semibold">Requester</TableCell>
-                                <TableCell className="!font-semibold">Submitted</TableCell>
-                                {/* <TableCell className="!font-semibold">Current Level</TableCell> */}
-                                <TableCell className="!font-semibold" width="120">Status</TableCell>
+                            <TableRow>
+                                <TableCell>Change</TableCell>
+                                <TableCell>Requested by</TableCell>
+                                <TableCell width={110}>Status</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
                             {loading ? (
                                 <TableRow>
-                                    <TableCell colSpan={8} align="center">
-                                        <div className="flex justify-center py-10">
-                                            <CircularProgress size={24} />
-                                        </div>
+                                    <TableCell colSpan={3} align="center" sx={{ py: 4 }}>
+                                        <CircularProgress size={24} />
                                     </TableCell>
                                 </TableRow>
                             ) : filtered.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={8} align="center">
-                                        <div className="py-10 text-[12px] text-gray-500">
-                                            No pending changes{statusTab ? ` with status “${statusLabel(statusTab)}”` : ""}.
-                                        </div>
+                                    <TableCell colSpan={3} align="center" sx={{ py: 4 }}>
+                                        <div className="py-6">No changes{statusTab ? ` with status “${statusLabel(statusTab)}”` : ""}.</div>
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                filtered.map((c, idx) => {
-                                    // const current = c.approval?.levels?.find((l) => l.current);
-                                    return (
-                                        <TableRow
-                                            key={c.id}
-                                            sx={getRowColor(idx)}
-                                            className="!cursor-pointer"
-                                            onClick={() => openDetail(c)}
-                                        >
-                                            <TableCell>{idx + 1}</TableCell>
-                                            <TableCell>{c.workflowName}</TableCell>
-                                            {/* <TableCell>{c.approval?.moduleName || "—"}</TableCell> */}
-                                            <TableCell>
-                                                <Box className="flex items-center gap-1">
-                                                    <Chip
-                                                        size="small"
-                                                        variant="outlined"
-                                                        color={methodColor(c.method) as any}
-                                                        label={c.method}
-                                                    />
-                                                    <code className="text-xs text-gray-700">{c.path}</code>
-                                                </Box>
-                                            </TableCell>
-                                            <TableCell>{c.approval?.submittedByName || c.requestedBy || "—"}</TableCell>
-                                            <TableCell>{formatDateTime(c.submittedAt)}</TableCell>
-                                            {/* <TableCell>
-                                                {current?.levelTitle ??
-                                                    (c.approval?.currentLevelSeq
-                                                        ? `Level ${c.approval.currentLevelSeq}`
-                                                        : "—")}
-                                            </TableCell> */}
-                                            <TableCell>
-                                                <Chip
-                                                    size="small"
-                                                    label={statusLabel(c.status)}
-                                                    color={statusColor(c.status) as any}
-                                                />
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })
+                                filtered.map((c, idx) => (
+                                    <TableRow
+                                        key={c.id}
+                                        sx={getRowColor(idx)}
+                                        className="!cursor-pointer"
+                                        tabIndex={0}
+                                        onClick={() => openDetail(c)}
+                                        onKeyDown={(e) => e.key === "Enter" && void openDetail(c)}
+                                    >
+                                        <TableCell>
+                                            <span className="font-medium">
+                                                {methodLabel(c.method)} · {c.workflowName}
+                                            </span>
+                                            <span className={`block break-all text-[11px] ${mutedClass}`}>{c.path}</span>
+                                        </TableCell>
+                                        <TableCell>
+                                            {c.approval?.submittedByName || c.requestedBy || "—"}
+                                            <span className={`block text-[11px] ${mutedClass}`}>
+                                                {formatDateTime(c.submittedAt)}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip size="small" label={statusLabel(c.status)} color={statusColor(c.status)} />
+                                        </TableCell>
+                                    </TableRow>
+                                ))
                             )}
                         </TableBody>
                     </Table>
@@ -387,15 +312,11 @@ export default function PendingChanges() {
             )}
 
             {/* Detail Drawer */}
-            <Drawer
-                anchor="right"
-                open={!!selected}
-                onClose={() => setSelected(null)}
-            >
-                <div className="bg-white relative top-[68px]">
+            <Drawer {...drawerProps} open={!!selected} onClose={() => setSelected(null)}>
+                <div className="flex h-full flex-col">
                     <div className="flex items-start justify-between gap-3 p-3 border-b border-gray-200">
                         <div>
-                            <Typography variant="h6" className="!font-bold !text-gray-800">
+                            <Typography variant="h6" className="!font-bold !text-[var(--text-primary)]">
                                 Held Change
                             </Typography>
                             {selected && (
@@ -408,7 +329,7 @@ export default function PendingChanges() {
                             )}
                         </div>
                         <IconButton onClick={() => setSelected(null)}>
-                            <CloseIcon className="!text-gray-800" />
+                            <CloseIcon sx={{ color: "var(--text-primary)" }} />
                         </IconButton>
                     </div>
 
@@ -417,14 +338,14 @@ export default function PendingChanges() {
                             <CircularProgress size={28} />
                         </div>
                     ) : selected ? (
-                        <div className="p-4 h-[calc(100vh-192px)] overflow-y-auto">
+                        <div className="flex-1 overflow-y-auto p-4">
                             {/* Meta grid */}
                             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
                                 <Info label="Status">
                                     <Chip
                                         size="small"
                                         label={statusLabel(selected.status)}
-                                        color={statusColor(selected.status) as any}
+                                        color={statusColor(selected.status)}
                                     />
                                 </Info>
                                 <Info label="Submitted At" value={formatDate(selected.submittedAt)} />
@@ -448,25 +369,22 @@ export default function PendingChanges() {
                             <Divider className="!my-4 !border !border-gray-200" />
 
                             {/* Held request */}
-                            <Typography variant="subtitle1" className="!font-semibold !mb-2 !text-gray-800">
-                                Original Request
+                            <Typography variant="subtitle1" className="!font-semibold !mb-2 !text-[var(--text-primary)]">
+                                What was requested
                             </Typography>
                             <div className="rounded-md border border-gray-200 p-3 space-y-2">
-                                <Box className="flex items-center gap-2">
-                                    <Chip
-                                        size="small"
-                                        variant="outlined"
-                                        color={methodColor(selected.method) as any}
-                                        label={selected.method}
-                                    />
-                                    <code className="text-xs text-gray-800">{selected.path}</code>
-                                </Box>
+                                <p className="text-sm font-medium">
+                                    {methodLabel(selected.method)} · {selected.workflowName}
+                                </p>
+                                <code className={`block break-all text-[11px] ${mutedClass}`}>
+                                    {selected.method} {selected.path}
+                                </code>
                                 {selected.query && (
                                     <div>
                                         <Typography variant="caption" className="!text-gray-500">
                                             Query
                                         </Typography>
-                                        <pre className="mt-0.5 whitespace-pre-wrap break-all rounded bg-gray-50 p-2 text-[11px] text-gray-700">
+                                        <pre className="mt-0.5 whitespace-pre-wrap break-all rounded bg-[var(--bg-secondary)] p-2 text-[11px]">
                                             {selected.query}
                                         </pre>
                                     </div>
@@ -476,7 +394,7 @@ export default function PendingChanges() {
                                         <Typography variant="caption" className="!text-gray-500">
                                             Body
                                         </Typography>
-                                        <pre className="mt-0.5 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-2 text-[11px] text-gray-700">
+                                        <pre className="mt-0.5 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-[var(--bg-secondary)] p-2 text-[11px]">
                                             {JSON.stringify(selected.body, null, 2)}
                                         </pre>
                                     </div>
@@ -486,14 +404,14 @@ export default function PendingChanges() {
                             <Divider className="!my-4" />
 
                             {/* Approval progress */}
-                            <Typography variant="subtitle1" className="!font-semibold !mb-2 !text-gray-800">
+                            <Typography variant="subtitle1" className="!font-semibold !mb-2 !text-[var(--text-primary)]">
                                 Approval Progress
                             </Typography>
                             <div className="flex flex-col gap-3">
                                 {(selected.approval?.levels ?? []).map((lvl) => (
                                     <div
                                         key={lvl.seqNo}
-                                        className={`rounded-lg border p-3 ${lvl.current ? "border-blue-400 bg-blue-50 dark:bg-blue-50/50" : "border-gray-200"
+                                        className={`rounded-lg border p-3 ${lvl.current ? "border-blue-400 bg-[color-mix(in_srgb,#3b82f6_10%,transparent)]" : "border-gray-200"
                                             }`}
                                     >
                                         <div className="flex items-center justify-between">
@@ -562,7 +480,7 @@ export default function PendingChanges() {
                                                             <Chip
                                                                 size="small"
                                                                 label={d.decision}
-                                                                color={statusColor(d.decision) as any}
+                                                                color={statusColor(d.decision)}
                                                             />
                                                         </div>
                                                         {d.comments && (
@@ -629,7 +547,7 @@ export default function PendingChanges() {
                                                     <Typography variant="caption" className="!text-gray-500">
                                                         Response
                                                     </Typography>
-                                                    <pre className="mt-0.5 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-2 text-[11px] text-gray-700">
+                                                    <pre className="mt-0.5 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-[var(--bg-secondary)] p-2 text-[11px]">
                                                         {selected.appliedResponse}
                                                     </pre>
                                                 </div>
@@ -650,7 +568,7 @@ export default function PendingChanges() {
                                     <Button
                                         variant="outlined"
                                         color="inherit"
-                                        className="!text-gray-800 !border-gray-200"
+                                        className="!text-[var(--text-primary)] !border-gray-200"
                                         startIcon={<UndoIcon />}
                                         onClick={() => openDecision("returned")}
                                         disabled={deciding}
@@ -689,6 +607,7 @@ export default function PendingChanges() {
                 onClose={() => !deciding && setDecisionOpen(false)}
                 fullWidth
                 maxWidth="sm"
+                slotProps={dialogSlotProps}
             >
                 <DialogTitle className="flex items-center justify-between !p-3 !border-b !border-gray-200">
                     <span className="!ml-2">
@@ -702,25 +621,10 @@ export default function PendingChanges() {
                         onClick={() => setDecisionOpen(false)}
                         disabled={deciding}
                     >
-                        <CloseIcon className="!text-gray-800 !w-4" />
+                        <CloseIcon className="!text-[var(--text-primary)] !w-4" />
                     </IconButton>
                 </DialogTitle>
                 <DialogContent className="!p-4 space-y-4">
-                    <FormControl fullWidth size="small">
-                        <InputLabel>Decision</InputLabel>
-                        <Select
-                            label="Decision"
-                            value={decisionValue}
-                            onChange={(e) =>
-                                setDecisionValue(e.target.value as ApprovalChangeDecision)
-                            }
-                        >
-                            <MenuItem value="approved">Approved</MenuItem>
-                            <MenuItem value="rejected">Rejected</MenuItem>
-                            <MenuItem value="returned">Returned</MenuItem>
-                        </Select>
-                    </FormControl>
-
                     <TextField
                         label="Comments"
                         fullWidth
@@ -732,7 +636,7 @@ export default function PendingChanges() {
                     />
 
                     {decisionValue === "approved" && (
-                        <Alert severity="info" variant="outlined">
+                        <Alert severity="info" variant="outlined" sx={{ "& .MuiAlert-message": { color: "var(--text-primary)" } }}>
                             If this is the final approval, the original request will be
                             replayed and applied. The outcome will appear in the
                             <strong> Applied Outcome </strong> section.
@@ -744,7 +648,7 @@ export default function PendingChanges() {
                         onClick={() => setDecisionOpen(false)}
                         disabled={deciding}
                         variant="outlined"
-                        className="!text-gray-800 !border-gray-300"
+                        className="!text-[var(--text-primary)] !border-gray-300"
                     >
                         Cancel
                     </Button>
@@ -756,7 +660,13 @@ export default function PendingChanges() {
                         disabled={deciding}
                         startIcon={deciding ? <CircularProgress size={14} color="inherit" /> : null}
                     >
-                        {deciding ? "Submitting..." : "Submit decision"}
+                        {deciding
+                            ? "Submitting..."
+                            : decisionValue === "approved"
+                                ? "Approve"
+                                : decisionValue === "rejected"
+                                    ? "Reject"
+                                    : "Return"}
                     </Button>
                 </DialogActions>
             </Dialog>
@@ -778,7 +688,7 @@ function Info({
             <Typography variant="caption" className="!text-gray-500">
                 {label}
             </Typography>
-            <div className="mt-0.5 text-gray-800">
+            <div className="mt-0.5 text-[var(--text-primary)]">
                 {children ?? <Typography variant="body2">{value || "—"}</Typography>}
             </div>
         </div>

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -18,11 +16,9 @@ import {
   TableRow,
   TextField,
   Tooltip,
-  Typography,
 } from "@mui/material";
 import {
   Add as AddIcon,
-  CloseOutlined,
   Delete as DeleteIcon,
   Edit as EditIcon,
   Refresh as RefreshIcon,
@@ -32,6 +28,7 @@ import {
   type ApprovalModule,
 } from "../../../../services/modules/approvalWorkflow";
 import { useUI } from "../../../../context/Snackbar";
+import { Toolbar, cardClass, dialogSlotProps, mutedClass } from "./approvalUi";
 import { getRowColor } from "../../../const";
 import { formatDateTime } from "../../../../utils/dateFormatter";
 
@@ -100,7 +97,7 @@ export default function ApprovalModuleManagement() {
 
   useEffect(() => {
     void loadModules();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [debouncedSearch]);
 
   const openCreate = () => {
@@ -189,219 +186,151 @@ export default function ApprovalModuleManagement() {
   };
 
   return (
-    <Box className="space-y-4">
-      <div className="flex bg-white items-center justify-between gap-4 rounded-md p-2 border border-gray-200">
-        <Box className="flex items-center gap-3">
-          <Typography variant="h6" className="!font-bold">
-            Approval Modules
-          </Typography>
-          <Chip
-            label={`${modules.length} total`}
-            size="small"
-            className="!text-primary !border-primary"
-            variant="outlined"
-          />
-        </Box>
-        <Box className="flex items-center gap-2">
+    <div className="space-y-2">
+      <Toolbar hint="A module is an area of the system, such as Employee or Leave. Link its database tables so approvals can apply to it.">
+        <div className="flex items-center gap-2">
           <TextField
-            size="small"
-            placeholder="Search modules..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Button
-            variant="contained"
-            className="!bg-primary whitespace-nowrap w-full"
-            startIcon={<AddIcon />}
-            onClick={openCreate}
-          >
-            New Module
-          </Button>
-          <Tooltip title="Refresh">
-            <IconButton onClick={loadModules}>
-              <RefreshIcon className="!w-4 text-gray-800" />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      </div>
+          size="small"
+          placeholder="Search modules"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <Button
+          size="small"
+          variant="contained"
+          disableElevation
+          className="!bg-primary !text-white !whitespace-nowrap !px-8"
+          startIcon={<AddIcon />}
+          onClick={openCreate}
+        >
+          New module
+        </Button>
+        <Tooltip title="Refresh">
+          <IconButton size="small" aria-label="Refresh" onClick={loadModules} sx={{ color: "inherit" }}>
+            <RefreshIcon fontSize="small" className="!w-4"/>
+          </IconButton>
+        </Tooltip>
+        </div>
+      </Toolbar>
 
-      <div>
-        {/* {loading ? (
-          <Alert severity="info">Loading modules...</Alert>
-        ) : ( */}
-          <TableContainer className="rounded-md bg-white-50 border border-gray-200 max-h-[calc(100vh-300px)] overflow-auto">
-            <Table stickyHeader>
-              <TableHead>
-                <TableRow>
-                  <TableCell className="!font-bold" width="50px">
-                    #
-                  </TableCell>
-                  <TableCell className="!font-bold">Module Name</TableCell>
-                  <TableCell className="!font-bold">Table Names</TableCell>
-                  <TableCell className="!font-bold">Description</TableCell>
-                  <TableCell className="!font-bold" width="120px">
-                    Status
-                  </TableCell>
-                  <TableCell className="!font-bold" width="150px">
-                    Updated
-                  </TableCell>
-                  <TableCell
-                    className="!font-bold"
-                    width="140px"
-                    align="right"
-                  >
-                    Actions
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {modules.map((m, idx) => (
-                  <TableRow key={m.id} sx={getRowColor(idx)}>
-                    <TableCell>{idx + 1}</TableCell>
-                    <TableCell className="!font-medium">
-                      {m.moduleName}
-                    </TableCell>
-                    <TableCell>
-                      {m.tableNames ? (
-                        <Box className="flex flex-wrap gap-1">
-                          {m.tableNames.split(",").map((t) => (
-                            <Chip
-                              key={t.trim()}
-                              label={t.trim()}
-                              size="small"
-                              variant="outlined"
-                              className="text-gray-800"
-                            />
-                          ))}
-                        </Box>
-                      ) : (
-                        "-"
-                      )}
-                    </TableCell>
-                    <TableCell>{m.description || "-"}</TableCell>
-                    <TableCell>
-                      <Switch
-                        size="small"
-                        checked={m.active}
-                        onChange={() => handleToggle(m)}
-                        color="success"
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {m.updatedAt ? formatDateTime(m.updatedAt) : "-"}
-                    </TableCell>
-                    <TableCell align="right">
-                      <IconButton size="small" onClick={() => openEdit(m)}>
-                        <EditIcon
-                          fontSize="small"
-                          className="!w-4 !text-blue-500"
-                        />
-                      </IconButton>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        onClick={() => handleDelete(m)}
-                      >
-                        <DeleteIcon fontSize="small" className="!w-4" />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {modules.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      align="center"
-                    >
-                      <div className="py-6 text-gray-600">No modules found. Create your first module to begin.</div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        {/* )} */}
-      </div>
+      <TableContainer className={`${cardClass} max-h-[calc(100vh-320px)]`}>
+        <Table size="small" stickyHeader>
+          <TableHead>
+            <TableRow>
+              <TableCell>S No</TableCell>
+              <TableCell>Module</TableCell>
+              <TableCell>Database tables</TableCell>
+              <TableCell width={80}>Active</TableCell>
+              <TableCell width={96} align="right">
+                Actions
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {modules.map((m, idx) => (
+              <TableRow key={m.id} sx={getRowColor(idx)}>
+                <TableCell>{idx + 1}</TableCell>
+                <TableCell title={m.updatedAt ? `Updated ${formatDateTime(m.updatedAt)}` : undefined}>
+                  <span className="font-medium">{m.moduleName}</span>
+                  {m.description && (
+                    <span className={`block text-[11px] ${mutedClass}`}>{m.description}</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {m.tableNames?.trim() ? (
+                    m.tableNames
+                  ) : (
+                    <span className="text-amber-600">None linked</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <Switch
+                    size="small"
+                    checked={m.active}
+                    onChange={() => handleToggle(m)}
+                    color="success"
+                    slotProps={{ input: { "aria-label": `${m.moduleName} active` } }}
+                  />
+                </TableCell>
+                <TableCell align="right" className="whitespace-nowrap">
+                  <IconButton size="small" aria-label={`Edit ${m.moduleName}`} onClick={() => openEdit(m)}>
+                    <EditIcon className="text-blue-500 !w-3.5" />
+                  </IconButton>
+                  <IconButton size="small" color="error" aria-label={`Delete ${m.moduleName}`} onClick={() => handleDelete(m)}>
+                    <DeleteIcon className="!w-4"/>
+                  </IconButton>
+                </TableCell>
+              </TableRow>
+            ))}
+            {modules.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
+                  No modules found. Create your first module to begin.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
 
       {/* Create/Edit Dialog */}
-      <Dialog
-        open={dialogOpen}
-        onClose={closeDialog}
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle className="flex items-center justify-between !p-2 !border-b !border-gray-200">
-          <div className="!ml-4">
-            {form.id ? "Edit Module" : "New Module"}
-          </div>
-          <IconButton onClick={closeDialog} disabled={saving}>
-            <CloseOutlined className="!text-gray-800 !w-4" />
-          </IconButton>
+      <Dialog open={dialogOpen} onClose={closeDialog} fullWidth maxWidth="sm" slotProps={dialogSlotProps}>
+        <DialogTitle className="!border-b !border-gray-200 !p-4">
+          {form.id ? "Edit module" : "New module"}
         </DialogTitle>
-        <DialogContent className="!p-4">
-          <Box className="space-y-6 pt-1">
+        <DialogContent>
+          <div className="space-y-6 pt-6">
             <TextField
-              label="Module Name"
+              label="Module name"
               required
               fullWidth
               value={form.moduleName}
-              onChange={(e) =>
-                setForm({ ...form, moduleName: e.target.value })
-              }
+              onChange={(e) => setForm({ ...form, moduleName: e.target.value })}
             />
             <TextField
-              label="Table Names"
+              label="Database tables"
               fullWidth
               placeholder="e.g. users, orders, invoices"
-              helperText="Comma-separated list of table names."
+              helperText="Separate names with commas. Approvals cannot be turned on without at least one."
               value={form.tableNames}
-              onChange={(e) =>
-                setForm({ ...form, tableNames: e.target.value })
-              }
+              onChange={(e) => setForm({ ...form, tableNames: e.target.value })}
             />
             <TextField
               label="Description"
               fullWidth
               multiline
-              rows={3}
+              rows={4}
               value={form.description}
-              onChange={(e) =>
-                setForm({ ...form, description: e.target.value })
-              }
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
             <FormControlLabel
               control={
                 <Switch
                   checked={form.active}
-                  onChange={(e) =>
-                    setForm({ ...form, active: e.target.checked })
-                  }
+                  onChange={(e) => setForm({ ...form, active: e.target.checked })}
                   color="success"
                 />
               }
               label={form.active ? "Active" : "Inactive"}
             />
-          </Box>
+          </div>
         </DialogContent>
-        <DialogActions className="border-t border-gray-200">
-          <Button
-            onClick={closeDialog}
-            disabled={saving}
-            variant="outlined"
-            className="!text-gray-800 !border-gray-200"
-          >
+        <DialogActions className="!border-t !border-gray-200">
+          <Button size="small" variant="outlined" className="!text-gray-800 !border-gray-200" onClick={closeDialog} disabled={saving}>
             Cancel
           </Button>
           <Button
+            size="small"
             variant="contained"
+            disableElevation
+            className="!bg-primary !text-white"
             onClick={handleSave}
             disabled={saving}
-            className="!bg-primary"
           >
             {saving ? "Saving..." : "Save"}
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </div>
   );
 }

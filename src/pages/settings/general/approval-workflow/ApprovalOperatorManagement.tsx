@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
     Box,
     Button,
-    Chip,
     Dialog,
     DialogActions,
     DialogContent,
@@ -18,7 +17,6 @@ import {
     TableRow,
     TextField,
     Tooltip,
-    Typography,
 } from "@mui/material";
 import {
     Add as AddIcon,
@@ -32,6 +30,7 @@ import {
     type ApprovalOperator,
 } from "../../../../services/modules/approvalWorkflow";
 import { useUI } from "../../../../context/Snackbar";
+import { Toolbar, cardClass, dialogSlotProps, mutedClass } from "./approvalUi";
 import { getRowColor } from "../../../const";
 
 const getErrorMessage = (error: unknown, fallback: string) => {
@@ -81,6 +80,7 @@ export default function ApprovalOperatorManagement() {
 
     useEffect(() => {
         void loadOperators();
+         
     }, []);
 
     const openCreate = () => {
@@ -146,80 +146,64 @@ export default function ApprovalOperatorManagement() {
     };
 
     return (
-        <Box className="space-y-4">
-            <div className="flex bg-white items-center justify-between gap-4 rounded-md p-2">
-                <Box className="flex items-center gap-3">
-                    <Typography variant="h6" className="!font-bold">Approval Operators</Typography>
-                    <Chip label={`${operators.length} total`} size="small" className="!text-primary !border-primary" variant="outlined" />
-                </Box>
-                <Box className="flex items-center gap-2">
-                    <Button variant="contained" className="!bg-primary" startIcon={<AddIcon />} onClick={openCreate}>
-                        New Operator
-                    </Button>
-                    <Tooltip title="Refresh">
-                        <IconButton onClick={loadOperators}>
-                            <RefreshIcon className="!text-gray-800" />
-                        </IconButton>
-                    </Tooltip>
-                </Box>
-            </div>
+        <div className="space-y-2">
+            <Toolbar hint="Comparisons are how a condition checks a field, such as Equals or Greater than.">
+                <Button size="small" variant="contained" disableElevation className="!bg-primary !text-white" startIcon={<AddIcon />} onClick={openCreate}>
+                    New comparison
+                </Button>
+                <Tooltip title="Refresh">
+                    <IconButton size="small" aria-label="Refresh" onClick={loadOperators} sx={{ color: "inherit" }}>
+                        <RefreshIcon fontSize="small" />
+                    </IconButton>
+                </Tooltip>
+            </Toolbar>
 
-            <div className="rounded-md">
-                {/* {loading ? (
-                    <Alert severity="info">Loading operators...</Alert>
-                ) : ( */}
-                    <TableContainer className="rounded-md bg-white border border-gray-200 max-h-[calc(100vh-300px)] overflow-auto">
-                        <Table size="small" stickyHeader>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell className="!font-bold" width="50px">#</TableCell>
-                                    <TableCell className="!font-bold" width="140px">Symbol</TableCell>
-                                    <TableCell className="!font-bold">Label</TableCell>
-                                    <TableCell className="!font-bold" width="120px">Status</TableCell>
-                                    <TableCell className="!font-bold" width="140px" align="right">Actions</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {operators.map((o, idx) => (
-                                    <TableRow key={o.id} sx={getRowColor(idx)}>
-                                        <TableCell>{idx + 1}</TableCell>
-                                        <TableCell>
-                                            <Chip label={o.symbol} size="small" className="!text-primary !border-primary" variant="outlined" />
-                                        </TableCell>
-                                        <TableCell className="!font-medium">{o.label}</TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                label={o.active ? "Active" : "Inactive"}
-                                                size="small"
-                                                color={o.active ? "success" : "default"}
-                                            />
-                                        </TableCell>
-                                        <TableCell align="right">
-                                            <IconButton size="small" onClick={() => openEdit(o)}>
-                                                <EditIcon fontSize="small" className="!w-4 text-blue-500" />
-                                            </IconButton>
-                                            <IconButton size="small" color="error" onClick={() => handleDelete(o)}>
-                                                <DeleteIcon fontSize="small" className="!w-4" />
-                                            </IconButton>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                                {operators.length === 0 && (
-                                    <TableRow>
-                                        <TableCell colSpan={5} align="center" sx={{ py: 4, color: "text.secondary" }}>
-                                            No operators configured yet.
-                                        </TableCell>
-                                    </TableRow>
-                                )}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-                {/* )} */}
-            </div>
+            <TableContainer className={`${cardClass} max-h-[calc(100vh-320px)]`}>
+                <Table size="small" stickyHeader>
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>S No</TableCell>
+                            <TableCell width={120}>Symbol</TableCell>
+                            <TableCell>Meaning</TableCell>
+                            <TableCell width={100}>Status</TableCell>
+                            <TableCell width={96} align="right">Actions</TableCell>
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {operators.map((o, idx) => (
+                            <TableRow key={o.id} sx={getRowColor(idx)}>
+                                <TableCell>{idx +1}</TableCell>
+                                <TableCell><code>{o.symbol}</code></TableCell>
+                                <TableCell>{o.label}</TableCell>
+                                <TableCell>
+                                    <span className={o.active ? "text-green-600" : mutedClass}>
+                                        {o.active ? "Active" : "Inactive"}
+                                    </span>
+                                </TableCell>
+                                <TableCell align="right" className="whitespace-nowrap">
+                                    <IconButton size="small" aria-label={`Edit ${o.label}`} onClick={() => openEdit(o)}>
+                                        <EditIcon className="text-blue-500 !w-3.5" />
+                                    </IconButton>
+                                    <IconButton size="small" color="error" aria-label={`Delete ${o.label}`} onClick={() => handleDelete(o)}>
+                                        <DeleteIcon className="!w-4"/>
+                                    </IconButton>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                        {operators.length === 0 && (
+                            <TableRow>
+                                <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
+                                   <div className="py-6"> No comparisons configured yet.</div>
+                                </TableCell>
+                            </TableRow>
+                        )}
+                    </TableBody>
+                </Table>
+            </TableContainer>
 
-            <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="xs">
+            <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="xs" slotProps={dialogSlotProps}>
                 <DialogTitle className="flex items-center justify-between !p-2 !border-b border-gray-200">
-                    <div className="ml-4">{form.id ? "Edit Operator" : "New Operator"}</div>
+                    <div className="ml-4">{form.id ? "Edit comparison" : "New comparison"}</div>
                     <IconButton onClick={() => setDialogOpen(false)}>
                         <CloseOutlined className="!w-4 !text-gray-800" />
                     </IconButton>
@@ -261,6 +245,6 @@ export default function ApprovalOperatorManagement() {
                     </Button>
                 </DialogActions>
             </Dialog>
-        </Box>
+        </div>
     );
 }
