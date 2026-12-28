@@ -1,108 +1,55 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Box,
-  Button,
-  Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Typography,
-  FormControlLabel,
-  CircularProgress,
-  Skeleton,
-  Tooltip,
-  IconButton,
-  Chip,
-  Paper,
-  Stack,
-  Divider,
   Alert,
-  Checkbox,
-  Drawer,
-  FormControl,
-  InputLabel,
-  Select,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  Menu,
   MenuItem,
-  TablePagination,
+  Skeleton,
+  Switch,
+  Tooltip,
 } from "@mui/material";
 import {
-  Refresh as RefreshIcon,
-  RestartAlt as ResetIcon,
-  Save as SaveIcon,
-  WarningAmber as WarningIcon,
-  Close as CloseIcon,
   CheckCircle as CheckCircleIcon,
+  KeyboardArrowDown as ArrowDownIcon,
   RadioButtonUnchecked as UncheckedIcon,
+  Refresh as RefreshIcon,
+  Search as SearchIcon,
+  Visibility as ViewIcon,
 } from "@mui/icons-material";
 import {
   approvalWorkflowService,
   type ApprovalMatrix,
   type ApprovalMatrixModule,
-  type ApprovalEndpoint,
-  type ApprovalMatrixAction,
 } from "../../../../services/modules/approvalWorkflow";
 import { useUI } from "../../../../context/Snackbar";
-import { getRowColor } from "../../../const";
+import ApprovalEndpointsDrawer from "./ApprovalEndpointsDrawer";
+import { Segmented, cardClass, dialogSlotProps, mutedClass } from "./approvalUi";
+import {
+  MATRIX_ACTIONS,
+  getErrorMessage,
+  splitTableNames,
+  type MatrixField,
+  type MatrixRow,
+} from "./approvalMatrixShared";
 
-export type PermissionField = "create" | "update" | "delete" | "statusChange";
+export type PermissionField = MatrixField;
 
-interface MatrixRow {
-  moduleId: string;
-  moduleName: string;
-  tableNames: string;
-  active: boolean;
-  endpointCount: number;
-  create: boolean;
-  update: boolean;
-  delete: boolean;
-  statusChange: boolean;
-}
+// Also used by the Configurations tab.
+// eslint-disable-next-line react-refresh/only-export-components
+export const PERMISSION_FIELDS: PermissionField[] = MATRIX_ACTIONS.map((a) => a.field);
 
-export const PERMISSION_FIELDS: PermissionField[] = [
-  "create",
-  "update",
-  "delete",
-  "statusChange",
-];
-
-export const PERMISSION_LABELS: Record<PermissionField, string> = {
-  create: "Create",
-  update: "Update",
-  delete: "Delete",
-  statusChange: "Status change",
-};
-
-// const ACTION_TO_FIELD: Record<ApprovalMatrixAction, PermissionField> = {
-//   create: "create",
-//   update: "update",
-//   delete: "delete",
-//   status_change: "statusChange",
-// };
-
-const getErrorMessage = (error: unknown, fallback: string) => {
-  if (typeof error === "object" && error !== null && "response" in error) {
-    const response = error.response;
-    if (typeof response === "object" && response !== null && "data" in response) {
-      const data = response.data;
-      if (
-        typeof data === "object" &&
-        data !== null &&
-        "message" in data &&
-        typeof data.message === "string"
-      ) {
-        return data.message;
-      }
-    }
-  }
-  return error instanceof Error ? error.message : fallback;
-};
+type ViewFilter = "all" | "on" | "off" | "setup";
 
 const toRow = (m: ApprovalMatrixModule): MatrixRow => ({
   moduleId: m.id,
   moduleName: m.moduleName,
+  description: m.description,
   tableNames: m.tableNames,
   active: m.active,
   endpointCount: m.endpointCount,
@@ -112,18 +59,36 @@ const toRow = (m: ApprovalMatrixModule): MatrixRow => ({
   statusChange: m.statusChange,
 });
 
-const serializeRows = (rows: MatrixRow[]) =>
-  JSON.stringify(
-    rows.map((r) => ({
-      moduleId: r.moduleId,
-      create: r.create,
-      update: r.update,
-      delete: r.delete,
-      statusChange: r.statusChange,
-    }))
-  );
+const hasTables = (row: MatrixRow) => splitTableNames(row.tableNames).length > 0;
+const hasAnyRule = (row: MatrixRow) => PERMISSION_FIELDS.some((f) => row[f]);
 
-export default function ApprovalMatrixConfig() {
+/** Turning a toggle on needs table names; turning it off is always allowed. */
+const withFields = (
+  row: MatrixRow,
+  fields: PermissionField[],
+  value: boolean
+): MatrixRow => {
+  if (value && !hasTables(row)) return row;
+  const next = { ...row };
+  fields.forEach((f) => {
+    next[f] = value;
+  });
+  return next;
+};
+
+const summarise = (row: MatrixRow) => {
+  const on = MATRIX_ACTIONS.filter((a) => row[a.field]).map((a) => a.label);
+  if (on.length === 0) return "No approval needed";
+  if (on.length === MATRIX_ACTIONS.length) return "Every change needs approval";
+  return `Approval needed for: ${on.join(", ")}`;
+};
+
+interface Props {
+  /** Opens the Modules tab, where table names are set up. */
+  onOpenModules?: () => void;
+}
+
+export default function ApprovalMatrixConfig({ onOpenModules }: Props) {
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
   const initRanRef = useRef(false);
 
@@ -137,35 +102,60 @@ export default function ApprovalMatrixConfig() {
   const [rows, setRows] = useState<MatrixRow[]>([]);
   const [baselineRows, setBaselineRows] = useState<MatrixRow[]>([]);
 
-  // ---- Endpoint drill-down ----
-  const [endpointModule, setEndpointModule] = useState<MatrixRow | null>(null);
-  const [endpoints, setEndpoints] = useState<ApprovalEndpoint[]>([]);
-  const [endpointsLoading, setEndpointsLoading] = useState(false);
-  const [endpointError, setEndpointError] = useState<string | null>(null);
-  const [actionFilter, setActionFilter] = useState<"" | ApprovalMatrixAction>("");
-  const [methodFilter, setMethodFilter] = useState<
-    "" | "POST" | "PUT" | "PATCH" | "DELETE"
-  >("");
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [search, setSearch] = useState("");
+  const [viewFilter, setViewFilter] = useState<ViewFilter>("all");
+  const [bulkAnchor, setBulkAnchor] = useState<HTMLElement | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [endpointModuleId, setEndpointModuleId] = useState<string | null>(null);
 
   // ---------- Derived ----------
-  const isDirty = useMemo(
-    () =>
-      requireApprovals !== baselineRequireApprovals ||
-      serializeRows(rows) !== serializeRows(baselineRows),
-    [requireApprovals, baselineRequireApprovals, rows, baselineRows]
+  const baselineById = useMemo(
+    () => new Map(baselineRows.map((r) => [r.moduleId, r] as const)),
+    [baselineRows]
   );
 
-  const activeCount = useMemo(
+  /** Every unsaved toggle, grouped by module. */
+  const changes = useMemo(
     () =>
-      rows.reduce(
-        (total, r) =>
-          total + PERMISSION_FIELDS.reduce((n, f) => n + (r[f] ? 1 : 0), 0),
-        0
-      ),
+      rows.flatMap((row) => {
+        const before = baselineById.get(row.moduleId);
+        const items = MATRIX_ACTIONS.filter(
+          (a) => !before || before[a.field] !== row[a.field]
+        ).map((a) => ({ label: a.label, field: a.field, on: row[a.field] }));
+        return items.length ? [{ row, items }] : [];
+      }),
+    [rows, baselineById]
+  );
+
+  const masterChanged = requireApprovals !== baselineRequireApprovals;
+  const changeCount =
+    changes.reduce((n, c) => n + c.items.length, 0) + (masterChanged ? 1 : 0);
+  const isDirty = changeCount > 0;
+
+  const counts = useMemo(
+    () => ({
+      all: rows.length,
+      on: rows.filter(hasAnyRule).length,
+      off: rows.filter((r) => hasTables(r) && !hasAnyRule(r)).length,
+      setup: rows.filter((r) => !hasTables(r)).length,
+    }),
     [rows]
   );
+
+  const visibleRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (viewFilter === "on" && !hasAnyRule(r)) return false;
+      if (viewFilter === "off" && (!hasTables(r) || hasAnyRule(r))) return false;
+      if (viewFilter === "setup" && hasTables(r)) return false;
+      return (
+        !term ||
+        `${r.moduleName} ${r.description ?? ""}`.toLowerCase().includes(term)
+      );
+    });
+  }, [rows, search, viewFilter]);
+
+  const endpointModule = rows.find((r) => r.moduleId === endpointModuleId) ?? null;
 
   // ---------- Load ----------
   const loadMatrix = async (opts?: { silent?: boolean }) => {
@@ -200,83 +190,72 @@ export default function ApprovalMatrixConfig() {
     if (initRanRef.current) return;
     initRanRef.current = true;
     void loadMatrix();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ---------- Mutations (local) ----------
-  const handleToggle = (index: number, field: PermissionField) => {
-    setRows((prev) => {
-      const next = [...prev];
-      next[index] = { ...next[index], [field]: !next[index][field] };
-      return next;
-    });
-  };
-
-  const setColumn = (field: PermissionField, value: boolean) => {
-    setRows((prev) => prev.map((r) => ({ ...r, [field]: value })));
-  };
-
-  const setAllPermissions = (value: boolean) => {
+  const updateRows = (
+    fields: PermissionField[],
+    value: boolean,
+    moduleId?: string
+  ) => {
     setRows((prev) =>
-      prev.map((r) => ({
-        ...r,
-        create: value,
-        update: value,
-        delete: value,
-        statusChange: value,
-      }))
+      prev.map((r) =>
+        !moduleId || r.moduleId === moduleId ? withFields(r, fields, value) : r
+      )
     );
   };
 
-  const handleReset = () => {
-    if (!isDirty) return;
+  const applyToAll = (fields: PermissionField[], value: boolean) => {
+    updateRows(fields, value);
+    setBulkAnchor(null);
+  };
+
+  const confirmIfDirty = (
+    message: string,
+    confirmText: string,
+    proceed: () => void
+  ) => {
+    if (!isDirty) {
+      proceed();
+      return;
+    }
     showConfirmDialog({
       title: "Discard changes?",
-      message:
-        "This will revert all pending toggles back to the last saved matrix.",
-      confirmText: "Discard",
+      message,
+      confirmText,
       cancelText: "Keep editing",
-      onConfirm: async () => {
-        setRows(baselineRows.map((r) => ({ ...r })));
-        setRequireApprovals(baselineRequireApprovals);
-      },
+      onConfirm: proceed,
     });
   };
+
+  const handleReset = () =>
+    confirmIfDirty(
+      "This will revert all pending toggles back to the last saved matrix.",
+      "Discard",
+      () => {
+        setRows(baselineRows.map((r) => ({ ...r })));
+        setRequireApprovals(baselineRequireApprovals);
+      }
+    );
 
   // ---------- Save ----------
   const handleSave = async () => {
     setSaving(true);
     try {
-      const baselineById = new Map(
-        baselineRows.map((r) => [r.moduleId, r] as const)
-      );
-
-      const modulesPayload = rows
-        .filter((r) => {
-          const b = baselineById.get(r.moduleId);
-          if (!b) return true;
-          return (
-            b.create !== r.create ||
-            b.update !== r.update ||
-            b.delete !== r.delete ||
-            b.statusChange !== r.statusChange
-          );
-        })
-        .map((r) => ({
-          id: r.moduleId,
-          create: r.create,
-          update: r.update,
-          delete: r.delete,
-          statusChange: r.statusChange,
-        }));
-
       await approvalWorkflowService.saveApprovalMatrix({
         requireApprovals,
-        modules: modulesPayload,
+        modules: changes.map(({ row }) => ({
+          id: row.moduleId,
+          create: row.create,
+          update: row.update,
+          delete: row.delete,
+          statusChange: row.statusChange,
+        })),
       });
 
       setBaselineRows(rows.map((r) => ({ ...r })));
       setBaselineRequireApprovals(requireApprovals);
+      setReviewOpen(false);
 
       showSnackbar("Approval matrix saved successfully.", "success");
 
@@ -288,112 +267,52 @@ export default function ApprovalMatrixConfig() {
     }
   };
 
-  const handleSaveClick = () => {
-    if (requireApprovals) {
-      void handleSave();
-      return;
-    }
-    showConfirmDialog({
-      title: "Save with approvals disabled?",
-      message:
-        "You're about to save with approvals turned OFF. Configured rules will be preserved but no new changes will be held for approval. Continue?",
-      confirmText: "Save anyway",
-      cancelText: "Go back",
-      onConfirm: () => handleSave(),
-    });
-  };
+  const busy = loading || saving;
+  const loadFailed = !!loadError && rows.length === 0;
 
-  // ---------- Endpoint drill-down ----------
-  const openEndpoints = (row: MatrixRow) => {
-    if (!row.endpointCount) return;
-    setEndpointModule(row);
-    setEndpoints([]);
-    setEndpointError(null);
-    setActionFilter("");
-    setMethodFilter("");
-    setPage(0);
-    // void loadEndpoints(row.moduleId, "", "");
-  };
-
-  const loadEndpoints = async (
-    moduleId: string,
-    action: "" | ApprovalMatrixAction,
-    method: "" | "POST" | "PUT" | "PATCH" | "DELETE"
-  ) => {
-    setEndpointsLoading(true);
-    setEndpointError(null);
-    try {
-      const res = await approvalWorkflowService.getModuleEndpoints(moduleId, {
-        action: action || undefined,
-        method: method || undefined,
-      });
-      setEndpoints(res.data ?? []);
-    } catch (error) {
-      setEndpointError(
-        getErrorMessage(error, "Failed to load endpoints for this module.")
-      );
-      setEndpoints([]);
-    } finally {
-      setEndpointsLoading(false);
-    }
-  };
-
-  // Reload when a filter changes (while drawer is open)
-  useEffect(() => {
-    if (!endpointModule?.moduleId) return;
-    setPage(0);
-    void loadEndpoints(endpointModule.moduleId, actionFilter, methodFilter);
-  }, [actionFilter, methodFilter, endpointModule?.moduleId]);
-
-  const filteredEndpoints = endpoints;
-  const pagedEndpoints = useMemo(
-    () =>
-      filteredEndpoints.slice(
-        page * rowsPerPage,
-        page * rowsPerPage + rowsPerPage
-      ),
-    [filteredEndpoints, page, rowsPerPage]
-  );
+  const filters: Array<{ key: ViewFilter; label: string }> = [
+    { key: "all", label: "All" },
+    { key: "on", label: "Need approval" },
+    { key: "off", label: "No approval" },
+    { key: "setup", label: "Not set up" },
+  ];
 
   // ---------- Render ----------
   return (
-    <Box className="space-y-2">
-      {/* ============ MASTER TOGGLE ============ */}
-      <div className="border border-gray-200 rounded-md bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+    <div className={`space-y-3 pt-1 text-[var(--text-primary)] ${isDirty ? "pb-16" : ""}`}>
+      {/* ============ MASTER SWITCH ============ */}
+      <div className={`${cardClass} px-4 py-2`}>
+        <div className="flex items-center justify-between gap-4">
           <div>
-            <Typography variant="subtitle2" className="!font-bold !text-gray-800">
-              Require approvals
-            </Typography>
-            <Typography variant="caption" className="!text-gray-600">
-              When off, configured rules are preserved but new changes are not
-              held for approval.
-            </Typography>
+            <div className="text-[12px] font-bold">Require approvals</div>
+            <div className={`text-[10px] ${mutedClass}`}>
+              {requireApprovals
+                ? "On. Changes you select below are held, and applied only after the final approver approves them."
+                : "Off. Every change is applied immediately."}
+            </div>
           </div>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={requireApprovals}
-                onChange={(e) => setRequireApprovals(e.target.checked)}
-                color="primary"
-                disabled={loading}
-              />
-            }
-            label={
-              <Chip
-                size="small"
-                variant="outlined"
-                color={requireApprovals ? "success" : "default"}
-                label={requireApprovals ? "Enabled" : "Disabled"}
-                className="!font-medium"
-              />
-            }
-            labelPlacement="start"
-          />
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="text-[10px] font-semibold">
+              {requireApprovals ? "On" : "Off"}
+            </span>
+            <Switch
+              checked={requireApprovals}
+              onChange={(e) => setRequireApprovals(e.target.checked)}
+              disabled={busy || loadFailed}
+              slotProps={{ input: { role: "switch", "aria-label": "Require approvals" } }}
+            />
+          </div>
         </div>
+        {!requireApprovals && !loading && (
+          <Alert severity="warning" variant="outlined" className="mt-3">
+            <span className="text-[var(--text-primary)]">
+              Nothing is being held for any module. Your choices below are kept and
+              apply again when you turn approvals back on.
+            </span>
+          </Alert>
+        )}
       </div>
 
-      {/* ============ LOAD ERROR ============ */}
       {loadError && !loading && (
         <Alert
           severity="error"
@@ -408,433 +327,322 @@ export default function ApprovalMatrixConfig() {
         </Alert>
       )}
 
-      {/* ============ MATRIX TABLE ============ */}
-      <Paper
-        elevation={0}
-        className="!bg-white border border-gray-200"
-        sx={{ borderRadius: 1, overflow: "hidden" }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-gray-200">
-          <Box className="flex items-center gap-2">
-            <Typography variant="subtitle2" className="!font-bold !text-gray-800">
-              Module Permissions
-            </Typography>
-            <Chip
-              size="small"
-              variant="outlined"
-              className="!text-primary !border-primary"
-              label={`${rows.length} modules`}
-            />
-            <Chip
-              size="small"
-              variant="outlined"
-              label={`${activeCount} active rules`}
-              color={requireApprovals ? "primary" : "warning"}
-            />
-          </Box>
+      {/* ============ TOOLBAR ============ */}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={`${cardClass} flex items-center gap-1.5 px-2 py-1.5`}>
+          <SearchIcon fontSize="small" className={mutedClass} />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search modules"
+            aria-label="Search modules"
+            className="w-44 bg-transparent text-[10px] outline-none"
+          />
+        </label>
 
-          <Box className="flex items-center gap-1.5">
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => setAllPermissions(true)}
-              disabled={loading || rows.length === 0}
-            >
-              Select all
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              onClick={() => setAllPermissions(false)}
-              disabled={loading || rows.length === 0}
-            >
-              Clear all
-            </Button>
-            <Tooltip title="Reload from server">
-              <span>
-                <IconButton
-                  size="small"
-                  onClick={() => void loadMatrix()}
-                  disabled={loading || saving}
-                >
-                  <RefreshIcon className="!w-4 !text-gray-800" />
-                </IconButton>
-              </span>
-            </Tooltip>
-          </Box>
-        </div>
+        <Segmented
+          label="Filter modules"
+          value={viewFilter}
+          onChange={setViewFilter}
+          options={filters.map((x) => ({
+            value: x.key,
+            label: `${x.label} (${counts[x.key]})`,
+          }))}
+        />
 
-        <TableContainer className="max-h-[calc(100vh-380px)] overflow-auto">
-          <Table size="small" stickyHeader>
-            <TableHead>
-              <TableRow>
-                <TableCell className="!font-bold" width="34%">
-                  Module
-                </TableCell>
-                <TableCell className="!font-bold" width="10%" align="center">
-                  Endpoints
-                </TableCell>
-                {PERMISSION_FIELDS.map((field) => (
-                  <TableCell key={field} align="center" className="!font-bold">
-                    <Tooltip title={`Toggle "${PERMISSION_LABELS[field]}" for all modules`}>
-                      <span className="inline-flex items-center gap-1 cursor-pointer">
-                        <Checkbox
-                          size="small"
-                          checked={rows.length > 0 && rows.every((r) => r[field])}
-                          indeterminate={
-                            rows.length > 0 &&
-                            !rows.every((r) => r[field]) &&
-                            rows.some((r) => r[field])
-                          }
-                          disabled={loading || rows.length === 0}
-                          className="text-gray-800"
-                          onChange={(e) => setColumn(field, e.target.checked)}
-                          sx={{ p: 0.5 }}
-                        />
-                        <span>{PERMISSION_LABELS[field]}</span>
-                      </span>
-                    </Tooltip>
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {loading &&
-                Array.from({ length: 6 }).map((_, i) => (
-                  <TableRow key={`skel-${i}`}>
-                    <TableCell>
-                      <Skeleton variant="text" width="60%" height={28} />
-                    </TableCell>
-                    <TableCell align="center">
-                      <Skeleton variant="rounded" width={40} height={20} sx={{ mx: "auto" }} />
-                    </TableCell>
-                    {PERMISSION_FIELDS.map((f) => (
-                      <TableCell key={f} align="center">
-                        <Skeleton variant="circular" width={20} height={20} sx={{ mx: "auto" }} />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-
-              {!loading &&
-                rows.map((row, index) => {
-                  const noTables = !row.tableNames?.trim();
-                  return (
-                    <TableRow key={row.moduleId} sx={getRowColor(index)}>
-                      <TableCell>
-                        <Box className="flex flex-col">
-                          <span className="!text-gray-800 !font-medium">
-                            {row.moduleName}
-                          </span>
-                          <span className="text-[10px] text-gray-500">
-                            {row.tableNames || "no tables configured"}
-                          </span>
-                        </Box>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Tooltip
-                          title={
-                            row.endpointCount
-                              ? "View discovered endpoints"
-                              : "No endpoints discovered for this module"
-                          }
-                        >
-                          <span>
-                            <Chip
-                              size="small"
-                              variant="outlined"
-                              label={row.endpointCount}
-                              className="!text-primary !border-primary"
-                              onClick={() => openEndpoints(row)}
-                              sx={{
-                                cursor: row.endpointCount ? "pointer" : "default",
-                                minWidth: 34,
-                              }}
-                            />
-                          </span>
-                        </Tooltip>
-                      </TableCell>
-                      {PERMISSION_FIELDS.map((field) => (
-                        <TableCell key={field} align="center">
-                          <Tooltip
-                            title={
-                              !requireApprovals
-                                ? "Approvals are disabled — toggle is preserved"
-                                : noTables
-                                  ? "This module needs table names before toggles can be enabled"
-                                  : ""
-                            }
-                          >
-                            <span>
-                              <Switch
-                                size="small"
-                                checked={row[field]}
-                                onChange={() => handleToggle(index, field)}
-                                color="primary"
-                                disabled={!requireApprovals || noTables}
-                              />
-                            </span>
-                          </Tooltip>
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  );
-                })}
-
-              {!loading && !loadError && rows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={2 + PERMISSION_FIELDS.length} align="center">
-                    <div className="py-10 text-[12px] text-gray-500">
-                      No modules found. Please add modules in the "Modules" tab
-                      first.
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Paper>
-
-      {/* ============ STICKY ACTION BAR ============ */}
-      <Paper
-        elevation={3}
-        className="!bg-white"
-        sx={{
-          position: "sticky",
-          bottom: 8,
-          p: 1.25,
-          px: 2,
-          borderRadius: 1,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 2,
-          border: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        <Box className="flex items-center gap-2">
-          {isDirty ? (
-            <Chip
-              size="small"
-              icon={<WarningIcon className="!w-4" />}
-              label="Unsaved changes"
-              color="warning"
-              variant="outlined"
-            />
-          ) : (
-            <Chip
-              size="small"
-              icon={<CheckCircleIcon className="!w-4" />}
-              label="All changes saved"
-              color="success"
-              variant="outlined"
-            />
-          )}
-          <Divider orientation="vertical" flexItem />
-          <Typography variant="caption" className="!text-gray-500">
-            {requireApprovals
-              ? "Approvals are enabled for the toggled modules."
-              : "Approvals are currently disabled."}
-          </Typography>
-        </Box>
-
-        <Stack direction="row" spacing={1}>
+        <div className="ml-auto flex items-center gap-1">
           <Button
             size="small"
-            variant="outlined"
-            className="!text-gray-800 !border-gray-300"
-            startIcon={<ResetIcon />}
-            onClick={handleReset}
-            disabled={!isDirty || saving}
+            variant="contained"
+            color="success"
+            endIcon={<ArrowDownIcon />}
+            onClick={(e) => setBulkAnchor(e.currentTarget)}
+            disabled={busy || rows.length === 0 || !requireApprovals}
           >
-            Reset
+            Set all modules
+          </Button>
+          <Tooltip title="Reload from server">
+            <span>
+              <IconButton
+                size="small"
+                aria-label="Reload from server"
+                onClick={() =>
+                  confirmIfDirty(
+                    "Reloading replaces your unsaved toggles with the saved matrix.",
+                    "Reload",
+                    () => void loadMatrix()
+                  )
+                }
+                disabled={busy}
+                
+                sx={{ color: "var(--text-primary)" }}
+              >
+                <RefreshIcon  className="!w-4"/>
+              </IconButton>
+            </span>
+          </Tooltip>
+        </div>
+
+        <Menu
+          anchorEl={bulkAnchor}
+          open={!!bulkAnchor}
+          onClose={() => setBulkAnchor(null)}
+          slotProps={dialogSlotProps}
+        >
+          <MenuItem dense onClick={() => applyToAll(PERMISSION_FIELDS, true)}>
+            Require approval for every change
+          </MenuItem>
+          {MATRIX_ACTIONS.map((a) => (
+            <MenuItem dense key={a.field} onClick={() => applyToAll([a.field], true)}>
+              Require approval for: {a.label}
+            </MenuItem>
+          ))}
+          <MenuItem dense onClick={() => applyToAll(PERMISSION_FIELDS, false)}>
+            <span className="text-red-500">Remove all approval requirements</span>
+          </MenuItem>
+        </Menu>
+      </div>
+
+      {/* ============ MODULE LIST ============ */}
+      {loading &&
+        Array.from({ length: 4 }).map((_, i) => (
+          <div key={`skel-${i}`} className={`${cardClass} px-4 py-2`}>
+            <Skeleton variant="text" width="60%" height={32} />
+          </div>
+        ))}
+
+      {!loading && !loadError && visibleRows.length === 0 && (
+        <div className={`${cardClass} py-10 text-center text-[10px] ${mutedClass}`}>
+          {rows.length === 0
+            ? 'No modules found. Please add modules in the "Modules" tab first.'
+            : "No modules match your search or filter."}
+        </div>
+      )}
+
+      {!loading && visibleRows.length > 0 && (
+        <div className={`${cardClass} divide-y divide-[var(--border-color)]`}>
+          {visibleRows.map((row) => {
+            const ready = hasTables(row);
+            const before = baselineById.get(row.moduleId);
+            const changed =
+              !!before && PERMISSION_FIELDS.some((f) => before[f] !== row[f]);
+            const allOn = PERMISSION_FIELDS.every((f) => row[f]);
+            return (
+              <section
+                key={row.moduleId}
+                aria-label={row.moduleName}
+                className={`flex flex-wrap items-center gap-x-4 gap-y-2 border-l-4 px-3 py-2 ${
+                  changed ? "!border-l-amber-500" : "!border-l-transparent"
+                }`}
+              >
+                <div className="min-w-[180px] flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-[12px] font-semibold" title={row.description}>
+                      {row.moduleName}
+                    </h3>
+                    {!row.active && (
+                      <span className={`text-[11px] ${mutedClass}`}>(inactive)</span>
+                    )}
+                    {changed && (
+                      <span className="text-[11px] text-amber-600">Not saved</span>
+                    )}
+                  </div>
+                  {ready ? (
+                    <div className={`text-[11px] ${mutedClass}`}>
+                      {!requireApprovals && hasAnyRule(row) ? "Saved for later. " : ""}
+                      {summarise(row)}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-amber-600">
+                      Not set up: no database tables are linked, so approvals cannot
+                      be turned on.{" "}
+                      {onOpenModules && (
+                        <button
+                          type="button"
+                          className="font-semibold underline"
+                          onClick={() =>
+                            confirmIfDirty(
+                              "Leaving this tab discards your unsaved toggles.",
+                              "Discard and open Modules",
+                              onOpenModules
+                            )
+                          }
+                        >
+                          Add table names
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1">
+                  {MATRIX_ACTIONS.map((a) => {
+                    const on = row[a.field];
+                    const disabled = saving || !requireApprovals || (!ready && !on);
+                    const Icon = on ? CheckCircleIcon : UncheckedIcon;
+                    return (
+                      <button
+                        key={a.field}
+                        type="button"
+                        role="switch"
+                        aria-checked={on}
+                        aria-label={`${row.moduleName}: ${a.label} needs approval`}
+                        title={`${a.hint}: ${on ? "needs approval" : "no approval"}`}
+                        disabled={disabled}
+                        onClick={() => updateRows([a.field], !on, row.moduleId)}
+                        className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${
+                          on
+                            ? "border-primary bg-[color-mix(in_srgb,var(--color-primary)_14%,transparent)] font-semibold"
+                            : "border-[var(--border-color)] enabled:hover:border-primary"
+                        }`}
+                      >
+                        <Icon
+                          sx={{ fontSize: 15 }}
+                          className={on ? "text-primary" : mutedClass}
+                        />
+                        {a.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex w-[104px] items-center justify-end gap-1">
+                  {ready && (
+                    <>
+                      <Button
+                        size="small"
+                        sx={{ minWidth: 48, fontSize: 11 }}
+                        onClick={() =>
+                          updateRows(PERMISSION_FIELDS, !allOn, row.moduleId)
+                        }
+                        className="!text-green-500"
+                        disabled={saving || !requireApprovals}
+                        aria-label={`${allOn ? "Clear all" : "Select all"} for ${row.moduleName}`}
+                      >
+                        {allOn ? "None" : "All"}
+                      </Button>
+                      <Tooltip title="See what's affected">
+                        <IconButton
+                          size="small"
+                          onClick={() => setEndpointModuleId(row.moduleId)}
+                          aria-label={`See what ${row.moduleName} approvals affect`}
+                          sx={{ color: "var(--text-primary)" }}
+                        >
+                          <ViewIcon fontSize="small" className="!w-4 !text-blue-500"/>
+                        </IconButton>
+                      </Tooltip>
+                    </>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ============ ACTION BAR ============ */}
+      {/* Floats while there are unsaved changes: the page layout defeats `sticky`. */}
+      <div
+        className={`${cardClass} flex flex-wrap items-center justify-between gap-4 px-4 py-2 ${
+          isDirty ? "fixed bottom-4 right-4 z-20 !border-amber-500 shadow-lg" : ""
+        }`}
+      >
+        <span className="text-[10px] font-medium" role="status">
+          {isDirty
+            ? `${changeCount} unsaved ${changeCount === 1 ? "change" : "changes"}`
+            : loadFailed
+              ? "Nothing to save"
+              : "All changes saved"}
+        </span>
+        <div className="flex gap-2">
+          <Button size="small" variant="outlined" className="!text-gray-800 !border-gray-200" onClick={handleReset} disabled={!isDirty || saving}>
+            Discard
           </Button>
           <Button
             size="small"
             variant="contained"
             disableElevation
-            className="!bg-primary !px-6"
-            sx={{ textTransform: "none" }}
-            startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-            onClick={handleSaveClick}
-            disabled={saving || loading || !isDirty}
+            className="!bg-primary !text-white disabled:!opacity-50"
+            onClick={() => setReviewOpen(true)}
+            disabled={busy || !isDirty}
           >
-            {saving ? "Saving..." : "Save Changes"}
+            Review and save
           </Button>
-        </Stack>
-      </Paper>
-
-      {/* ============ ENDPOINTS DRAWER ============ */}
-      <Drawer
-        anchor="right"
-        open={!!endpointModule}
-        onClose={() => setEndpointModule(null)}
-      // PaperProps={{ sx: { width: { xs: "100%", sm: 720 } } }}
-      >
-        <div className="flex h-full flex-col">
-          {/* Drawer header */}
-          <div className="flex items-start justify-between gap-3 border-b border-gray-200 p-4">
-            <div>
-              <Typography variant="h6" className="!font-bold !text-gray-800">
-                {endpointModule?.moduleName} — Endpoints
-              </Typography>
-              <Typography variant="caption" className="!text-gray-500">
-                {endpointModule?.tableNames
-                  ? `Reached tables: ${endpointModule.tableNames}`
-                  : "No tables configured"}
-              </Typography>
-            </div>
-            <IconButton onClick={() => setEndpointModule(null)}>
-              <CloseIcon />
-            </IconButton>
-          </div>
-
-          {/* Filters */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-2">
-            <FormControl size="small" sx={{ minWidth: 150 }}>
-              <InputLabel>Action</InputLabel>
-              <Select
-                label="Action"
-                value={actionFilter}
-                onChange={(e) => setActionFilter(e.target.value as any)}
-              >
-                <MenuItem value="">All</MenuItem>
-                <MenuItem value="create">create</MenuItem>
-                <MenuItem value="update">update</MenuItem>
-                <MenuItem value="delete">delete</MenuItem>
-                <MenuItem value="status_change">status_change</MenuItem>
-              </Select>
-            </FormControl>
-
-            <FormControl size="small" sx={{ minWidth: 120 }}>
-              <InputLabel>Method</InputLabel>
-              <Select
-                label="Method"
-                value={methodFilter}
-                onChange={(e) => setMethodFilter(e.target.value as any)}
-              >
-                <MenuItem value="">All</MenuItem>
-                <MenuItem value="POST">POST</MenuItem>
-                <MenuItem value="PUT">PUT</MenuItem>
-                <MenuItem value="PATCH">PATCH</MenuItem>
-                <MenuItem value="DELETE">DELETE</MenuItem>
-              </Select>
-            </FormControl>
-
-            <Box className="ml-auto">
-              <Tooltip title="Refresh endpoints">
-                <IconButton
-                  size="small"
-                  onClick={() =>
-                    endpointModule &&
-                    loadEndpoints(endpointModule.moduleId, actionFilter, methodFilter)
-                  }
-                  disabled={endpointsLoading}
-                >
-                  <RefreshIcon className="!w-4 !text-gray-800" />
-                </IconButton>
-              </Tooltip>
-            </Box>
-          </div>
-
-          {/* Body */}
-          <div className="flex-1 overflow-auto">
-            {endpointsLoading ? (
-              <div className="flex justify-center py-16">
-                <CircularProgress size={28} />
-              </div>
-            ) : endpointError ? (
-              <Alert severity="error" variant="outlined" className="m-4">
-                {endpointError}
-              </Alert>
-            ) : pagedEndpoints.length === 0 ? (
-              <div className="py-16 text-center text-[12px] text-gray-500">
-                No endpoints match the current filters.
-              </div>
-            ) : (
-              <Table size="small">
-                <TableHead>
-                  <TableRow className="!bg-gray-50">
-                    <TableCell className="!font-bold" width="80">Method</TableCell>
-                    <TableCell className="!font-bold">Path</TableCell>
-                    <TableCell className="!font-bold" width="110">Action</TableCell>
-                    <TableCell className="!font-bold" width="90" align="center">Governed</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {pagedEndpoints.map((ep, i) => (
-                    <TableRow key={`${ep.method}-${ep.path}-${i}`}>
-                      <TableCell>
-                        <Chip
-                          size="small"
-                          label={ep.method}
-                          color={
-                            ep.method === "DELETE"
-                              ? "error"
-                              : ep.method === "POST"
-                                ? "success"
-                                : ep.method === "PUT"
-                                  ? "info"
-                                  : "default"
-                          }
-                          variant="outlined"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Box className="flex flex-col">
-                          <code className="text-xs text-gray-800">{ep.path}</code>
-                          <span className="text-[10px] text-gray-500">
-                            {ep.controller}.{ep.handler}
-                          </span>
-                          {ep.tables?.length > 0 && (
-                            <span className="text-[10px] text-gray-500">
-                              tables: {ep.tables.join(", ")}
-                            </span>
-                          )}
-                        </Box>
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label={ep.action}
-                          className="!text-gray-700"
-                        />
-                      </TableCell>
-                      <TableCell align="center">
-                        {ep.governed ? (
-                          <CheckCircleIcon fontSize="small" className="!text-green-600" />
-                        ) : (
-                          <UncheckedIcon fontSize="small" className="!text-gray-400" />
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </div>
-
-          {/* Pager */}
-          {!endpointsLoading && filteredEndpoints.length > 0 && (
-            <TablePagination
-              component="div"
-              count={filteredEndpoints.length}
-              page={page}
-              onPageChange={(_e, p) => setPage(p)}
-              rowsPerPage={rowsPerPage}
-              onRowsPerPageChange={(e) => {
-                setRowsPerPage(parseInt(e.target.value, 10));
-                setPage(0);
-              }}
-              rowsPerPageOptions={[10, 25, 50]}
-            />
-          )}
         </div>
-      </Drawer>
-    </Box>
+      </div>
+
+      {/* ============ REVIEW DIALOG ============ */}
+      <Dialog
+        open={reviewOpen}
+        onClose={() => !saving && setReviewOpen(false)}
+        fullWidth
+        maxWidth="sm"
+        slotProps={dialogSlotProps}
+      >
+        <DialogTitle className="!text-[12px] !font-bold">Review your changes</DialogTitle>
+        <DialogContent dividers sx={{ borderColor: "var(--border-color)" }}>
+          <div className="space-y-3 text-[10px]">
+            {!requireApprovals && (
+              <Alert severity="warning" variant="outlined">
+                <span className="text-[var(--text-primary)]">
+                  Approvals are off. Your rules are kept, but no new changes will be
+                  held for approval.
+                </span>
+              </Alert>
+            )}
+            {masterChanged && (
+              <div className="">
+                Require approvals: {baselineRequireApprovals ? "On" : "Off"} →{" "}
+                {requireApprovals ? "On" : "Off"}
+              </div>
+            )}
+            {changes.map(({ row, items }) => (
+              <div key={row.moduleId}>
+                <div className="font-semibold">{row.moduleName}</div>
+                <ul className="mt-1 space-y-1">
+                  {items.map((item) => (
+                    <li key={item.field} className="flex justify-between gap-3">
+                      <span>{item.label}</span>
+                      <span className={item.on ? "font-medium text-primary" : mutedClass}>
+                        {item.on ? "Will need approval" : "Will no longer need approval"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+        <DialogActions>
+          <Button size="small" onClick={() => setReviewOpen(false)} disabled={saving} variant="outlined"
+            className="text-gray-800 border-gray-200">
+            Keep editing
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            disableElevation
+            className="!bg-primary !text-white"
+            onClick={() => void handleSave()}
+            disabled={saving}
+            startIcon={saving ? <CircularProgress size={14} color="inherit" /> : undefined}
+          >
+            {saving
+              ? "Saving..."
+              : requireApprovals
+                ? "Save changes"
+                : "Save with approvals off"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <ApprovalEndpointsDrawer
+        module={endpointModule}
+        saved={endpointModule ? baselineById.get(endpointModule.moduleId) : undefined}
+        requireApprovals={requireApprovals}
+        onClose={() => setEndpointModuleId(null)}
+      />
+    </div>
   );
 }

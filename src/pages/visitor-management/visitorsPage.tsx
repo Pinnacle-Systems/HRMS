@@ -36,6 +36,7 @@ import {
   formatIstDateTime, getInitials, type VisitorRecord,
 } from "./visitorData";
 import { visitorService } from "../../services/modules/visitors";
+import { useAccess } from "../../hooks/useAccess";
 
 type StatusView = "inside" | "checkedOut" | "all";
 
@@ -149,6 +150,7 @@ function matchesRule(record: VisitorRecord, rule: FilterRule): boolean {
 }
 
 export default function VisitorsPage() {
+  const { can } = useAccess();
   const { showSnackbar } = useUI();
 
   // Visitors come only from the backend API — nothing is read from browser storage.
@@ -411,15 +413,38 @@ export default function VisitorsPage() {
             Register visitors at the gate, issue access passes and track who is inside.
           </div>
         </div>
-        <div className="flex gap-3 items-center">
-          <Button
-            variant="contained"
-            startIcon={<AddIcon fontSize="small" />}
-            onClick={() => setAddOpen(true)}
-            className="!bg-primary"
-          >
-            Add Visitor
-          </Button>
+      </div>
+
+      <Paper variant="outlined" className="!rounded-md mb-1.5 px-2 py-1.5 !bg-white">
+        <div className="flex items-center justify-between gap-2">
+          <Stack direction="row" spacing={0.5}>
+            <MiniStat label="Total" value={String(stats.total)} />
+            <MiniStat label="Inside" value={String(stats.inside)} tone="green" />
+            {insideOnly && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => {
+                  setInsideOnly(false);
+                  setPage(1);
+                }}
+                className="!text-[10px] !h-[22px] !min-w-0 !px-1.5 !text-gray-800 !border-gray-200"
+              >
+                Showing visitors inside · Show all
+              </Button>
+            )}
+          </Stack>
+          {can("visitor-management", "NEW") && (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon fontSize="small" />}
+              onClick={() => setAddOpen(true)}
+              className="!text-[11px] !h-7 !min-w-0 !px-2 !bg-primary"
+            >
+              New Visitor
+            </Button>
+          )}
         </div>
       </div>
 
@@ -731,16 +756,18 @@ export default function VisitorsPage() {
                         </span>
                       </Tooltip>
                     ) : (
-                      <Tooltip title="Check out">
-                        <IconButton
-                          size="small"
-                          aria-label={`Check out ${r.name}`}
-                          onClick={() => handleCheckOut(r)}
-                          className="!p-0.5 !text-green-700"
-                        >
-                          <LogoutIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      </Tooltip>
+                      can("visitor-management", "EDIT") && (
+                        <Tooltip title="Check out">
+                          <IconButton
+                            size="small"
+                            aria-label={`Check out ${r.name}`}
+                            onClick={() => handleCheckOut(r)}
+                            className="!p-0.5 !text-green-700"
+                          >
+                            <LogoutIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Tooltip>
+                      )
                     )}
                   </TableCell>
                 </TableRow>

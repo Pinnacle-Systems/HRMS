@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Autocomplete,
-  Box,
   Button,
   Checkbox,
-  Chip,
   CircularProgress,
   FormControl,
   FormControlLabel,
-  Grid,
   IconButton,
   InputLabel,
   MenuItem,
-  Paper,
   Select,
-  Stack,
   Switch,
   Table,
   TableBody,
@@ -24,21 +19,16 @@ import {
   TableRow,
   TextField,
   Tooltip,
-  Typography,
-  alpha,
 } from "@mui/material";
 import {
   Add as AddIcon,
+  ArrowBack as ArrowBackIcon,
   Delete as DeleteIcon,
   Save as SaveIcon,
-  CheckCircle as CheckCircleIcon,
   Refresh as RefreshIcon,
-  Rule as RuleIcon,
-  AccountTree as AccountTreeIcon,
   Edit,
-  Delete,
   CheckCircle,
-  Cancel,
+  RadioButtonUnchecked,
 } from "@mui/icons-material";
 import { GlobalPagination } from "../../../../components/GlobalPagination";
 import {
@@ -57,7 +47,9 @@ import { useUI } from "../../../../context/Snackbar";
 import { getRowColor } from "../../../const";
 import { employeeService } from "../../../../services/modules/employees";
 import { useAuth } from "../../../../auth/authContext";
-import { PERMISSION_FIELDS, PERMISSION_LABELS, type PermissionField } from "./ApprovalMatrixConfig";
+import { PERMISSION_FIELDS, type PermissionField } from "./ApprovalMatrixConfig";
+import { MATRIX_ACTIONS, getErrorMessage } from "./approvalMatrixShared";
+import { Segmented, Toolbar, cardClass, mutedClass } from "./approvalUi";
 
 type ApproverOption = {
   id: string;
@@ -76,24 +68,6 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const APPROVER_ROLES = ["ADMIN", "ESS", "HR", "MANAGER"] as const;
 
-const getErrorMessage = (error: unknown, fallback: string) => {
-  if (typeof error === "object" && error !== null && "response" in error) {
-    const response = error.response;
-    if (typeof response === "object" && response !== null && "data" in response) {
-      const data = response.data;
-      if (
-        typeof data === "object" &&
-        data !== null &&
-        "message" in data &&
-        typeof data.message === "string"
-      ) {
-        return data.message;
-      }
-    }
-  }
-  return error instanceof Error ? error.message : fallback;
-};
-
 const prettify = (col: string) =>
   col
     .split("_")
@@ -105,43 +79,42 @@ const COMPARABLE_TYPES_BLOCKLIST = new Set(["ARRAY", "USER-DEFINED"]);
 
 const dbFieldKey = (f: DbFieldOption) => `${f.tableName}.${f.columnName}`;
 
-// Reusable section header component
-const SectionHeader = ({
-  icon,
+/** A numbered step of the workflow editor. */
+const Step = ({
+  number,
   title,
-  subtitle,
+  hint,
   action,
+  children,
 }: {
-  icon: React.ReactNode;
+  number: number;
   title: string;
-  subtitle?: string;
+  hint: string;
   action?: React.ReactNode;
+  children: React.ReactNode;
 }) => (
-  <Box className="flex items-start justify-between gap-3 pb-3">
-    <Box className="flex items-start gap-3">
-      <Box
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
-        sx={{
-          bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-          color: "primary.main",
-        }}
-      >
-        {icon}
-      </Box>
-      <Box>
-        <Typography variant="subtitle1" className="!font-semibold !text-gray-800 !leading-tight">
-          {title}
-        </Typography>
-        {subtitle && (
-          <Typography variant="caption" className="text-gray-500">
-            {subtitle}
-          </Typography>
-        )}
-      </Box>
-    </Box>
-    {action}
-  </Box>
+  <section className={`${cardClass} p-3`}>
+    <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+      <div className="flex items-start gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white">
+          {number}
+        </span>
+        <div>
+          <h3 className="text-[12px] font-semibold">{title}</h3>
+          <p className={`text-[10px] ${mutedClass}`}>{hint}</p>
+        </div>
+      </div>
+      {action}
+    </div>
+    {children}
+  </section>
 );
+
+const appliesTo = (configuration: ApprovalConfiguration) => {
+  const on = MATRIX_ACTIONS.filter((a) => configuration[a.field]).map((a) => a.label);
+  if (on.length === 0) return "—";
+  return on.length === MATRIX_ACTIONS.length ? "Every change" : on.join(", ");
+};
 
 export default function ApprovalWorkflowConfig() {
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
@@ -166,6 +139,7 @@ export default function ApprovalWorkflowConfig() {
   const [selectedConfigId, setSelectedConfigId] = useState<string>("");
   const [workflowName, setWorkflowName] = useState("");
   const [moduleId, setModuleId] = useState("");
+  const [filterModuleId, setFilterModuleId] = useState("");
   // const [priorityWeight, setPriorityWeight] = useState(1);
   const [noRulesRequired, setNoRulesRequired] = useState(false);
   const [active, setActive] = useState(true);
@@ -303,7 +277,7 @@ export default function ApprovalWorkflowConfig() {
     let cancelled = false;
     setConfigurationsLoading(true);
     approvalWorkflowService
-      .getConfigurations({ moduleId: moduleId || undefined, size: 100 })
+      .getConfigurations({ moduleId: filterModuleId || undefined, size: 100 })
       .then((res) => {
         if (cancelled) return;
         setConfigurations(res.data.content);
@@ -318,7 +292,7 @@ export default function ApprovalWorkflowConfig() {
     return () => {
       cancelled = true;
     };
-  }, [moduleId, showSnackbar]);
+  }, [filterModuleId, showSnackbar]);
 
   // ---- Load configuration details when selection changes ----
   useEffect(() => {
@@ -403,7 +377,7 @@ export default function ApprovalWorkflowConfig() {
   useEffect(() => {
     if (prevModuleIdRef.current !== moduleId) {
       prevModuleIdRef.current = moduleId;
-      setWorkflowName("");
+      // The name is kept: it is often typed before the module is chosen.
       setNoRulesRequired(false);
       setActive(true);
       setRules([]);
@@ -639,7 +613,7 @@ export default function ApprovalWorkflowConfig() {
 
       // ---- 7. Refresh the list only (not the details) ----
       const listRes = await approvalWorkflowService.getConfigurations(
-        { moduleId: moduleId || undefined, size: 100 }
+        { moduleId: filterModuleId || undefined, size: 100 }
       );
       setConfigurations(listRes.data.content);
 
@@ -677,7 +651,7 @@ export default function ApprovalWorkflowConfig() {
           await approvalWorkflowService.deleteConfiguration(id);
           showSnackbar("Configuration deleted.", "success");
           const res = await approvalWorkflowService.getConfigurations(
-            { moduleId: moduleId || undefined, size: 100 }
+            { moduleId: filterModuleId || undefined, size: 100 }
           );
           setConfigurations(res.data.content);
           if (id === selectedConfigId) {
@@ -700,7 +674,7 @@ export default function ApprovalWorkflowConfig() {
         "success"
       );
       const listRes = await approvalWorkflowService.getConfigurations(
-        { moduleId: moduleId || undefined, size: 100 }
+        { moduleId: filterModuleId || undefined, size: 100 }
       );
       setConfigurations(listRes.data.content);
       if (id === selectedConfigId) {
@@ -771,6 +745,7 @@ export default function ApprovalWorkflowConfig() {
 
   const startNewConfiguration = () => {
     handleResetForm();
+    setModuleId(filterModuleId);
     setScreen("form");
   };
 
@@ -786,154 +761,101 @@ export default function ApprovalWorkflowConfig() {
     setScreen("list");
   };
 
-  const compactInputSx = {
-    "& .MuiInputBase-root": {
-      fontSize: "0.8rem",
-      height: 26,
-      borderRadius: 1.5,
-    },
-    "& .MuiInputBase-input": {
-      padding: "6px 10px",
-    },
-  } as const;
-
-  const BooleanCell = ({ value }: any) => (
-    value ? (
-      <CheckCircle className="!w-4 text-green-500 mx-auto" />
-    ) : (
-      <Cancel className="!w-4 text-gray-300 mx-auto" />
-    )
-  );
+  const menuProps = { slotProps: { paper: { sx: { maxHeight: 320 } } } };
 
   if (screen === "list") {
     return (
-      <Box className="space-y-3">
-        <Paper
-          elevation={0}
-          className="!bg-white border border-gray-200"
-          sx={{ p: 2, borderRadius: 1 }}
-        >
-          <Stack
-            direction="row"
-            spacing={2}
-            className="flex-col items-stretch justify-between sm:flex-row sm:items-center"
+      <div className="space-y-2">
+        <Toolbar hint="A workflow says who approves a change, and in what order.">
+          <FormControl sx={{ width: 200 }}>
+            <InputLabel id="approval-module-filter-label">Module</InputLabel>
+            <Select
+              labelId="approval-module-filter-label"
+              value={filterModuleId}
+              label="Module"
+              onChange={(event) => {
+                setFilterModuleId(event.target.value);
+                setConfigurationsPage(0);
+              }}
+            >
+              <MenuItem value="">All modules</MenuItem>
+              {modules.map((module) => (
+                <MenuItem key={module.id} value={module.id}>
+                  {module.moduleName}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <Button
+            size="small"
+            variant="contained"
+            disableElevation
+            startIcon={<AddIcon />}
+            onClick={startNewConfiguration}
+            className="!bg-primary !text-white"
           >
-            <Box>
-              <Typography variant="h6" className="!font-semibold text-gray-800">
-                Approval configurations
-              </Typography>
-              <Typography variant="body2" className="text-gray-500">
-                Create, edit, and manage approval workflows.
-              </Typography>
-            </Box>
-            <Stack direction="row" spacing={1} className="items-center">
-              <FormControl sx={{ minWidth: 220 }}>
-                <InputLabel id="approval-module-filter-label">Module</InputLabel>
-                <Select
-                  labelId="approval-module-filter-label"
-                  value={moduleId}
-                  label="Module"
-                  onChange={(event) => {
-                    setModuleId(event.target.value);
-                    setConfigurationsPage(0);
-                  }}
-                >
-                  <MenuItem value="">All modules</MenuItem>
-                  {modules.map((module) => (
-                    <MenuItem key={module.id} value={module.id}>
-                      {module.moduleName}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              <Button
-                variant="contained"
-                disableElevation
-                startIcon={<AddIcon />}
-                onClick={startNewConfiguration}
-                className="!bg-primary whitespace-nowrap !w-[300px]"
-              >
-                New configuration
-              </Button>
-            </Stack>
-          </Stack>
-        </Paper>
+            New workflow
+          </Button>
+        </Toolbar>
 
-        <TableContainer className="border border-gray-200">
+        <TableContainer className={cardClass}>
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell className="!font-semibold">S No</TableCell>
-                <TableCell className="!font-semibold">Workflow</TableCell>
-                <TableCell className="!font-semibold">Module</TableCell>
-                <TableCell className="!font-semibold" align="center">Create</TableCell>
-                <TableCell className="!font-semibold" align="center">Update</TableCell>
-                <TableCell className="!font-semibold" align="center">Delete</TableCell>
-                <TableCell className="!font-semibold" align="center">Status Change</TableCell>
-                <TableCell className="!font-semibold" align="center">Status</TableCell>
-                <TableCell className="!font-semibold" align="center">Actions</TableCell>
+                <TableCell>Workflow</TableCell>
+                <TableCell>Applies to</TableCell>
+                <TableCell width={80}>Active</TableCell>
+                <TableCell width={96} align="right">Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {configurationsLoading ? (
                 <TableRow>
-                  <TableCell colSpan={9} align="center">
+                  <TableCell colSpan={4} align="center">
                     <CircularProgress size={22} sx={{ my: 2 }} />
                   </TableCell>
                 </TableRow>
               ) : configurations.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} align="center">
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 3 }}>
-                      No approval configurations found.
-                    </Typography>
+                  <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
+                    <div className="py-6">No workflows yet. Create one to choose who approves.</div>
                   </TableCell>
                 </TableRow>
               ) : (
                 paginatedConfigurations.map((configuration, i) => (
                   <TableRow key={configuration.id} sx={getRowColor(i)}>
-                    <TableCell>{configurationsPage * configurationsLimit + i + 1}</TableCell>
-                    <TableCell>{configuration.workflowName}</TableCell>
-                    <TableCell>{configuration.moduleName || "—"}</TableCell>
-                    <TableCell align="center">
-                      <BooleanCell value={configuration.create} />
+                    <TableCell>
+                      <span className="font-medium">{configuration.workflowName}</span>
+                      <span className={`block text-[11px] ${mutedClass}`}>
+                        {configuration.moduleName || "—"}
+                      </span>
                     </TableCell>
-                    <TableCell align="center">
-                      <BooleanCell value={configuration.update} />
+                    <TableCell>{appliesTo(configuration)}</TableCell>
+                    <TableCell>
+                      <Switch
+                        size="small"
+                        color="success"
+                        checked={configuration.active}
+                        onChange={() => void handleToggleActive(configuration.id)}
+                        slotProps={{ input: { "aria-label": `${configuration.workflowName} active` } }}
+                      />
                     </TableCell>
-                    <TableCell align="center">
-                      <BooleanCell value={configuration.delete} />
-                    </TableCell>
-                    <TableCell align="center">
-                      <BooleanCell value={configuration.statusChange} />
-                    </TableCell>
-                    <TableCell align="center">
-                      {/* Status + Activate/Deactivate combined in one column */}
-                      <Stack direction="row" spacing={1} className="justify-center">
-                        <Chip
-                          size="small"
-                          label={configuration.active ? "Active" : "Inactive"}
-                          color={configuration.active ? "success" : "error"}
-                          variant="outlined"
-                        />
-                      </Stack>
-                    </TableCell>
-                    <TableCell align="center">
-                      <Stack direction="row" className="justify-center">
-                          <Button
-                          size="small"
-                          color={configuration.active ? "warning" : "success"}
-                          onClick={() => void handleToggleActive(configuration.id)}
-                        >
-                          {configuration.active ? "Deactivate" : "Activate"}
-                        </Button>
-                        <IconButton onClick={() => editConfiguration(configuration)}>
-                          <Edit className="!w-4 text-blue-500" />
-                        </IconButton>
-                        <IconButton onClick={() => void handleDeleteConfiguration(configuration.id)}>
-                          <Delete className="!w-4 text-error" />
-                        </IconButton>
-                      </Stack>
+                    <TableCell align="right" className="whitespace-nowrap">
+                      <IconButton
+                        size="small"
+                        aria-label={`Edit ${configuration.workflowName}`}
+                        onClick={() => editConfiguration(configuration)}
+                      >
+                        <Edit sx={{ fontSize: 16 }} className="text-blue-500" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        color="error"
+                        aria-label={`Delete ${configuration.workflowName}`}
+                        onClick={() => void handleDeleteConfiguration(configuration.id)}
+                      >
+                        <DeleteIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
                     </TableCell>
                   </TableRow>
                 ))
@@ -953,853 +875,356 @@ export default function ApprovalWorkflowConfig() {
           pageSizeOptions={[10, 20, 50, 100]}
           showTotal
         />
-      </Box>
+      </div>
     );
   }
 
   return (
-    <Box className="space-y-2">
-      <div className="space-y-2 h-[calc(100vh-257px)] overflow-auto">
-        {/* ============ HEADER ============ */}
-        <div className="bg-white border border-gray-200 rounded-md p-2">
-          <Stack
-            direction="row"
-            className="mb-3 items-center justify-between"
-          >
-            <Box>
-              <Typography variant="h6" className="!font-semibold">
-                {isNewConfig ? "Create approval configuration" : "Edit approval configuration"}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Configure workflow rules, approvers, and approval actions.
-              </Typography>
-            </Box>
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={returnToConfigurationList}
-              disabled={saving}
-            >
-              Back to configurations
-            </Button>
-          </Stack>
-          <Grid container spacing={2} className="items-center">
-            {/* Workflow Name */}
-            <Grid size={{ xs: 6, md: 3 }}>
-              <TextField
-                label="Workflow Name"
-                required
-                fullWidth
-                variant="outlined"
-                value={workflowName}
-                onChange={(e) => setWorkflowName(e.target.value)}
-                placeholder="e.g. Purchase Order Approval"
-                sx={compactInputSx}
-                size="small"
-              />
-            </Grid>
-
-            {/* Module */}
-            <Grid size={{ xs: 6, md: 3 }}>
-              <FormControl fullWidth required size="small">
-                <InputLabel>Form / Module</InputLabel>
-                <Select
-                  value={moduleId}
-                  label="Form / Module"
-                  onChange={(e) => setModuleId(e.target.value)}
-                  sx={{ height: 26 }}
-                >
-                  {modules.map((m) => (
-                    <MenuItem key={m.id} value={m.id}>
-                      {m.moduleName}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-
-            {/* Toggles */}
-            <Grid size={{ xs: 6, md: 2 }}>
-              <div className="flex items-center justify-start h-full">
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      size="small"
-                      checked={noRulesRequired}
-                      onChange={(e) => setNoRulesRequired(e.target.checked)}
-                      className="text-gray-800"
-                    />
-                  }
-                  label={<Typography variant="body2">No Rules Required</Typography>}
-                />
-              </div>
-            </Grid>
-
-            <Grid size={{ xs: 6, md: 2 }}>
-              <div className="flex items-center justify-start h-full">
-                <FormControlLabel
-                  control={
-                    <Switch
-                      size="small"
-                      checked={active}
-                      onChange={(e) => setActive(e.target.checked)}
-                      color="success"
-                    />
-                  }
-                  label={
-                    <Typography variant="body2" className="!font-medium">
-                      {active ? "Active" : "Inactive"}
-                    </Typography>
-                  }
-                />
-              </div>
-            </Grid>
-          </Grid>
-
-        </div>
-
-        {/* ============ BUILDER SECTION ============ */}
-        <Grid container spacing={1}>
-          {/* Rule Builder */}
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Paper
-              elevation={0}
-              className="!bg-white border border-gray-200"
-              sx={{
-                p: 2,
-                height: "100%",
-                borderRadius: 0,
-                border: "1px solid",
-                borderColor: "divider",
-                display: "flex",
-                flexDirection: "column",
-              }}
-            >
-              <SectionHeader
-                icon={<RuleIcon fontSize="small" className="!w-3" />}
-                title="Rule Builder"
-                subtitle="Conditions that trigger this workflow"
-                action={
-                  <Button
-                    startIcon={<AddIcon />}
-                    variant="contained"
-                    size="small"
-                    disableElevation
-                    onClick={addRule}
-                    disabled={noRulesRequired}
-                    className="!bg-primary"
-                  >
-                    Add Rule
-                  </Button>
-                }
-              />
-
-              {noRulesRequired ? (
-                <Box
-                  className="flex flex-1 min-h-[200px] flex-col items-center justify-center rounded-lg border-2 border-gray-200 border-dashed p-6 text-center"
-                  sx={{
-                    bgcolor: (theme) => alpha(theme.palette.primary.main, 0.03),
-                  }}
-                >
-                  <CheckCircleIcon color="primary" sx={{ fontSize: 44, mb: 1.5, opacity: 0.7 }} />
-                  <Typography variant="subtitle2" color="primary" className="!font-semibold">
-                    No trigger rules required
-                  </Typography>
-                  <Typography variant="body2" className="!mt-1 max-w-xs text-gray-500">
-                    All records submitted for this module will automatically enter the approval workflow.
-                  </Typography>
-                </Box>
-              ) : (
-                <TableContainer
-                  className="rounded-lg bg-white-50"
-                  sx={{
-                    "& .MuiTableCell-root": {
-                      py: 0.75,
-                      px: 1,
-                      border: "1px solid",
-                      borderColor: "var(--border-color)",
-                    },
-                  }}
-                >
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell className="!font-semibold" sx={{ width: 48 }}>
-                          #
-                        </TableCell>
-                        <TableCell className="!font-semibold" sx={{ minWidth: 180 }}>
-                          Field
-                        </TableCell>
-                        <TableCell className="!font-semibold" sx={{ minWidth: 100 }}>
-                          Operator
-                        </TableCell>
-                        <TableCell className="!font-semibold" sx={{ minWidth: 130 }}>
-                          Value Type
-                        </TableCell>
-                        <TableCell className="!font-semibold" sx={{ minWidth: 200 }}>
-                          Value
-                        </TableCell>
-                        <TableCell width={40} />
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {rules.map((rule, idx) => (
-                        <TableRow key={idx} sx={getRowColor(idx)}>
-                          <TableCell>
-                            <Typography variant="caption" color="text.secondary" className="!font-medium">
-                              {idx + 1}
-                            </Typography>
-                          </TableCell>
-
-                          {/* Field — sourced from Field Dictionary for this module */}
-                          <TableCell>
-                            <Autocomplete
-                              size="small"
-                              options={fields}
-                              getOptionLabel={(opt) =>
-                                opt.uiLabel || opt.dbVariableName
-                              }
-                              isOptionEqualToValue={(opt, val) => opt.id === val.id}
-                              value={fields.find((f) => f.id === rule.fieldId) || null}
-                              onChange={(_e, newVal) => {
-                                updateRule(idx, "fieldId", newVal ? newVal.id : "");
-                                void loadRuleValueOptions(idx, newVal);
-                              }}
-                              renderOption={(props, opt) => (
-                                <li {...props} key={opt.id}>
-                                  <Box className="flex w-full flex-col">
-                                    <span className="text-xs font-medium">
-                                      {opt.uiLabel || opt.dbVariableName}
-                                    </span>
-                                    <span className="text-[10px] text-gray-500">
-                                      {opt.dbVariableName} · {opt.dataType}
-                                      {opt.parentRelation
-                                        ? ` · ${opt.parentRelation}${opt.nestedPath ? `.${opt.nestedPath}` : ""}`
-                                        : ""}
-                                    </span>
-                                  </Box>
-                                </li>
-                              )}
-                              renderInput={(params) => (
-                                <TextField
-                                  {...params}
-                                  variant="outlined"
-                                  placeholder="Search fields..."
-                                  sx={compactInputSx}
-                                />
-                              )}
-                              noOptionsText={
-                                fields.length === 0
-                                  ? "No fields configured for this module"
-                                  : "No matching fields"
-                              }
-                              sx={{ minWidth: 160 }}
-                            />
-                          </TableCell>
-
-                          {/* Operator */}
-                          <TableCell>
-                            <FormControl fullWidth size="small">
-                              <Select
-                                value={rule.operatorId}
-                                onChange={(e) => updateRule(idx, "operatorId", e.target.value)}
-                                displayEmpty
-                                sx={{
-                                  fontSize: "0.8rem",
-                                  height: 26,
-                                  borderRadius: 1.5,
-                                  "& .MuiSelect-select": { padding: "6px 10px" },
-                                }}
-                              >
-                                <MenuItem value="" disabled>
-                                  <Typography variant="body2" color="text.disabled">
-                                    Select
-                                  </Typography>
-                                </MenuItem>
-                                {operators.map((o) => (
-                                  <MenuItem key={o.id} value={o.id}>
-                                    <span className="capitalize">{o.symbol}</span>
-                                  </MenuItem>
-                                ))}
-                              </Select>
-                            </FormControl>
-                          </TableCell>
-
-                          {/* Value Type */}
-                          <TableCell>
-                            <FormControl fullWidth size="small">
-                              <Select
-                                value={rule.valueType}
-                                onChange={(e) =>
-                                  updateRule(idx, "valueType", e.target.value)
-                                }
-                                sx={{
-                                  fontSize: "0.8rem",
-                                  height: 26,
-                                  borderRadius: 1.5,
-                                  "& .MuiSelect-select": { padding: "6px 10px" },
-                                }}
-                              >
-                                <MenuItem value="static">Static</MenuItem>
-                                <MenuItem value="field">Compare Field</MenuItem>
-                              </Select>
-                            </FormControl>
-                          </TableCell>
-
-                          {/* Value */}
-                          <TableCell>
-                            {rule.valueType === "field" ? (
-                              <Autocomplete
-                                size="small"
-                                options={dbFields}
-                                getOptionLabel={(opt) =>
-                                  `${prettify(opt.columnName)} (${opt.tableName}.${opt.columnName})`
-                                }
-                                isOptionEqualToValue={(opt, val) =>
-                                  opt.tableName === val.tableName &&
-                                  opt.columnName === val.columnName
-                                }
-                                value={dbFields.find((f) => dbFieldKey(f) === rule.value) || null}
-                                onChange={(_e, newVal) =>
-                                  updateRule(idx, "value", newVal ? dbFieldKey(newVal) : "")
-                                }
-                                renderOption={(props, opt) => (
-                                  <li {...props} key={dbFieldKey(opt)}>
-                                    <Box className="flex w-full flex-col">
-                                      <span className="text-xs font-medium">
-                                        {prettify(opt.columnName)}
-                                      </span>
-                                      <span className="text-[10px] text-gray-500">
-                                        {opt.tableName}.{opt.columnName} · {opt.dataType}
-                                      </span>
-                                    </Box>
-                                  </li>
-                                )}
-                                renderInput={(params) => (
-                                  <TextField
-                                    {...params}
-                                    variant="outlined"
-                                    placeholder="Search..."
-                                    sx={compactInputSx}
-                                  />
-                                )}
-                                noOptionsText="No matching fields"
-                                sx={{ minWidth: 160 }}
-                              />
-                            ) : (
-                              <Autocomplete
-                                freeSolo
-                                size="small"
-                                options={valueOptionsByRule[idx] ?? []}
-                                value={rule.value}
-                                onChange={(_e, newVal) =>
-                                  updateRule(
-                                    idx,
-                                    "value",
-                                    typeof newVal === "string" ? newVal : newVal ?? ""
-                                  )
-                                }
-                                onInputChange={(_e, newInput, reason) => {
-                                  if (reason === "input")
-                                    updateRule(idx, "value", newInput);
-                                }}
-                                renderInput={(params) => (
-                                  <TextField
-                                    {...params}
-                                    variant="outlined"
-                                    placeholder="Select or type a value..."
-                                    sx={compactInputSx}
-                                  />
-                                )}
-                                noOptionsText="Type a value or pick from the list"
-                                sx={{ minWidth: 160 }}
-                              />
-                            )}
-                          </TableCell>
-
-                          <TableCell>
-                            <Tooltip title="Remove rule">
-                              <IconButton color="error" size="small" onClick={() => removeRule(idx)}>
-                                <DeleteIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                      {rules.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={6} align="center">
-                            <div className="py-6 text-[12px] text-gray-500">
-                              No rules defined. Add a rule to begin.
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              )}
-            </Paper>
-          </Grid>
-
-          {/* Approval Levels */}
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Paper
-              elevation={0}
-              className="!bg-white border border-gray-200"
-              sx={{
-                p: 2,
-                height: "100%",
-                borderRadius: 0,
-                border: "1px solid",
-                borderColor: "divider",
-                display: "flex",
-                flexDirection: "column",
-              }}
-            >
-              <SectionHeader
-                icon={<AccountTreeIcon fontSize="small" className="!w-3" />}
-                title="Approval Levels"
-                subtitle="Sequential approval stages"
-                action={
-                  <Button
-                    startIcon={<AddIcon />}
-                    variant="contained"
-                    size="small"
-                    disableElevation
-                    className="!bg-primary"
-                    onClick={addLevel}
-                  >
-                    Add Level
-                  </Button>
-                }
-              />
-              <TableContainer
-                className="rounded-lg bg-white-50"
-                sx={{
-                  "& .MuiTableCell-root": {
-                    py: 0.75,
-                    px: 1,
-                    border: "1px solid",
-                    borderColor: "var(--border-color)",
-                  },
-                }}
-              >
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell className="!font-semibold" sx={{ width: 48 }}>
-                        #
-                      </TableCell>
-                      <TableCell className="!font-semibold" sx={{ minWidth: 180 }}>
-                        Level Title
-                      </TableCell>
-                      <TableCell className="!font-semibold" sx={{ minWidth: 120 }}>
-                        Condition
-                      </TableCell>
-                      <TableCell className="!font-semibold" sx={{ minWidth: 120 }}>
-                        Approver Type
-                      </TableCell>
-                      <TableCell className="!font-semibold" sx={{ minWidth: 220 }}>
-                        Approvers
-                      </TableCell>
-                      <TableCell width={40} />
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {levels.map((level, idx) => (
-                      <TableRow key={idx} sx={getRowColor(idx)}>
-                        <TableCell>
-                          <Chip
-                            label={idx + 1}
-                            size="small"
-                            variant="outlined"
-                            className="!text-gray-800"
-                            sx={{ height: 20, minWidth: 24, fontSize: "0.7rem" }}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <TextField
-                            fullWidth
-                            variant="outlined"
-                            size="small"
-                            value={level.levelTitle}
-                            onChange={(e) => updateLevel(idx, "levelTitle", e.target.value)}
-                            sx={compactInputSx}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <FormControl fullWidth size="small">
-                            <Select
-                              value={level.approvalCondition}
-                              onChange={(e) =>
-                                updateLevel(idx, "approvalCondition", e.target.value)
-                              }
-                              sx={{
-                                fontSize: "0.8rem",
-                                height: 26,
-                                borderRadius: 1.5,
-                                "& .MuiSelect-select": { padding: "6px 10px" },
-                              }}
-                            >
-                              <MenuItem value="any">OR (Any)</MenuItem>
-                              <MenuItem value="all">AND (All)</MenuItem>
-                            </Select>
-                          </FormControl>
-                        </TableCell>
-                        <TableCell>
-                          <FormControl fullWidth size="small">
-                            <Select
-                              value={level.approverType}
-                              onChange={(e) =>
-                                handleApproverTypeChange(
-                                  idx,
-                                  e.target.value as ApprovalApproverType
-                                )
-                              }
-                              sx={{
-                                fontSize: "0.8rem",
-                                height: 26,
-                                borderRadius: 1.5,
-                                "& .MuiSelect-select": { padding: "6px 10px" },
-                              }}
-                            >
-                              <MenuItem value="user">User</MenuItem>
-                              <MenuItem value="role">Role</MenuItem>
-                            </Select>
-                          </FormControl>
-                        </TableCell>
-                        <TableCell>
-                          <FormControl fullWidth size="small">
-                            <Select
-                              multiple
-                              value={
-                                level.approverType === "user"
-                                  ? level.approvers.map((a) => a.employeeId)
-                                  : level.approverRoles
-                              }
-                              onChange={(e) => {
-                                const selectedValues = e.target.value as string[];
-                                if (level.approverType === "user") {
-                                  handleApproversChange(idx, selectedValues);
-                                } else {
-                                  updateLevel(idx, "approverRoles", selectedValues);
-                                }
-                              }}
-                              renderValue={(selected) => (
-                                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                                  {selected.map((value) => {
-                                    const label =
-                                      level.approverType === "user"
-                                        ? approvers.find((a) => a.id === value)?.name || value
-                                        : value;
-                                    return (
-                                      <Chip
-                                        key={value}
-                                        label={label}
-                                        size="small"
-                                        sx={{ height: 20, fontSize: "0.7rem" }}
-                                        className="!bg-gray-300 !text-gray-800"
-                                      />
-                                    );
-                                  })}
-                                </Box>
-                              )}
-                              displayEmpty
-                              sx={{
-                                fontSize: "0.8rem",
-                                minHeight: 26,
-                                borderRadius: 1.5,
-                                "& .MuiSelect-select": { padding: "4px 8px" },
-                              }}
-                            >
-                              {level.approverType === "user"
-                                ? approvers.length === 0 ? (
-                                  <MenuItem value="" disabled>
-                                    No employees available
-                                  </MenuItem>
-                                ) : (
-                                  approvers.map((approver) => (
-                                    <MenuItem key={approver.id} value={approver.id} className="!p-0">
-                                      <Checkbox
-                                        size="small"
-                                        className="text-gray-800"
-                                        checked={level.approvers.some(
-                                          (a) => a.employeeId === approver.id
-                                        )}
-                                      />
-                                      <Typography variant="body2">
-                                        {approver.name}
-                                        {approver.code ? `- (${approver.code})` : ""}
-                                        <div className="text-[10px] text-primary">{approver.desg}</div>
-                                      </Typography>
-                                    </MenuItem>
-                                  ))
-                                )
-                                : APPROVER_ROLES.map((role) => (
-                                  <MenuItem key={role} value={role} className="!p-0">
-                                    <Checkbox
-                                      size="small"
-                                      className="text-gray-800"
-                                      checked={level.approverRoles.includes(role)}
-                                    />
-                                    <Typography variant="body2">{role}</Typography>
-                                  </MenuItem>
-                                ))}
-                            </Select>
-                          </FormControl>
-                        </TableCell>
-                        <TableCell>
-                          <Tooltip title="Remove level">
-                            <IconButton color="error" size="small" onClick={() => removeLevel(idx)}>
-                              <DeleteIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {levels.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={6} align="center">
-                          <div className="py-6 text-[12px] text-gray-500">
-                            No approval levels defined. Add a level to begin.
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Paper>
-          </Grid>
-
-          {/* ============ APPROVAL MATRIX (per configuration) ============ */}
-          <Grid size={{ xs: 12 }}>
-            <Paper
-              elevation={0}
-              className="!bg-white border border-gray-200"
-              sx={{ p: 2, borderRadius: 0, border: "1px solid", borderColor: "divider" }}
-            >
-              <SectionHeader
-                icon={<AccountTreeIcon fontSize="small" className="!w-3" />}
-                title="Approval Matrix"
-                subtitle="Which actions on this module require approval for this configuration"
-                action={
-                  <Stack direction="row">
-                    <Button size="small" variant="outlined" className="!mr-3" onClick={() => setAllPermissions(true)}>
-                      Select all
-                    </Button>
-                    <Button size="small" variant="outlined" color="error" onClick={() => setAllPermissions(false)}>
-                      Clear all
-                    </Button>
-                  </Stack>
-                }
-              />
-
-              <Table size="small" className="border border-gray-200 rounded-lg">
-                <TableHead>
-                  <TableRow>
-                    <TableCell className="!font-semibold" sx={{ width: 220 }}>Action</TableCell>
-                    <TableCell className="!font-semibold" align="center" sx={{ width: 120 }}>
-                      Requires Approval
-                    </TableCell>
-                    <TableCell className="!font-semibold">Description</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {PERMISSION_FIELDS.map((field, i) => (
-                    <TableRow key={field} sx={getRowColor(i)}>
-                      <TableCell>
-                        <Typography variant="body2" className="!font-medium">
-                          {PERMISSION_LABELS[field]}
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Switch
-                          size="small"
-                          color="primary"
-                          checked={permissions[field]}
-                          onChange={() => togglePermission(field)}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="caption" className="!text-gray-500">
-                          {field === "create" && "New records created for this module are held for approval."}
-                          {field === "update" && "Edits to existing records are held for approval."}
-                          {field === "delete" && "Deletions are held for approval before removal."}
-                          {field === "statusChange" && "Status transitions are held for approval."}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-
-              {permissionsDirty && (
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  color="warning"
-                  className="!mt-2"
-                  label="Matrix changes not saved yet"
-                />
-              )}
-            </Paper>
-          </Grid>
-        </Grid>
-
-        {/* ============ EVALUATION PANEL ============ */}
-        {/* <Paper
-          elevation={0}
-          className="bg-white border border-gray-200"
-          sx={{ p: 2, borderRadius: 2 }}
+    <div className="space-y-2 pb-20">
+      <div className="flex items-center gap-2">
+        <IconButton
+          size="small"
+          aria-label="Back to workflows"
+          onClick={returnToConfigurationList}
+          disabled={saving}
+          sx={{ color: "inherit" }}
         >
-          <SectionHeader
-            icon={<ScienceIcon fontSize="small" className="!w-3" />}
-            title="Test Configuration"
-            subtitle={`Dry-run evaluation${selectedModuleName ? ` for "${selectedModuleName}"` : ""}`}
-            action={
-              <Button
-                variant="contained"
-                size="small"
-                disableElevation
-                startIcon={
-                  evaluating ? <CircularProgress size={14} color="inherit" /> : <PlayArrowIcon />
-                }
-                onClick={handleEvaluate}
-                disabled={evaluating || !moduleId}
-                className="!bg-primary"
-              >
-                {evaluating ? "Evaluating..." : "Run Evaluation"}
-              </Button>
-            }
-          />
-
-          {fields.length === 0 ? (
-            <Alert severity="warning" variant="outlined" sx={{ borderRadius: 1.5 }}>
-              Select a module to load its fields.
-            </Alert>
-          ) : (
-            <Grid container spacing={1.5}>
-              {fields.map((f) => (
-                <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={f.id}>
-                  <TextField
-                    label={f.uiLabel}
-                    fullWidth
-                    variant="outlined"
-                    value={evalFieldValues[f.dbVariableName || f.id] ?? ""}
-                    onChange={(e) =>
-                      setEvalFieldValues((prev) => ({
-                        ...prev,
-                        [f.dbVariableName || f.id]: e.target.value,
-                      }))
-                    }
-                  />
-                </Grid>
-              ))}
-            </Grid>
-          )}
-
-          {evalResult && (
-            <Alert
-              severity={evalResult.approvalRequired ? "success" : "info"}
-              variant="filled"
-              sx={{ mt: 2, borderRadius: 1.5 }}
-              icon={evalResult.approvalRequired ? <CheckCircleIcon /> : undefined}
-            >
-              <Typography variant="subtitle2" className="!font-semibold">
-                {evalResult.approvalRequired
-                  ? `Approval Required — matched "${evalResult.workflowName}"`
-                  : "No approval required"}
-              </Typography>
-              <Typography variant="body2" sx={{ opacity: 0.95 }}>
-                Reason: {evalResult.matchReason}
-              </Typography>
-              {evalResult.levels?.length > 0 && (
-                <div className="flex gap-2 items-center mt-1">
-                  <Typography variant="body2" className="!font-medium">
-                    Levels:
-                  </Typography>
-                  {evalResult.levels.map((l, i) => (
-                    <Chip
-                      key={i}
-                      label={l.levelTitle}
-                      size="small"
-                      sx={{
-                        bgcolor: "rgba(255,255,255,0.25)",
-                        color: "inherit",
-                        height: 20,
-                        fontSize: "0.7rem",
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
-            </Alert>
-          )}
-        </Paper> */}
+          <ArrowBackIcon fontSize="small" />
+        </IconButton>
+        <h2 className="text-[12px] font-bold">{isNewConfig ? "New workflow" : "Edit workflow"}</h2>
       </div>
 
-      {/* ============ ACTION BAR (sticky) ============ */}
-      <Paper
-        elevation={3}
-        className="!bg-white"
-        sx={{
-          position: "sticky",
-          bottom: 8,
-          p: 1.5,
-          px: 2,
-          borderRadius: 2,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 2,
-          bgcolor: "background.paper",
-          border: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        <Typography variant="caption" className="!text-gray-800">
-          {isNewConfig
-            ? "Creating a new configuration"
-            : `Editing "${workflowName || "configuration"}"`}
-        </Typography>
-        <Stack direction="row" spacing={1}>
-          <Button
-            variant="outlined"
-            color="inherit"
-            onClick={returnToConfigurationList}
-            disabled={saving}
-            size="small"
-            className="!text-gray-800 !border-gray-200"
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="outlined"
-            color="inherit"
-            className="!text-primary !border-primary"
-            startIcon={<RefreshIcon />}
-            size="small"
-            onClick={handleReload}
-            disabled={saving}
-          >
-            Reload
-          </Button>
-          <Button
-            variant="contained"
-            disableElevation
-            startIcon={
-              saving ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />
+      <Step number={1} title="Name it" hint="Choose the module this workflow belongs to.">
+        <div className="flex flex-wrap items-center gap-3">
+          <TextField
+            label="Workflow name"
+            required
+            value={workflowName}
+            onChange={(e) => setWorkflowName(e.target.value)}
+            placeholder="e.g. Purchase order approval"
+            sx={{ flex: "1 1 260px", width: "auto" }}
+          />
+          <FormControl required sx={{ flex: "1 1 220px", width: "auto" }}>
+            <InputLabel id="wf-module">Module</InputLabel>
+            <Select labelId="wf-module" value={moduleId} label="Module" onChange={(e) => setModuleId(e.target.value)}>
+              {modules.map((m) => (
+                <MenuItem key={m.id} value={m.id}>
+                  {m.moduleName}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={active}
+                onChange={(e) => setActive(e.target.checked)}
+                color="success"
+              />
             }
-            onClick={handleSave}
-            disabled={saving}
-            className="!bg-primary"
-          >
-            {saving ? "Saving..." : isNewConfig ? "Create Configuration" : "Save Changes"}
+            label={<span className="text-[10px]">{active ? "Active" : "Inactive"}</span>}
+          />
+        </div>
+      </Step>
+
+      <Step
+        number={2}
+        title="Which actions need approval?"
+        hint={permissionsDirty ? "Changed, not saved yet." : "Pick the kinds of change this workflow covers."}
+        action={
+          <div className="flex gap-1">
+            <Button size="small" onClick={() => setAllPermissions(true)}>All</Button>
+            <Button size="small" onClick={() => setAllPermissions(false)}>None</Button>
+          </div>
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          {MATRIX_ACTIONS.map((a) => {
+            const on = permissions[a.field];
+            const Icon = on ? CheckCircle : RadioButtonUnchecked;
+            return (
+              <button
+                key={a.field}
+                type="button"
+                role="switch"
+                aria-checked={on}
+                title={a.hint}
+                onClick={() => togglePermission(a.field)}
+                className={`flex items-center gap-1 rounded-full border px-3 py-1 text-[10px] ${
+                  on
+                    ? "border-primary bg-[color-mix(in_srgb,var(--color-primary)_14%,transparent)] font-semibold"
+                    : "border-[var(--border-color)]"
+                }`}
+              >
+                <Icon sx={{ fontSize: 15 }} className={on ? "text-primary" : mutedClass} />
+                {a.label}
+              </button>
+            );
+          })}
+        </div>
+      </Step>
+
+      <Step
+        number={3}
+        title="When does it apply?"
+        hint={
+          noRulesRequired
+            ? "Every record of this module goes through this workflow."
+            : "Only records that match your conditions go through this workflow."
+        }
+        action={
+          <Segmented
+            label="When the workflow applies"
+            value={noRulesRequired ? "always" : "conditions"}
+            onChange={(v) => setNoRulesRequired(v === "always")}
+            options={[
+              { value: "always", label: "Every record" },
+              { value: "conditions", label: "Only when…" },
+            ]}
+          />
+        }
+      >
+        {!noRulesRequired && (
+          <div className="space-y-2">
+            {rules.map((rule, idx) => (
+              <div key={idx} className="flex flex-wrap items-center gap-2">
+                {/* Field — sourced from Field Dictionary for this module */}
+                <Autocomplete
+                  size="small"
+                  options={fields}
+                  getOptionLabel={(opt) => opt.uiLabel || opt.dbVariableName}
+                  isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                  value={fields.find((f) => f.id === rule.fieldId) || null}
+                  onChange={(_e, newVal) => {
+                    updateRule(idx, "fieldId", newVal ? newVal.id : "");
+                    void loadRuleValueOptions(idx, newVal);
+                  }}
+                  renderOption={(props, opt) => (
+                    <li {...props} key={opt.id}>
+                      <span className="text-[10px]">{opt.uiLabel || opt.dbVariableName}</span>
+                    </li>
+                  )}
+                  renderInput={(params) => <TextField {...params} label="Field" />}
+                  noOptionsText={
+                    fields.length === 0 ? "No fields configured for this module" : "No matching fields"
+                  }
+                  sx={{ flex: "1 1 180px" }}
+                />
+                <FormControl sx={{ width: 190, flex: "none" }}>
+                  <InputLabel id={`wf-op-${idx}`}>Is</InputLabel>
+                  <Select
+                    labelId={`wf-op-${idx}`}
+                    label="Is"
+                    value={rule.operatorId}
+                    onChange={(e) => updateRule(idx, "operatorId", e.target.value)}
+                  >
+                    {operators.map((o) => (
+                      <MenuItem key={o.id} value={o.id}>
+                        {o.label ? `${o.label} (${o.symbol})` : o.symbol}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <FormControl sx={{ width: 160, flex: "none" }}>
+                  <Select
+                    value={rule.valueType}
+                    onChange={(e) => updateRule(idx, "valueType", e.target.value)}
+                    inputProps={{ "aria-label": "Compare with" }}
+                  >
+                    <MenuItem value="static">this value</MenuItem>
+                    <MenuItem value="field">another field</MenuItem>
+                  </Select>
+                </FormControl>
+                {rule.valueType === "field" ? (
+                  <Autocomplete
+                    options={dbFields}
+                    getOptionLabel={(opt) =>
+                      `${prettify(opt.columnName)} (${opt.tableName}.${opt.columnName})`
+                    }
+                    isOptionEqualToValue={(opt, val) =>
+                      opt.tableName === val.tableName && opt.columnName === val.columnName
+                    }
+                    value={dbFields.find((f) => dbFieldKey(f) === rule.value) || null}
+                    onChange={(_e, newVal) =>
+                      updateRule(idx, "value", newVal ? dbFieldKey(newVal) : "")
+                    }
+                    renderOption={(props, opt) => (
+                      <li {...props} key={dbFieldKey(opt)}>
+                        <div className="flex w-full flex-col">
+                          <span className="text-[10px] font-medium">{prettify(opt.columnName)}</span>
+                          <span className="text-[10px] opacity-60">
+                            {opt.tableName}.{opt.columnName} · {opt.dataType}
+                          </span>
+                        </div>
+                      </li>
+                    )}
+                    renderInput={(params) => <TextField {...params} label="Other field" />}
+                    noOptionsText="No matching fields"
+                    sx={{ flex: "1 1 200px",height: "20px" }}
+                  />
+                ) : (
+                  <Autocomplete
+                    freeSolo
+                    size="small"
+                    options={valueOptionsByRule[idx] ?? []}
+                    value={rule.value}
+                    onChange={(_e, newVal) => updateRule(idx, "value", newVal ?? "")}
+                    onInputChange={(_e, newInput, reason) => {
+                      if (reason === "input") updateRule(idx, "value", newInput);
+                    }}
+                    renderInput={(params) => <TextField {...params} label="Value" />}
+                    noOptionsText="Type a value or pick from the list"
+                    sx={{ flex: "1 1 200px" }}
+                  />
+                )}
+                <Tooltip title="Remove condition">
+                  <IconButton color="error" size="small" onClick={() => removeRule(idx)}>
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </div>
+            ))}
+            <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={addRule}>
+              Add condition
+            </Button>
+          </div>
+        )}
+      </Step>
+
+      <Step number={4} title="Who approves?" hint="Steps run one after another, from top to bottom.">
+        <div className="space-y-2">
+          {levels.map((level, idx) => (
+            <div
+              key={idx}
+              className="flex flex-wrap items-center gap-2 rounded-md p-2"
+            >
+              <span className={`w-12 text-[10px] font-semibold ${mutedClass}`}>Step {idx + 1}</span>
+              <TextField
+                label="Step name"
+                value={level.levelTitle}
+                onChange={(e) => updateLevel(idx, "levelTitle", e.target.value)}
+                sx={{ flex: "1 1 180px", width: "auto" }}
+              />
+              <FormControl sx={{ width: 140, flex: "none" }}>
+                <InputLabel id={`wf-type-${idx}`}>Approver is</InputLabel>
+                <Select
+                  labelId={`wf-type-${idx}`}
+                  label="Approver is"
+                  value={level.approverType}
+                  onChange={(e) =>
+                    handleApproverTypeChange(idx, e.target.value as ApprovalApproverType)
+                  }
+                >
+                  <MenuItem value="user">A person</MenuItem>
+                  <MenuItem value="role">A role</MenuItem>
+                </Select>
+              </FormControl>
+              <FormControl sx={{ flex: "2 1 220px", width: "auto" }}>
+                <InputLabel id={`wf-who-${idx}`}>{level.approverType === "user" ? "People" : "Roles"}</InputLabel>
+                <Select
+                  labelId={`wf-who-${idx}`}
+                  multiple
+                  label={level.approverType === "user" ? "People" : "Roles"}
+                  MenuProps={menuProps}
+                  value={
+                    level.approverType === "user"
+                      ? level.approvers.map((a) => a.employeeId)
+                      : level.approverRoles
+                  }
+                  onChange={(e) => {
+                    const selectedValues = e.target.value as string[];
+                    if (level.approverType === "user") {
+                      handleApproversChange(idx, selectedValues);
+                    } else {
+                      updateLevel(idx, "approverRoles", selectedValues);
+                    }
+                  }}
+                  renderValue={(selected) =>
+                    selected
+                      .map((value) =>
+                        level.approverType === "user"
+                          ? approvers.find((a) => a.id === value)?.name || value
+                          : value
+                      )
+                      .join(", ")
+                  }
+                >
+                  {level.approverType === "user" ? (
+                    approvers.length === 0 ? (
+                      <MenuItem value="" disabled>
+                        No employees available
+                      </MenuItem>
+                    ) : (
+                      approvers.map((approver) => (
+                        <MenuItem key={approver.id} value={approver.id} dense>
+                          <Checkbox
+                            size="small"
+                            checked={level.approvers.some((a) => a.employeeId === approver.id)}
+                          />
+                          <div className="text-[10px]">
+                            {approver.name}
+                            {approver.code ? ` (${approver.code})` : ""}
+                            <div className="text-[10px] opacity-60">{approver.desg}</div>
+                          </div>
+                        </MenuItem>
+                      ))
+                    )
+                  ) : (
+                    APPROVER_ROLES.map((role) => (
+                      <MenuItem key={role} value={role} dense>
+                        <Checkbox size="small" checked={level.approverRoles.includes(role)} />
+                        <span className="text-[10px]">{role}</span>
+                      </MenuItem>
+                    ))
+                  )}
+                </Select>
+              </FormControl>
+              <FormControl sx={{ width: 180, flex: "none" }}>
+                <InputLabel id={`wf-need-${idx}`}>Who must approve</InputLabel>
+                <Select
+                  labelId={`wf-need-${idx}`}
+                  label="Who must approve"
+                  value={level.approvalCondition}
+                  onChange={(e) => updateLevel(idx, "approvalCondition", e.target.value)}
+                >
+                  <MenuItem value="any">Any one of them</MenuItem>
+                  <MenuItem value="all">All of them</MenuItem>
+                </Select>
+              </FormControl>
+              <Tooltip title="Remove step">
+                <IconButton color="error" size="small" onClick={() => removeLevel(idx)}>
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </div>
+          ))}
+          <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={addLevel}>
+            Add step
           </Button>
-        </Stack>
-      </Paper>
-    </Box>
+        </div>
+      </Step>
+
+      {/* Floats: the page layout defeats `sticky`. */}
+      <div className={`${cardClass} fixed bottom-4 right-4 z-20 flex gap-2 px-3 py-2 shadow-lg`}>
+        <Button size="small" variant="outlined" className="!text-gray-800 !border-gray-200" onClick={returnToConfigurationList} disabled={saving}>
+          Cancel
+        </Button>
+        <Button size="small" variant="outlined" startIcon={<RefreshIcon />} onClick={handleReload} disabled={saving}>
+          Reload
+        </Button>
+        <Button
+          size="small"
+          variant="contained"
+          disableElevation
+          startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
+          onClick={handleSave}
+          disabled={saving}
+          className="!bg-primary !text-white"
+        >
+          {saving ? "Saving..." : isNewConfig ? "Create workflow" : "Save changes"}
+        </Button>
+      </div>
+    </div>
   );
 }

@@ -7,46 +7,91 @@ import PendingApprovals from "./PendingApprovals";
 import ApprovalFieldManagement from "./ApprovalFieldManagement";
 import ApprovalMatrixConfig from "./ApprovalMatrixConfig";
 import PendingChanges from "./PendingChanges";
+import { Segmented, themedSx } from "./approvalUi";
+
+type Section = "rules" | "workflows" | "requests" | "setup";
+type RequestView = "mine" | "changes";
+type SetupView = "modules" | "fields" | "operators";
+
+const SECTIONS: ReadonlyArray<{ value: Section; label: string }> = [
+  { value: "rules", label: "What needs approval" },
+  { value: "workflows", label: "Who approves" },
+  { value: "requests", label: "Requests" },
+  { value: "setup", label: "Setup" },
+];
 
 export default function ApprovalWorkflowHome() {
-  const [tab, setTab] = useState(0);
+  const [section, setSection] = useState<Section>("rules");
+  const [requestView, setRequestView] = useState<RequestView>("mine");
+  const [setupView, setSetupView] = useState<SetupView>("modules");
+
+  const openModules = () => {
+    setSetupView("modules");
+    setSection("setup");
+  };
 
   return (
-    <Box className="">
-      <div className="rounded-xl p-2">
-        <Tabs
-          value={tab}
-          onChange={(_, v) => setTab(v)}
-          variant="scrollable"
-          scrollButtons="auto"
-          indicatorColor="primary" 
-          textColor="primary" 
-          className="!border-b !border-gray-300"
-          sx={{
-            "& .MuiTabs-indicator": {
-              backgroundColor: "var(--color-primary)",
-              height: 3,
-              borderRadius: "3px 3px 0 0",
-            },
-          }}
-        >
-          <Tab label="Configurations" className="!text-gray-800"/>
-          <Tab label="Approval Matrix" className="!text-gray-800"/>
-          <Tab label="Modules" className="!text-gray-800"/>
-          <Tab label="Fields" className="!text-gray-800" />
-          <Tab label="Operators" className="!text-gray-800"/>
-          <Tab label="Pending approvals"  className="!text-gray-800"/>
-          <Tab label="Pending changes" className="!text-gray-800" />
-        </Tabs>
-      </div>
+    <Box className="space-y-3 p-2" sx={themedSx}>
+      <Tabs
+        value={section}
+        onChange={(_, v: Section) => setSection(v)}
+        variant="scrollable"
+        scrollButtons="auto"
+        className="border-b border-[var(--border-color)]"
+        sx={{
+          minHeight: 40,
+          "& .MuiTab-root": {
+            minHeight: 40,
+            color: "var(--text-primary)",
+            textTransform: "none",
+          },
+          "& .MuiTab-root.Mui-selected": { color: "var(--color-primary)" },
+          "& .MuiTabs-indicator": {
+            backgroundColor: "var(--color-primary)",
+            height: 3,
+          },
+        }}
+      >
+        {SECTIONS.map((s) => (
+          <Tab key={s.value} value={s.value} label={s.label} />
+        ))}
+      </Tabs>
 
-      {tab === 0 && <ApprovalWorkflowConfig />}
-      {tab === 1 && <ApprovalMatrixConfig />}
-      {tab === 2 && <ApprovalModuleManagement />}
-      {tab === 3 && <ApprovalFieldManagement />}
-      {tab === 4 && <ApprovalOperatorManagement />}
-      {tab === 5 && <PendingApprovals />}
-      {tab === 6 && <PendingChanges />}
+      {section === "rules" && <ApprovalMatrixConfig onOpenModules={openModules} />}
+      {section === "workflows" && <ApprovalWorkflowConfig />}
+
+      {section === "requests" && (
+        <>
+          <Segmented
+            label="Which requests"
+            value={requestView}
+            onChange={setRequestView}
+            options={[
+              { value: "mine", label: "Waiting for me" },
+              { value: "changes", label: "All changes" },
+            ]}
+          />
+          {requestView === "mine" ? <PendingApprovals /> : <PendingChanges />}
+        </>
+      )}
+
+      {section === "setup" && (
+        <>
+          <Segmented
+            label="Setup list"
+            value={setupView}
+            onChange={setSetupView}
+            options={[
+              { value: "modules", label: "Modules" },
+              { value: "fields", label: "Fields" },
+              { value: "operators", label: "Comparisons" },
+            ]}
+          />
+          {setupView === "modules" && <ApprovalModuleManagement />}
+          {setupView === "fields" && <ApprovalFieldManagement />}
+          {setupView === "operators" && <ApprovalOperatorManagement />}
+        </>
+      )}
     </Box>
   );
 }

@@ -190,6 +190,7 @@ export async function refreshSession(): Promise<AuthSession | null> {
         fiscalYearId: response.data.fiscalYearId ?? currentSession?.fiscalYearId,
         fiscalYearLabel: response.data.fiscalYearLabel ?? currentSession?.fiscalYearLabel,
         subdomain: response.data.subdomain ?? currentSession?.user.subdomain,
+        access: response.data.access ?? currentSession?.access,
       };
 
       // Create the session using the preserved data
@@ -210,6 +211,7 @@ export async function refreshSession(): Promise<AuthSession | null> {
             branchScoped: currentSession?.branchScoped,
             fiscalYearId: currentSession?.fiscalYearId,
             fiscalYearLabel: currentSession?.fiscalYearLabel,
+            access: response.data.access ?? currentSession?.access,
             user: currentSession?.user,
             company: currentSession?.company,
           }
@@ -428,6 +430,7 @@ export async function silentRefresh(): Promise<AuthSession | null> {
       branchScoped: response.data.branchScoped ?? currentSession?.branchScoped,
       fiscalYearId: response.data.fiscalYearId ?? currentSession?.fiscalYearId,
       fiscalYearLabel: response.data.fiscalYearLabel ?? currentSession?.fiscalYearLabel,
+      access: response.data.access ?? currentSession?.access,
     };
 
     let session = response.data.userId || response.data.roles?.length

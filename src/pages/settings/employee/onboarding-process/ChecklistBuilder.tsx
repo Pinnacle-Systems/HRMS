@@ -32,8 +32,10 @@ import {
   DescriptionOutlined,
   EditOutlined,
 } from "@mui/icons-material";
+import { useAccess } from "../../../../hooks/useAccess";
 
 export const ChecklistBuilder = () => {
+  const { can } = useAccess();
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
   const [checklists, setChecklists] = useState<any[]>([]);
   const [selectedChecklist, setSelectedChecklist] = useState<any>(null);
@@ -350,13 +352,15 @@ export const ChecklistBuilder = () => {
           </div>
         </div>
         {!selectedChecklist && (
-          <Button
-            variant="contained"
-            onClick={handleOpenAddChecklist}
-            className="!bg-primary"
-          >
-            Create New Checklist
-          </Button>
+          can("onboarding", "NEW") && (
+            <Button
+              variant="contained"
+              onClick={handleOpenAddChecklist}
+              className="!bg-primary"
+            >
+              Create New Checklist
+            </Button>
+          )
         )}
       </div>
 
@@ -377,24 +381,28 @@ export const ChecklistBuilder = () => {
                       {checklist.name}
                     </h3>
                     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                      <Tooltip title="Edit Checklist">
-                        <IconButton 
-                          size="small" 
-                          onClick={() => handleOpenEditChecklist(checklist)} 
-                          color="primary"
-                        >
-                          <EditOutlined fontSize="small" className="!w-4"/>
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Delete Checklist">
-                        <IconButton 
-                          size="small" 
-                          onClick={() => handleDeleteChecklist(checklist)} 
-                          color="error"
-                        >
-                          <DeleteOutlined fontSize="small" className="!w-4"/>
-                        </IconButton>
-                      </Tooltip>
+                      {can("onboarding", "EDIT") && (
+                        <Tooltip title="Edit Checklist">
+                          <IconButton 
+                            size="small" 
+                            onClick={() => handleOpenEditChecklist(checklist)} 
+                            color="primary"
+                          >
+                            <EditOutlined fontSize="small" className="!w-4"/>
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      {can("onboarding", "DELETE") && (
+                        <Tooltip title="Delete Checklist">
+                          <IconButton 
+                            size="small" 
+                            onClick={() => handleDeleteChecklist(checklist)} 
+                            color="error"
+                          >
+                            <DeleteOutlined fontSize="small" className="!w-4"/>
+                          </IconButton>
+                        </Tooltip>
+                      )}
                     </div>
                   </div>
                   <div onClick={() => handleSelectChecklist(checklist)}>
@@ -580,15 +588,17 @@ export const ChecklistBuilder = () => {
                             </IconButton>
                           </Tooltip>
 
-                          <Tooltip title="Delete Task">
-                            <IconButton
-                              size="small"
-                              onClick={() => handleDeleteTask(task.id)}
-                              className="hover:bg-red-50 text-red-500"
-                            >
-                              <DeleteOutlined fontSize="small" color="error" className="!w-4"/>
-                            </IconButton>
-                          </Tooltip>
+                          {can("onboarding", "DELETE") && (
+                            <Tooltip title="Delete Task">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleDeleteTask(task.id)}
+                                className="hover:bg-red-50 text-red-500"
+                              >
+                                <DeleteOutlined fontSize="small" color="error" className="!w-4"/>
+                              </IconButton>
+                            </Tooltip>
+                          )}
                         </div>
                       </div>
                     </div>

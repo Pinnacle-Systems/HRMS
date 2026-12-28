@@ -68,6 +68,7 @@ import { CalendarIcon, ClockIcon } from "@mui/x-date-pickers";
 import { EmployeeSelector } from "../../../components/policy-management/common/EmployeeSelector";
 import { formatDateTime } from "../../../utils/dateFormatter";
 import { employeeService } from "../../../services/modules/employees";
+import { useAccess } from "../../../hooks/useAccess";
 
 type ActionKind = "approve" | "reject" | "clarify" | "hrVerify" | "delegate";
 type ActionDialogState = {
@@ -82,6 +83,7 @@ interface EmployeeOption {
 }
 
 export default function ManagerLeaveApprovalsPage() {
+  const { can } = useAccess();
   const { session } = useAuth();
   const { showSnackbar, showSpinner, hideSpinner } = useUI();
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
@@ -625,19 +627,21 @@ export default function ManagerLeaveApprovalsPage() {
         <ApprovalActionBar
           variant="menu"
           size="small"
-          onApprove={() => openActionDialog("approve", actionRequest)}
-          onReject={() => openActionDialog("reject", actionRequest)}
-          onClarify={() => openActionDialog("clarify", actionRequest)}
+          onApprove={can("leave-requests", "APPROVE") ? () => openActionDialog("approve", actionRequest) : undefined}
+          onReject={can("leave-requests", "REJECT") ? () => openActionDialog("reject", actionRequest) : undefined}
+          onClarify={can("leave-requests", "APPROVE") ? () => openActionDialog("clarify", actionRequest) : undefined}
         />
         {/* Per-request delegation */}
-        <MenuItem
-          dense
-          onClick={() => openActionDialog("delegate", actionRequest)}
-          sx={{ fontSize: 12, gap: 1 }}
-        >
-          <PersonAddAltOutlined fontSize="small" className="!text-primary" />
-          Delegate
-        </MenuItem>
+        {can("leave-delegation", "NEW") && (
+          <MenuItem
+            dense
+            onClick={() => openActionDialog("delegate", actionRequest)}
+            sx={{ fontSize: 12, gap: 1 }}
+          >
+            <PersonAddAltOutlined fontSize="small" className="!text-primary" />
+            Delegate
+          </MenuItem>
+        )}
       </Menu>
 
       <DetailsDialog
@@ -648,31 +652,33 @@ export default function ManagerLeaveApprovalsPage() {
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             {selectedPending && selectedRequest && (
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<PersonAddAltOutlined fontSize="small" />}
-                onClick={() =>
-                  openActionDialog("delegate", selectedRequest)
-                }
-                className="!text-[11px] !normal-case !border-gray-300 !text-gray-800"
-              >
-                Delegate
-              </Button>
+              can("leave-delegation", "NEW") && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<PersonAddAltOutlined fontSize="small" />}
+                  onClick={() =>
+                    openActionDialog("delegate", selectedRequest)
+                  }
+                  className="!text-[11px] !normal-case !border-gray-300 !text-gray-800"
+                >
+                  Delegate
+                </Button>
+              )
             )}
             <ApprovalActionBar
               onClarify={
-                selectedPending && selectedRequest
+                selectedPending && selectedRequest && can("leave-requests", "APPROVE")
                   ? () => openActionDialog("clarify", selectedRequest)
                   : undefined
               }
               onReject={
-                selectedPending && selectedRequest
+                selectedPending && selectedRequest && can("leave-requests", "REJECT")
                   ? () => openActionDialog("reject", selectedRequest)
                   : undefined
               }
               onApprove={
-                selectedPending && selectedRequest
+                selectedPending && selectedRequest && can("leave-requests", "APPROVE")
                   ? () => openActionDialog("approve", selectedRequest)
                   : undefined
               }
@@ -1011,14 +1017,16 @@ export default function ManagerLeaveApprovalsPage() {
                   selectedRequest.attachments &&
                   selectedRequest.attachments.length > 0 && (
                     <div className="mt-2 pt-2 border-t border-gray-200">
-                      <Button
-                        variant="contained"
-                        size="small"
-                        className="!bg-blue-600 hover:!bg-blue-700 !text-white !text-[10px] !px-3 !py-0.5"
-                        onClick={() => handleHrVerification(selectedRequest)}
-                      >
-                        Send to HR Verification
-                      </Button>
+                      {can("leave-requests", "VERIFY") && (
+                        <Button
+                          variant="contained"
+                          size="small"
+                          className="!bg-blue-600 hover:!bg-blue-700 !text-white !text-[10px] !px-3 !py-0.5"
+                          onClick={() => handleHrVerification(selectedRequest)}
+                        >
+                          Send to HR Verification
+                        </Button>
+                      )}
                     </div>
                   )}
               </div>

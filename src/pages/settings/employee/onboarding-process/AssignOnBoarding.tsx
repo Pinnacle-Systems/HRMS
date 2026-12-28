@@ -59,6 +59,7 @@ import { useSearchParams } from "react-router-dom";
 import { employeeService } from "../../../../services/modules/employees";
 import { formatDateTime } from "../../../../utils/dateFormatter";
 import { useAuth } from "../../../../auth/authContext";
+import { useAccess } from "../../../../hooks/useAccess";
 
 // Constants
 const STATUS_MAP = {
@@ -304,6 +305,7 @@ const EmployeeMultiSelect = ({
 /* Main component                                                     */
 /* ------------------------------------------------------------------ */
 export const AssignOnboarding = () => {
+  const { can } = useAccess();
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
 
   // State
@@ -757,36 +759,42 @@ export const AssignOnboarding = () => {
         <div className="flex gap-2">
           {selectedAssignments.size > 0 && (
             <>
-              <Button
-                variant="contained"
-                startIcon={<MarkEmailUnreadOutlined />}
-                onClick={handleOpenBulkAssign}
-                className="!bg-primary"
-              >
-                Bulk Assign ({selectedAssignments.size})
-              </Button>
-              <Button
-                variant="contained"
-                startIcon={<MarkEmailUnreadOutlined />}
-                onClick={handleBulkSendWelcome}
-                disabled={isBulkSending}
-                className="!bg-primary"
-              >
-                {isBulkSending ? (
-                  <CircularProgress size={20} color="inherit" />
-                ) : (
-                  `Send Welcome (${selectedAssignments.size})`
-                )}
-              </Button>
+              {can("onboarding", "NEW") && (
+                <Button
+                  variant="contained"
+                  startIcon={<MarkEmailUnreadOutlined />}
+                  onClick={handleOpenBulkAssign}
+                  className="!bg-primary"
+                >
+                  Bulk Assign ({selectedAssignments.size})
+                </Button>
+              )}
+              {can("onboarding", "PROCESS") && (
+                <Button
+                  variant="contained"
+                  startIcon={<MarkEmailUnreadOutlined />}
+                  onClick={handleBulkSendWelcome}
+                  disabled={isBulkSending}
+                  className="!bg-primary"
+                >
+                  {isBulkSending ? (
+                    <CircularProgress size={20} color="inherit" />
+                  ) : (
+                    `Send Welcome (${selectedAssignments.size})`
+                  )}
+                </Button>
+              )}
             </>
           )}
-          <Button
-            variant="contained"
-            onClick={() => setIsDialogOpen(true)}
-            className="!bg-primary"
-          >
-            Assign New Onboarding
-          </Button>
+          {can("onboarding", "NEW") && (
+            <Button
+              variant="contained"
+              onClick={() => setIsDialogOpen(true)}
+              className="!bg-primary"
+            >
+              Assign New Onboarding
+            </Button>
+          )}
         </div>
       </div>
 
@@ -997,46 +1005,50 @@ export const AssignOnboarding = () => {
                             />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Send Welcome Email">
-                          <IconButton
-                            size="small"
-                            onClick={() => handleSendWelcome(assignment)}
-                            color="success"
-                            disabled={!!assignment.welcomeEmailSentAt}
-                          >
-                            <SendOutlined fontSize="small" className="!w-4" />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip
-                          title={
-                            assignment.isActive
-                              ? "Deactivate Assignment"
-                              : "Activate Assignment"
-                          }
-                        >
-                          <IconButton
-                            size="small"
-                            onClick={() =>
+                        {can("onboarding", "PROCESS") && (
+                          <Tooltip title="Send Welcome Email">
+                            <IconButton
+                              size="small"
+                              onClick={() => handleSendWelcome(assignment)}
+                              color="success"
+                              disabled={!!assignment.welcomeEmailSentAt}
+                            >
+                              <SendOutlined fontSize="small" className="!w-4" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                        {can("onboarding", "DELETE") && (
+                          <Tooltip
+                            title={
                               assignment.isActive
-                                ? handleDeleteAssignment(
-                                  assignment.onboardingId
-                                )
-                                : handleReactivateAssignment(
-                                  assignment.onboardingId
-                                )
+                                ? "Deactivate Assignment"
+                                : "Activate Assignment"
                             }
-                            color={assignment.isActive ? "error" : "success"}
                           >
-                            {assignment.isActive ? (
-                              <DeleteIcon fontSize="small" className="!w-4" />
-                            ) : (
-                              <RestoreOutlined
-                                fontSize="small"
-                                className="!w-4"
-                              />
-                            )}
-                          </IconButton>
-                        </Tooltip>
+                            <IconButton
+                              size="small"
+                              onClick={() =>
+                                assignment.isActive
+                                  ? handleDeleteAssignment(
+                                    assignment.onboardingId
+                                  )
+                                  : handleReactivateAssignment(
+                                    assignment.onboardingId
+                                  )
+                              }
+                              color={assignment.isActive ? "error" : "success"}
+                            >
+                              {assignment.isActive ? (
+                                <DeleteIcon fontSize="small" className="!w-4" />
+                              ) : (
+                                <RestoreOutlined
+                                  fontSize="small"
+                                  className="!w-4"
+                                />
+                              )}
+                            </IconButton>
+                          </Tooltip>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

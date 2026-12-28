@@ -1434,6 +1434,19 @@ export const API_ENDPOINTS = {
       `/admin/roles/${role}/permissions`,
   },
 
+  ACCESS: {
+    ROLES: "/admin/access/roles",
+    ROLE: (id: string) => `/admin/access/roles/${id}`,
+    CLONE: (id: string) => `/admin/access/roles/${id}/clone`,
+    RESET: (id: string) => `/admin/access/roles/${id}/reset`,
+    RIGHTS: (id: string) => `/admin/access/roles/${id}/rights`,
+    RESOURCES: "/admin/access/resources",
+    ENFORCEMENT: "/admin/access/enforcement",
+  },
+  ME: {
+    RIGHTS: "/me/rights",
+  },
+
   PERMISSION_REQUESTS: {
     BASE: "/permission-requests",
     LIMIT: "/permission-requests/limit-exceeded",

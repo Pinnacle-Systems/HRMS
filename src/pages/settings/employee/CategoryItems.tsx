@@ -31,6 +31,7 @@ import { categoryService } from "../../../services/modules/category";
 import { useUI } from "../../../context/Snackbar";
 import { GlobalPagination } from "../../../components/GlobalPagination";
 import { getRowColor, handleEnterAsTab } from "../../const";
+import { useAccess } from "../../../hooks/useAccess";
 
 interface CategoryItem {
   id: string;
@@ -48,6 +49,7 @@ interface Category {
 const MAX_BULK_DELETE_ITEMS = 200;
 
 export default function CategoryItems() {
+  const { can } = useAccess();
   const navigate = useNavigate();
   const location = useLocation();
   const { categoryId } = useParams<{ categoryId: string; categoryName: string }>();
@@ -372,22 +374,26 @@ export default function CategoryItems() {
         </div>
         {category.categoryName !== "Employee Group" &&
           <div className="flex items-center gap-2">
-            <Button
-              variant="outlined"
-              color="error"
-              onClick={handleBulkDelete}
-              disabled={selectedItemIds.length === 0}
-            >
-              Delete Selected ({selectedItemIds.length})
-            </Button>
-            <Button
-              variant="contained"
-              onClick={() => handleOpenDialog()}
-              className="!bg-primary"
-              disabled={!category.enabled}
-            >
-              Add Items
-            </Button>
+            {can("employee-categories", "DELETE") && (
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={handleBulkDelete}
+                disabled={selectedItemIds.length === 0}
+              >
+                Delete Selected ({selectedItemIds.length})
+              </Button>
+            )}
+            {can("employee-categories", "NEW") && (
+              <Button
+                variant="contained"
+                onClick={() => handleOpenDialog()}
+                className="!bg-primary"
+                disabled={!category.enabled}
+              >
+                Add Items
+              </Button>
+            )}
           </div>
         }
       </div>
@@ -483,25 +489,29 @@ export default function CategoryItems() {
                 </TableCell>
                 {category.categoryName !== "Employee Group" &&
                   <TableCell className="text-center">
-                    <Tooltip title="Edit">
-                      <IconButton
-                        size="small" className="!mr-2"
-                        onClick={() => handleOpenDialog(item)}
-                      >
-                        <EditIcon
-                          className="!w-4"
-                          sx={{ color: "#0087ff" }}
-                        />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Delete">
-                      <IconButton
-                        size="small"
-                        onClick={() => handleDelete(item.id, item.name)}
-                      >
-                        <DeleteIcon className="!w-4" sx={{ color: "#ef4444" }} />
-                      </IconButton>
-                    </Tooltip>
+                    {can("employee-categories", "EDIT") && (
+                      <Tooltip title="Edit">
+                        <IconButton
+                          size="small" className="!mr-2"
+                          onClick={() => handleOpenDialog(item)}
+                        >
+                          <EditIcon
+                            className="!w-4"
+                            sx={{ color: "#0087ff" }}
+                          />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    {can("employee-categories", "DELETE") && (
+                      <Tooltip title="Delete">
+                        <IconButton
+                          size="small"
+                          onClick={() => handleDelete(item.id, item.name)}
+                        >
+                          <DeleteIcon className="!w-4" sx={{ color: "#ef4444" }} />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                   </TableCell>
                 }
               </TableRow>

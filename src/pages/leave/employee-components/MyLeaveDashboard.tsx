@@ -35,6 +35,7 @@ import {
 } from "../components/leaveTableStyles";
 import { formatDate } from "../leaveFormatters";
 import { getRowColor } from "../../const";
+import { useAccess } from "../../../hooks/useAccess";
 
 // const balanceOrder = [
 //   "Casual Leave",
@@ -45,6 +46,7 @@ import { getRowColor } from "../../const";
 // ];
 
 export default function MyLeaveDashboard() {
+  const { can } = useAccess();
   const navigate = useNavigate();
   const { session } = useAuth();
   const { showSnackbar, showSpinner, hideSpinner } = useUI();
@@ -531,9 +533,11 @@ export default function MyLeaveDashboard() {
                           <span className="text-xs font-medium text-gray-700 whitespace-nowrap max-w-[120px]" title={balance.leaveTypeName}>
                             {balance.leaveTypeName}<span className="text-[12px] ml-2 font-bold text-primary">[{balance.opening}]</span>
                           </span>
-                          <Button variant="outlined" className="!h-5 !px-2 !text-[12px] !text-primary !border-primary" onClick={() => navigate("/leaves/apply", {
-                            state: balance.leaveTypeId
-                          })}>Apply</Button>
+                          {can("leave-requests", "NEW") && (
+                            <Button variant="outlined" className="!h-5 !px-2 !text-[12px] !text-primary !border-primary" onClick={() => navigate("/leaves/apply", {
+                              state: balance.leaveTypeId
+                            })}>Apply</Button>
+                          )}
                         </div>
                         <div className="mt-2 flex items-center justify-between text-[12px] text-gray-400 cursor-pointer">
                           {/* <span title="Opening">Opening: {balance.opening}</span> */}

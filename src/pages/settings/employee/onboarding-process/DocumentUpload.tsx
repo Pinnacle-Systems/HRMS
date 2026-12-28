@@ -50,8 +50,10 @@ import EmployeeAsyncCombobox from "../../../../components/employees/EmployeeAsyn
 import { getRowColor } from "../../../const";
 import { FilePresentOutlined, VisibilityOutlined } from "@mui/icons-material";
 import type { OnboardingProgress } from "./type";
+import { useAccess } from "../../../../hooks/useAccess";
 
 export const DocumentsUpload = () => {
+  const { can } = useAccess();
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
   const [selectedEmployee, setSelectedEmployee] =
     useState<EmployeeSummaryResponse | null>(null);
@@ -544,15 +546,17 @@ export const DocumentsUpload = () => {
                     )}
                   </div>
                   {onboardingProgress && (
-                    <Button
-                      variant="contained"
-                      startIcon={<UploadIcon />}
-                      onClick={() => setIsUploadDialogOpen(true)}
-                      className="!bg-primary !rounded-full !px-4"
-                      size="small"
-                    >
-                      Upload
-                    </Button>
+                    can("onboarding", "UPLOAD") && (
+                      <Button
+                        variant="contained"
+                        startIcon={<UploadIcon />}
+                        onClick={() => setIsUploadDialogOpen(true)}
+                        className="!bg-primary !rounded-full !px-4"
+                        size="small"
+                      >
+                        Upload
+                      </Button>
+                    )
                   )}
                 </div>
 
@@ -670,15 +674,17 @@ export const DocumentsUpload = () => {
                       >
                         No documents uploaded yet
                       </Typography>
-                      <Button
-                        variant="outlined"
-                        startIcon={<UploadIcon />}
-                        onClick={() => setIsUploadDialogOpen(true)}
-                        className="!rounded-full"
-                        size="small"
-                      >
-                        Upload First Document
-                      </Button>
+                      {can("onboarding", "UPLOAD") && (
+                        <Button
+                          variant="outlined"
+                          startIcon={<UploadIcon />}
+                          onClick={() => setIsUploadDialogOpen(true)}
+                          className="!rounded-full"
+                          size="small"
+                        >
+                          Upload First Document
+                        </Button>
+                      )}
                     </div>
                   )
                 ) : (

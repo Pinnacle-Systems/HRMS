@@ -515,6 +515,9 @@ export default function TopNavBar({
         }
 
         if (item.children?.length) {
+            const isGroupActive = item.isModule
+                ? item.children.some((child) => isActive(child.path))
+                : isActive(item.path);
             return (
                 <Box key={key} className="flex-shrink-0">
                     <Button
@@ -528,8 +531,8 @@ export default function TopNavBar({
                             fontSize: 11,
                             lineHeight: 1.4,
                             textTransform: "none",
-                            fontWeight: isActive(item.path) ? 600 : 400,
-                            color: isActive(item.path) ? "var(--color-primary)" : "var(--text-primary)",
+                            fontWeight: isGroupActive ? 600 : 400,
+                            color: isGroupActive ? "var(--color-primary)" : "var(--text-primary)",
                             whiteSpace: "nowrap",
                         }}
                     >
@@ -623,7 +626,7 @@ export default function TopNavBar({
 
                         <span className="h-5 w-px bg-gray-200 flex-shrink-0" />
 
-                        <Box className="flex items-center gap-0.5 overflow-x-auto min-w-0 flex-1">
+                        <Box className="flex items-center gap-0.5 overflow-x-auto min-w-0 flex-1" data-tour="nav-menu">
                             {visibleMenuItems.map(renderMenuItem)}
                         </Box>
 
@@ -689,6 +692,7 @@ export default function TopNavBar({
                                     onClick={onThemeSettingsOpen}
                                     aria-label="theme settings"
                                     className="!p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                                    data-tour="theme-settings"
                                 >
                                     <ContrastOutlinedIcon className="!w-4 !h-4" />
                                 </IconButton>
@@ -700,6 +704,7 @@ export default function TopNavBar({
                                     onClick={onModulesOpen}
                                     aria-label="modules menu"
                                     className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                                    data-tour="modules"
                                 >
                                     <AppsOutlined className="!w-4 !h-4" />
                                 </IconButton>
@@ -711,6 +716,7 @@ export default function TopNavBar({
                                     onClick={onStartTour}
                                     aria-label="start guided tour"
                                     className="!p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                                    data-tour="start-tour"
                                 >
                                     <HelpOutlineTwoTone className="!w-4 !h-4" />
                                 </IconButton>

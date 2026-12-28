@@ -47,6 +47,7 @@ import { useAuth } from "../../../auth/authContext";
 import { getRowColor } from "../../const";
 import { apiService } from "../../../services";
 import { useNavigate, useParams } from "react-router-dom";
+import { useAccess } from "../../../hooks/useAccess";
 
 const statusConfig: Record<string, { label: string; color: string; bgColor: string; icon: any }> = {
   PENDING: { label: "Pending", color: "#f59e0b", bgColor: "#fef3c7", icon: PendingIcon },
@@ -55,6 +56,7 @@ const statusConfig: Record<string, { label: string; color: string; bgColor: stri
 };
 
 export default function LoanAdvanceRequest() {
+  const { can } = useAccess();
   const navigate = useNavigate();
   const { tab: activeTabPath } = useParams<{ tab?: string }>();
   const tabPaths = ["all-requests", "pending", "approved", "rejected"] as const;
@@ -263,19 +265,21 @@ export default function LoanAdvanceRequest() {
           </Typography>
         </Box>
         {!isAdmin && (
-          <Button
-            variant="contained"
-            startIcon={<AddIcon fontSize="small" />}
-            onClick={() => {
-              setIsEditMode(false);
-              setEditingRequestId(null);
-              resetForm();
-              setOpenDialog(true);
-            }}
-            className="!bg-primary"
-          >
-            New Request
-          </Button>
+          can("loan-advance-requests", "NEW") && (
+            <Button
+              variant="contained"
+              startIcon={<AddIcon fontSize="small" />}
+              onClick={() => {
+                setIsEditMode(false);
+                setEditingRequestId(null);
+                resetForm();
+                setOpenDialog(true);
+              }}
+              className="!bg-primary"
+            >
+              New Request
+            </Button>
+          )
         )}
       </Box>
 
@@ -391,47 +395,55 @@ export default function LoanAdvanceRequest() {
                     <TableCell align="center">
                       {/* Edit button - only for pending requests and for the employee who created it or admin */}
                       {(req.status === "PENDING" && (!isAdmin || req.employeeId === session?.user?.userId)) && (
-                        <IconButton
-                          size="small"
-                          onClick={() => handleEditClick(req)}
-                          sx={{ color: "info.main" }}
-                        >
-                          <EditIcon fontSize="small" className="!w-4 text-blue-500" />
-                        </IconButton>
+                        can("loan-advance-requests", "EDIT") && (
+                          <IconButton
+                            size="small"
+                            onClick={() => handleEditClick(req)}
+                            sx={{ color: "info.main" }}
+                          >
+                            <EditIcon fontSize="small" className="!w-4 text-blue-500" />
+                          </IconButton>
+                        )
                       )}
 
                       {/* Approve/Reject buttons - Admin/Manager only */}
                       {isAdmin && req.status === "PENDING" && (
                         <>
-                          <Tooltip title="Approve">
-                            <IconButton
-                              size="small"
-                              onClick={() => handleApprove(req.id)}
-                              sx={{ color: "success.main" }}
-                            >
-                              <CheckCircleIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title="Reject">
-                            <IconButton
-                              size="small"
-                              onClick={() => handleReject(req.id)}
-                              sx={{ color: "error.main" }}
-                            >
-                              <CancelIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
+                          {can("loan-advance-requests", "APPROVE") && (
+                            <Tooltip title="Approve">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleApprove(req.id)}
+                                sx={{ color: "success.main" }}
+                              >
+                                <CheckCircleIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          {can("loan-advance-requests", "REJECT") && (
+                            <Tooltip title="Reject">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleReject(req.id)}
+                                sx={{ color: "error.main" }}
+                              >
+                                <CancelIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
 
 
                         </>
                       )}
                       {
                         isAdmin &&
-                        <Tooltip title="Download">
-                          <IconButton size="small" onClick={() => handleDownload(req)}>
-                            <DownloadIcon fontSize="small" color="primary" />
-                          </IconButton>
-                        </Tooltip>
+                        can("loan-advance-requests", "EXPORT") && (
+                          <Tooltip title="Download">
+                            <IconButton size="small" onClick={() => handleDownload(req)}>
+                              <DownloadIcon fontSize="small" color="primary" />
+                            </IconButton>
+                          </Tooltip>
+                        )
 
                       }
                       {

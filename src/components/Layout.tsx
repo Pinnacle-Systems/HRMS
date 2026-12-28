@@ -40,6 +40,7 @@ import {
   getWorkspaceLabel,
 } from "../auth/authMapper";
 import type { NavItem } from "../auth/authTypes";
+import { buildAccessModules, canAccessPath, isAccessDriven } from "../auth/accessConfig";
 import logo from "../assets/logo.jpg";
 import {
   CloseOutlined,
@@ -100,6 +101,12 @@ import TopNavBar from "../components/TopNavbar";
 import SwapHorizOutlined from "@mui/icons-material/SwapHorizOutlined";
 
 const drawerWidth = 200;
+
+const moduleIcons: Record<string, React.ReactNode> = {
+  Employee: <PeopleAltOutlinedIcon />,
+  Payroll: <AttachMoneyOutlinedIcon />,
+  Leave: <AssignmentOutlinedIcon />,
+};
 const guidedTourStorageKey = "hrms-guided-tour-completed";
 
 interface PreviousPage {
@@ -382,9 +389,6 @@ const getTabRouteLabel = (pathname: string, search: string, isAdmin: boolean) =>
 export default function Layout() {
   const [open, setOpen] = useState(false);
   const [tourKey, setTourKey] = useState(0);
-  const [tourRun, setTourRun] = useState(
-    () => localStorage.getItem(guidedTourStorageKey) !== "true",
-  );
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [settingsAnchorEl, setSettingsAnchorEl] = useState<null | HTMLElement>(
     null,
@@ -396,6 +400,14 @@ export default function Layout() {
   // const { session, hasPermission, hasAnyPermission, hasAllPermissions,logout } = useAuth();
   const user = session?.user;
   const userPermissions = user?.permissions || [];
+  // Remembered per user, so skipping survives logout without hiding the tour
+  // from the next person on the same browser.
+  const userTourStorageKey = `${guidedTourStorageKey}:${user?.userId || "guest"}`;
+  const [tourRun, setTourRun] = useState(
+    () =>
+      localStorage.getItem(guidedTourStorageKey) !== "true" &&
+      localStorage.getItem(userTourStorageKey) !== "true",
+  );
   const pageHistoryStorageKey = `hrms-page-history-${user?.userId || "guest"}`;
 
   const { layoutMode, toggleLayoutMode } = useLayoutMode();
@@ -452,7 +464,7 @@ export default function Layout() {
 
   const handleTourComplete = (data: EventData) => {
     if (data.status === "finished" || data.status === "skipped") {
-      localStorage.setItem(guidedTourStorageKey, "true");
+      localStorage.setItem(userTourStorageKey, "true");
       setTourRun(false);
     }
   };
@@ -481,7 +493,11 @@ export default function Layout() {
     } finally {
       clearPageHistories();
       try {
-        localStorage.removeItem(guidedTourStorageKey);
+        // Move a dismissal saved by the older, browser-wide flag to this user.
+        if (localStorage.getItem(guidedTourStorageKey) === "true") {
+          localStorage.setItem(userTourStorageKey, "true");
+          localStorage.removeItem(guidedTourStorageKey);
+        }
       } catch {
         /* noop */
       }
@@ -909,11 +925,34 @@ export default function Layout() {
     },
   ];
 
-  const visibleMenuItems = user
+  // Non-admins get their menu from the login `access` object, grouped by module.
+  const access = session?.access;
+  const moduleItems: NavItem[] = isAccessDriven(access)
+    ? buildAccessModules(access, user?.employeeId).map(({ module, items }) => ({
+      text: module,
+      icon: moduleIcons[module] ?? <CategoryOutlined />,
+      path: items[0].path,
+      roles: [],
+      children: items,
+      isModule: true,
+    }))
+    : [];
+  const roleMenuItems = user
     ? menuItems.filter((item) => canShowNavItem(user, item))
     : [];
+  const visibleMenuItems = isAccessDriven(access)
+    ? [
+      // Personal pages are not part of the access catalogue
+      ...roleMenuItems.filter((item) => ["Home", "My Info"].includes(item.text)),
+      ...moduleItems,
+    ]
+    : roleMenuItems;
   const visibleBottomMenuItems = user
-    ? menuBottomItems.filter((item) => canShowNavItem(user, item))
+    ? menuBottomItems.filter(
+      (item) =>
+        canShowNavItem(user, item) &&
+        canAccessPath(access, item.path) !== false,
+    )
     : [];
   const avatarInitial = user?.email?.charAt(0).toUpperCase() || "U";
 
@@ -972,7 +1011,7 @@ export default function Layout() {
   routeLabelsRef.current = routeLabels;
 
   const extraModules = [
-    { text: "Insurance M/S", path: "/insurance", color: "#3b82f6" },
+    { text: "Document M/S", path: "/insurance", color: "#3b82f6" },
     { text: "Fuel Token System", path: "/fuel-tokens", color: "#22c55e" },
     { text: "Gate Pass", path: "/gate-pass", color: "#f97316" },
     { text: "Canteen", path: "/canteen", color: "#a855f7" },
@@ -981,6 +1020,12 @@ export default function Layout() {
     { text: "Hostel Store POS", path: "/hostel-store-pos", color: "#700b85" },
     { text: "Ticketing System", path: "/ticketing-system", color: "#ef4444" },
   ];
+
+  const visibleExtraModules = isAccessDriven(access)
+    ? extraModules.filter((mod) => canAccessPath(access, mod.path) === true)
+    : extraModules;
+
+  const [openModule, setOpenModule] = useState<string | null>(null);
 
   const [modulesAnchorEl, setModulesAnchorEl] = useState<null | HTMLElement>(null);
 
@@ -1205,6 +1250,7 @@ export default function Layout() {
       <GuidedTour
         key={tourKey}
         run={tourRun}
+        hasModules={visibleExtraModules.length > 0}
         onComplete={handleTourComplete}
       />
       {isSidebar ? (
@@ -1320,6 +1366,7 @@ export default function Layout() {
                       onClick={handleConMenuOpen}
                       aria-label="theme settings"
                       className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                      data-tour="theme-settings"
                     >
                       <ContrastOutlinedIcon className="!w-4 !h-4" />
                     </IconButton>
@@ -1332,6 +1379,7 @@ export default function Layout() {
                       onClick={handleModulesOpen}
                       aria-label="modules menu"
                       className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                      data-tour="modules"
                     >
                       <AppsOutlined className="!w-4 !h-4" />
                     </IconButton>
@@ -1344,6 +1392,7 @@ export default function Layout() {
                       onClick={startGuidedTour}
                       aria-label="start guided tour"
                       className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                      data-tour="start-tour"
                     >
                       <HelpOutlineTwoTone className="!w-4 !h-4" />
                     </IconButton>
@@ -1498,14 +1547,6 @@ export default function Layout() {
                 </Box>
               )}
             </div>
-
-            {/* Global Search Modal */}
-            {searchOpen !== undefined && (
-              <GlobalSearch
-                open={searchOpen}
-                onClose={() => setSearchOpen?.(false)}
-              />
-            )}
           </Toolbar>
         </AppBar>
       ) : (
@@ -1531,6 +1572,9 @@ export default function Layout() {
           onModulesOpen={handleModulesOpen}
         />
       )}
+
+      {/* Outside the header so it works in both sidebar and topbar layouts */}
+      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Profile Menu */}
       <Menu
@@ -1804,7 +1848,7 @@ export default function Layout() {
         }}
       >
         <div className="grid grid-cols-4 gap-2">
-          {extraModules.map((mod) => (
+          {visibleExtraModules.map((mod) => (
             <button
               key={mod.path}
               onClick={() => handleModuleClick(mod.path)}
@@ -1882,7 +1926,69 @@ export default function Layout() {
             )}
             {visibleMenuItems.map((item: any, index) => (
               <Box key={`item-${index}-${item.text}`}>
-                {item.isPayroll ? (
+                {item.isModule ? (
+                  <>
+                    <Tooltip title={!open ? item.text : ""}>
+                      <ListItem disablePadding className="block whitespace-nowrap">
+                        <ListItemButton
+                          className={`min-h-[30px] px-2.5 !py-1 text-[12px] ${item.children.some((child: any) => location.pathname === child.path)
+                            ? "text-primary !bg-primary-50"
+                            : "text-gray-400"
+                            } ${open ? "justify-start" : "justify-center"} hover:!bg-primary-50`}
+                          onClick={() => {
+                            setOpenModule((prev) =>
+                              open && prev === item.text ? null : item.text,
+                            );
+                            setOpen(true);
+                          }}
+                        >
+                          <ListItemIcon
+                            className={`!min-w-0 ml-2 dark:text-primary ${open ? "mr-5" : "mr-0"} w-2 justify-center`}
+                            sx={{ "& svg": { fontSize: "16px !important" } }}
+                          >
+                            {item.icon}
+                          </ListItemIcon>
+                          <ListItemText
+                            primary={item.text}
+                            className={open ? "opacity-100 text-gray-800" : "opacity-0"}
+                            sx={{ "& .MuiTypography-root": { fontSize: "12px" } }}
+                          />
+                          {open &&
+                            (openModule === item.text ? (
+                              <ExpandLess fontSize="small" className="text-gray-800" />
+                            ) : (
+                              <ExpandMore fontSize="small" className="text-gray-800" />
+                            ))}
+                        </ListItemButton>
+                      </ListItem>
+                    </Tooltip>
+                    <Collapse
+                      in={openModule === item.text && open}
+                      timeout="auto"
+                      unmountOnExit
+                    >
+                      <List component="div" disablePadding>
+                        {item.children.map((child: any) => (
+                          <ListItemButton
+                            key={child.path}
+                            sx={{ pl: 6 }}
+                            className={`min-h-[32px] ${location.pathname === child.path
+                              ? "text-primary !bg-primary-50"
+                              : "text-gray-400"
+                              }`}
+                            onClick={() => navigate(child.path)}
+                          >
+                            <ListItemText
+                              primary={child.text}
+                              className="!mt-0 !mb-0 text-gray-800"
+                              sx={{ "& .MuiTypography-root": { fontSize: "12px" } }}
+                            />
+                          </ListItemButton>
+                        ))}
+                      </List>
+                    </Collapse>
+                  </>
+                ) : item.isPayroll ? (
                   <>
                     {/* Payroll Parent Item */}
                     <Tooltip title={!open ? "Payroll" : ""}>

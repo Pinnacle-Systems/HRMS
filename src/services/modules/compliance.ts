@@ -505,7 +505,6 @@ class ComplianceService {
   //   envelope: ReportEnvelope,
   //   filename: string,
   // ): Promise<void> {
-  //   console.log(envelope);
 
   //   const fileUrl = envelope?.fileUrl;
   //   if (!fileUrl) throw new Error("Report did not return a file URL");

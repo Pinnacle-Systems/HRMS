@@ -40,6 +40,7 @@ import { calculateCompOffExpiryDate, formatDateForApi } from "../leaveRules";
 import dayjs from "dayjs";
 import { getRowColor } from "../../const";
 import { selectSx } from "../../../const";
+import { useAccess } from "../../../hooks/useAccess";
 
 const sessionOptions: Array<{ value: LeaveDayType; label: string }> = [
   { value: "FULL_DAY", label: "Full Day" },
@@ -58,6 +59,7 @@ const statusFilterOptions = [
 ];
 
 export default function CompOffsPage() {
+  const { can } = useAccess();
   const { session } = useAuth();
   const { showSnackbar, showSpinner, hideSpinner } = useUI();
   const [allCredits, setAllCredits] = useState<CompOffCredit[]>([]);
@@ -281,15 +283,17 @@ export default function CompOffsPage() {
       title="Comp-Offs"
       subtitle="Track available credits and request new comp-off credit"
       actions={
-        <Button
-          variant="contained"
-          startIcon={<AddOutlinedIcon />}
-          className="!bg-primary"
-          size="small"
-          onClick={() => setOpen(true)}
-        >
-          Request Comp-Off Credit
-        </Button>
+        can("comp-offs", "NEW") && (
+          <Button
+            variant="contained"
+            startIcon={<AddOutlinedIcon />}
+            className="!bg-primary"
+            size="small"
+            onClick={() => setOpen(true)}
+          >
+            Request Comp-Off Credit
+          </Button>
+        )
       }
     >
       {/* Stats Cards */}

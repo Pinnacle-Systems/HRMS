@@ -28,8 +28,9 @@ import SalaryHold from "../pages/payroll/payroll-adjustments/SalaryHold.tsx";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "../services/api/queryClient.ts";
 import { ToastProvider } from "../pages/compliance/Toast.tsx";
-import TicketingHome from "../pages/ticketingSystem/TicketingHome.tsx";
+import TicketingHome from "../pages/ticketing-system/TicketingHome.tsx";
 import VisitorsPage from "../pages/visitor-management/visitorsPage.tsx";
+import RoleAdminPage from "../pages/user-management/RoleAdminPage.tsx";
 
 // Lazy imports (keeping your existing imports)
 const Employees = lazy(() => import("../pages/employees/EmployeeManagement.tsx"));
@@ -115,7 +116,6 @@ const PayrollReports = lazy(() => import("../pages/payroll/advanced-feature/Payr
 const PayrollAudit = lazy(() => import("../pages/payroll/advanced-feature/PayrolAudit.tsx"));
 const EmployeePortal = lazy(() => import("../pages/payroll/advanced-feature/EmployeePortal.tsx"));
 const SubscriptionBillingPage = lazy(() => import("../pages/subscription/SubscriptionBillingPage"));
-const UserManagement = lazy(() => import("../pages/user-management/UserMangement.tsx"));
 const MusterSettings = lazy(() => import("../pages/settings/attendance/MusterSettings.tsx"));
 // const CreateRevision = lazy(() => import("../pages/payroll/operations/CreateRevision.tsx"));
 const IncrementLetter = lazy(() => import("../pages/payroll/operations/IncrementLetter.tsx"));
@@ -225,7 +225,7 @@ const routeConfigs: RouteConfig[] = [
   // ===================== EMPLOYEE MANAGEMENT =====================
   {
     path: "user-management/:tab?",
-    element: <UserManagement />,
+    element: <RoleAdminPage />,
     allowedRoles: ["ADMIN", "HR"],
     requiredPermissions: [PERMISSIONS.USER_MANAGE],
     requiresWorkspace: true,
