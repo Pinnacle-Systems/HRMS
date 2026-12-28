@@ -32,6 +32,7 @@ import { useNavigate } from "react-router-dom";
 import { categoryService } from "../../../services/modules/category";
 import { useUI } from "../../../context/Snackbar";
 import { getCurrentRouteLabel } from "../const";
+import { useAccess } from "../../../hooks/useAccess";
 
 interface Category {
   id: string;
@@ -41,6 +42,7 @@ interface Category {
 }
 
 export default function CategorySettings() {
+  const { can } = useAccess();
   const navigate = useNavigate();
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -223,13 +225,15 @@ export default function CategorySettings() {
             {getCurrentRouteLabel()}
           </span>
         </div>
-        <Button
-          variant="contained"
-          onClick={() => handleOpenDialog()}
-          className="!bg-primary"
-        >
-          Add New Category
-        </Button>
+        {can("employee-categories", "NEW") && (
+          <Button
+            variant="contained"
+            onClick={() => handleOpenDialog()}
+            className="!bg-primary"
+          >
+            Add New Category
+          </Button>
+        )}
       </div>
 
       {/* Search Bar */}
@@ -347,36 +351,40 @@ export default function CategorySettings() {
           </ListItemIcon>
           <ListItemText>Edit Category</ListItemText>
         </MenuItem> */}
-        <MenuItem
-          onClick={() => {
-            if (selectedCategory) handleToggleStatus(selectedCategory);
-            handleMenuClose();
-          }}
-        >
-          <ListItemIcon>
-            {selectedCategory?.enabled ? (
-              <CancelIcon fontSize="small" className="text-orange-500" />
-            ) : (
-              <CheckCircleIcon fontSize="small" className="text-green-500" />
-            )}
-          </ListItemIcon>
-          <ListItemText>
-            {selectedCategory?.enabled ? "Deactivate" : "Activate"}
-          </ListItemText>
-        </MenuItem>
+        {can("employee-categories", "EDIT") && (
+          <MenuItem
+            onClick={() => {
+              if (selectedCategory) handleToggleStatus(selectedCategory);
+              handleMenuClose();
+            }}
+          >
+            <ListItemIcon>
+              {selectedCategory?.enabled ? (
+                <CancelIcon fontSize="small" className="text-orange-500" />
+              ) : (
+                <CheckCircleIcon fontSize="small" className="text-green-500" />
+              )}
+            </ListItemIcon>
+            <ListItemText>
+              {selectedCategory?.enabled ? "Deactivate" : "Activate"}
+            </ListItemText>
+          </MenuItem>
+        )}
         <Divider />
-        <MenuItem
-          onClick={() => {
-            if (selectedCategory) handleDelete(selectedCategory);
-            handleMenuClose();
-          }}
-          sx={{ color: "error.main" }}
-        >
-          <ListItemIcon>
-            <DeleteSweepIcon fontSize="small" color="error" />
-          </ListItemIcon>
-          <ListItemText>Delete Category</ListItemText>
-        </MenuItem>
+        {can("employee-categories", "DELETE") && (
+          <MenuItem
+            onClick={() => {
+              if (selectedCategory) handleDelete(selectedCategory);
+              handleMenuClose();
+            }}
+            sx={{ color: "error.main" }}
+          >
+            <ListItemIcon>
+              <DeleteSweepIcon fontSize="small" color="error" />
+            </ListItemIcon>
+            <ListItemText>Delete Category</ListItemText>
+          </MenuItem>
+        )}
       </Menu>
 
       {/* Add/Edit Category Dialog */}

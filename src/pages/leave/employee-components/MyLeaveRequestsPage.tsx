@@ -68,6 +68,7 @@ import {
 import SendOutlined from "@mui/icons-material/SendOutlined";
 import AttachFileOutlined from "@mui/icons-material/AttachFileOutlined";
 import { FileUpload } from "../../../components/FileUpload";
+import { useAccess } from "../../../hooks/useAccess";
 
 type Attachment = {
   id: string;
@@ -82,6 +83,7 @@ type Attachment = {
 };
 
 export default function MyLeaveRequestsPage() {
+  const { can } = useAccess();
   const navigate = useNavigate();
   const { session } = useAuth();
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
@@ -582,21 +584,23 @@ export default function MyLeaveRequestsPage() {
                   View
                 </Button>
               )}
-              <Tooltip title="Delete attachment">
-                <IconButton
-                  size="small"
-                  className="!text-red-500 !min-w-0 !p-1 hover:!bg-red-50"
-                  onClick={() =>
-                    confirmDeleteAttachment(
-                      attachment.id,
-                      attachment.documentName,
-                    )
-                  }
-                  disabled={deletingAttachmentId === attachment.id}
-                >
-                  <DeleteOutlineOutlined className="w-4 h-4" />
-                </IconButton>
-              </Tooltip>
+              {can("leave-requests", "EDIT") && (
+                <Tooltip title="Delete attachment">
+                  <IconButton
+                    size="small"
+                    className="!text-red-500 !min-w-0 !p-1 hover:!bg-red-50"
+                    onClick={() =>
+                      confirmDeleteAttachment(
+                        attachment.id,
+                        attachment.documentName,
+                      )
+                    }
+                    disabled={deletingAttachmentId === attachment.id}
+                  >
+                    <DeleteOutlineOutlined className="w-4 h-4" />
+                  </IconButton>
+                </Tooltip>
+              )}
             </div>
           </div>
         ))}
@@ -616,12 +620,12 @@ export default function MyLeaveRequestsPage() {
     //   subtitle="Track submitted requests, approvals, and cancellation actions"
     //   actions={
     //     <Button
-    //       variant="contained"
-    //       className="!bg-primary"
-    //       onClick={() => navigate("/leaves/apply")}
-    //     >
-    //       Apply Leave
-    //     </Button>
+      //       variant="contained"
+      //       className="!bg-primary"
+      //       onClick={() => navigate("/leaves/apply")}
+      //     >
+      //       Apply Leave
+      //     </Button>
     //   }
     //   paperClassName="border border-gray-200 !bg-white w-full max-w-full overflow-hidden"
     // >
@@ -958,13 +962,15 @@ export default function MyLeaveRequestsPage() {
       breadcrumbLabel="My Requests"
       subtitle="Track submitted requests, approvals, and cancellation actions"
       actions={
-        <Button
-          variant="contained"
-          className="!bg-primary"
-          onClick={() => navigate("/leaves/apply")}
-        >
-          Apply Leave
-        </Button>
+        can("leave-requests", "NEW") && (
+          <Button
+            variant="contained"
+            className="!bg-primary"
+            onClick={() => navigate("/leaves/apply")}
+          >
+            Apply Leave
+          </Button>
+        )
       }
     >
       <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="en-gb">
@@ -1234,54 +1240,64 @@ export default function MyLeaveRequestsPage() {
        
         {actionRequest && (actionRequest.status == "DRAFT" || actionRequest.status == "CLARIFICATION_REQUESTED") && (
           <>
-            <MenuItem
-              onClick={() => {
-                handleEditRequest(actionRequest);
-              }}
-              className="hover:bg-blue-50 transition-colors"
-            >
-              <EditOutlined className="!w-4 !h-4 mr-2 text-blue-500" />
-              Edit
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                handleSubmit(actionRequest);
-              }}
-              className="hover:bg-blue-50 transition-colors"
-            >
-              <SendOutlined className="!w-4 !h-4 mr-2 text-green-600" />
-              Submit
-            </MenuItem>
-            { actionRequest && actionRequest.status == "DRAFT" &&
+            {can("leave-requests", "EDIT") && (
               <MenuItem
-              onClick={() => {
-                handleDelete(actionRequest);
-              }}
-              className="hover:bg-blue-50 transition-colors"
-            >
-              <DeleteOutlineOutlined className="!w-4 !h-4 mr-2 text-red-500" />
-              Delete
-            </MenuItem>
+                onClick={() => {
+                  handleEditRequest(actionRequest);
+                }}
+                className="hover:bg-blue-50 transition-colors"
+              >
+                <EditOutlined className="!w-4 !h-4 mr-2 text-blue-500" />
+                Edit
+              </MenuItem>
+            )}
+            {can("leave-requests", "NEW") && (
+              <MenuItem
+                onClick={() => {
+                  handleSubmit(actionRequest);
+                }}
+                className="hover:bg-blue-50 transition-colors"
+              >
+                <SendOutlined className="!w-4 !h-4 mr-2 text-green-600" />
+                Submit
+              </MenuItem>
+            )}
+            { actionRequest && actionRequest.status == "DRAFT" &&
+              can("leave-requests", "DELETE") && (
+                <MenuItem
+                onClick={() => {
+                  handleDelete(actionRequest);
+                }}
+                className="hover:bg-blue-50 transition-colors"
+              >
+                <DeleteOutlineOutlined className="!w-4 !h-4 mr-2 text-red-500" />
+                Delete
+              </MenuItem>
+              )
             }
           </>
         )}
         {canWithdraw && actionRequest && (
-          <MenuItem
-            onClick={() => confirmWithdraw(actionRequest)}
-            className="hover:bg-amber-50 transition-colors"
-          >
-            <span className="mr-2">↩️</span>
-            Withdraw Request
-          </MenuItem>
+          can("leave-requests", "CANCEL") && (
+            <MenuItem
+              onClick={() => confirmWithdraw(actionRequest)}
+              className="hover:bg-amber-50 transition-colors"
+            >
+              <span className="mr-2">↩️</span>
+              Withdraw Request
+            </MenuItem>
+          )
         )}
         {canCancel && actionRequest && (
-          <MenuItem
-            onClick={() => confirmCancellation(actionRequest)}
-            className="hover:bg-red-50 transition-colors"
-          >
-            <span className="mr-2">❌</span>
-            Request Cancellation
-          </MenuItem>
+          can("leave-requests", "CANCEL") && (
+            <MenuItem
+              onClick={() => confirmCancellation(actionRequest)}
+              className="hover:bg-red-50 transition-colors"
+            >
+              <span className="mr-2">❌</span>
+              Request Cancellation
+            </MenuItem>
+          )
         )}
         {!canWithdraw && !canCancel && actionRequest?.currentStatus != "DRAFT" && actionRequest?.currentStatus != "CLARIFICATION_REQUESTED"  && (
           <MenuItem disabled className="text-gray-400">
@@ -1306,16 +1322,18 @@ export default function MyLeaveRequestsPage() {
               Close
             </Button>
             {selectedRequest?.status === "PENDING" && (
-              <Button
-                variant="contained"
-                className="!bg-red-500 hover:!bg-red-600"
-                onClick={() => {
-                  setSelectedRequest(null);
-                  confirmCancellation(selectedRequest);
-                }}
-              >
-                Cancel Request
-              </Button>
+              can("leave-requests", "CANCEL") && (
+                <Button
+                  variant="contained"
+                  className="!bg-red-500 hover:!bg-red-600"
+                  onClick={() => {
+                    setSelectedRequest(null);
+                    confirmCancellation(selectedRequest);
+                  }}
+                >
+                  Cancel Request
+                </Button>
+              )
             )}
           </div>
         }

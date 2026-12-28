@@ -515,6 +515,9 @@ export default function TopNavBar({
         }
 
         if (item.children?.length) {
+            const isGroupActive = item.isModule
+                ? item.children.some((child) => isActive(child.path))
+                : isActive(item.path);
             return (
                 <Box key={key} className="flex-shrink-0">
                     <Button
@@ -528,8 +531,8 @@ export default function TopNavBar({
                             fontSize: 11,
                             lineHeight: 1.4,
                             textTransform: "none",
-                            fontWeight: isActive(item.path) ? 600 : 400,
-                            color: isActive(item.path) ? "var(--color-primary)" : "var(--text-primary)",
+                            fontWeight: isGroupActive ? 600 : 400,
+                            color: isGroupActive ? "var(--color-primary)" : "var(--text-primary)",
                             whiteSpace: "nowrap",
                         }}
                     >

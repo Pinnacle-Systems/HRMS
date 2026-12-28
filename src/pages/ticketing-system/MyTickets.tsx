@@ -31,6 +31,7 @@ import {
 import { useUI } from "../../context/Snackbar";
 import { formatDateTime } from "../../utils/dateFormatter";
 import { GlobalPagination } from "../../components/GlobalPagination";
+import { useAccess } from "../../hooks/useAccess";
 
 const CATEGORIES = ["Bug", "New"] as const;
 type TicketCategory = (typeof CATEGORIES)[number];
@@ -75,6 +76,7 @@ interface Ticket {
 const PRIORITY_RANK: Record<string, number> = { Urgent: 4, High: 3, Medium: 2, Low: 1 };
 
 export default function MyTickets() {
+  const { can } = useAccess();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [tab, setTab] = useState<"opened" | "closed">("opened");
 
@@ -333,15 +335,17 @@ export default function MyTickets() {
               Clear ({activeFilters})
             </button>
           )}
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<AddIcon />}
-            onClick={() => setShowRaise(true)}
-            className="!bg-primary whitespace-nowrap !px-10"
-          >
-            Raise Ticket
-          </Button>
+          {can("support-tickets", "NEW") && (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={() => setShowRaise(true)}
+              className="!bg-primary whitespace-nowrap !px-10"
+            >
+              Raise Ticket
+            </Button>
+          )}
         </div>
       </div>
 
@@ -448,14 +452,18 @@ export default function MyTickets() {
               <ListItemIcon><VisibilityOutlined sx={{ fontSize: 16, color: T.primary }} /></ListItemIcon>
               <span className="text-[12px]">View Details</span>
             </MenuItem>
-            <MenuItem dense disabled={CLOSED_STATUSES.includes(menuTicket.status)} onClick={handleMenuClose}>
-              <ListItemIcon><CloseTicketIcon sx={{ fontSize: 16, color: "#16A34A" }} /></ListItemIcon>
-              <span className="text-[12px]">Close Ticket</span>
-            </MenuItem>
-            <MenuItem dense sx={{ color: "error.main" }} onClick={() => { handleMenuClose(); alert("Delete not implemented"); }}>
-              <ListItemIcon><DeleteForeverOutlined sx={{ fontSize: 16, color: "#DC2626" }} /></ListItemIcon>
-              <span className="text-[12px]">Delete</span>
-            </MenuItem>
+            {can("support-tickets", "EDIT") && (
+              <MenuItem dense disabled={CLOSED_STATUSES.includes(menuTicket.status)} onClick={handleMenuClose}>
+                <ListItemIcon><CloseTicketIcon sx={{ fontSize: 16, color: "#16A34A" }} /></ListItemIcon>
+                <span className="text-[12px]">Close Ticket</span>
+              </MenuItem>
+            )}
+            {can("support-tickets", "DELETE") && (
+              <MenuItem dense sx={{ color: "error.main" }} onClick={() => { handleMenuClose(); alert("Delete not implemented"); }}>
+                <ListItemIcon><DeleteForeverOutlined sx={{ fontSize: 16, color: "#DC2626" }} /></ListItemIcon>
+                <span className="text-[12px]">Delete</span>
+              </MenuItem>
+            )}
           </>
         )}
       </Menu>

@@ -31,6 +31,7 @@ import { useUI } from "../../context/Snackbar";
 import {
   PriorityChip, StatusChip, Segmented, compactSelectSx, compactInputSx, T,
 } from "./TicketingStyles";
+import { useAccess } from "../../hooks/useAccess";
 
 interface Attachment { id: string; url: string; file_name: string; }
 interface Reply {
@@ -124,6 +125,7 @@ const isSupportReply = (r: Reply) => {
 };
 
 export default function SupportTickets() {
+  const { can } = useAccess();
   const { session } = useAuth();
   const { showSpinner, hideSpinner } = useUI();
 
@@ -566,22 +568,26 @@ export default function SupportTickets() {
               <span className="text-[12px]">View Details</span>
             </MenuItem>
             {menuTicket.status === "Open" && (
-              <MenuItem
-                dense disabled={busyId === menuTicket.id}
-                onClick={() => { takeInProgress(menuTicket.id); handleMenuClose(); }}
-              >
-                <ListItemIcon><PlayArrowOutlined sx={{ fontSize: 16, color: "#D97706" }} /></ListItemIcon>
-                <span className="text-[12px]">Take In Progress</span>
-              </MenuItem>
+              can("support-tickets", "EDIT") && (
+                <MenuItem
+                  dense disabled={busyId === menuTicket.id}
+                  onClick={() => { takeInProgress(menuTicket.id); handleMenuClose(); }}
+                >
+                  <ListItemIcon><PlayArrowOutlined sx={{ fontSize: 16, color: "#D97706" }} /></ListItemIcon>
+                  <span className="text-[12px]">Take In Progress</span>
+                </MenuItem>
+              )
             )}
             {!CLOSED_STATUSES.includes(menuTicket.status) && (
-              <MenuItem
-                dense disabled={busyId === menuTicket.id}
-                onClick={() => { markCompleted(menuTicket.id); handleMenuClose(); }}
-              >
-                <ListItemIcon><CheckCircleOutlineOutlined sx={{ fontSize: 16, color: "#16A34A" }} /></ListItemIcon>
-                <span className="text-[12px]">Mark Completed</span>
-              </MenuItem>
+              can("support-tickets", "EDIT") && (
+                <MenuItem
+                  dense disabled={busyId === menuTicket.id}
+                  onClick={() => { markCompleted(menuTicket.id); handleMenuClose(); }}
+                >
+                  <ListItemIcon><CheckCircleOutlineOutlined sx={{ fontSize: 16, color: "#16A34A" }} /></ListItemIcon>
+                  <span className="text-[12px]">Mark Completed</span>
+                </MenuItem>
+              )
             )}
           </>
         )}
@@ -645,25 +651,29 @@ export default function SupportTickets() {
                     </FormControl>
 
                     {selected.status === "Open" && (
-                      <Button
-                        variant="contained" size="small" startIcon={<PlayArrowOutlined />}
-                        disabled={busyId === selected.id}
-                        onClick={() => takeInProgress(selected.id)}
-                        sx={{ bgcolor: "#D97706", textTransform: "none", fontSize: "11.5px", height: 32, "&:hover": { bgcolor: "#B45309" } }}
-                      >
-                        Take In Progress
-                      </Button>
+                      can("support-tickets", "EDIT") && (
+                        <Button
+                          variant="contained" size="small" startIcon={<PlayArrowOutlined />}
+                          disabled={busyId === selected.id}
+                          onClick={() => takeInProgress(selected.id)}
+                          sx={{ bgcolor: "#D97706", textTransform: "none", fontSize: "11.5px", height: 32, "&:hover": { bgcolor: "#B45309" } }}
+                        >
+                          Take In Progress
+                        </Button>
+                      )
                     )}
 
                     {!CLOSED_STATUSES.includes(selected.status) && (
-                      <Button
-                        variant="contained" size="small" startIcon={<CheckCircleOutlineOutlined />}
-                        disabled={busyId === selected.id}
-                        onClick={() => markCompleted(selected.id)}
-                        sx={{ bgcolor: "#16A34A", textTransform: "none", fontSize: "11.5px", height: 32, "&:hover": { bgcolor: "#15803D" } }}
-                      >
-                        Mark Completed
-                      </Button>
+                      can("support-tickets", "EDIT") && (
+                        <Button
+                          variant="contained" size="small" startIcon={<CheckCircleOutlineOutlined />}
+                          disabled={busyId === selected.id}
+                          onClick={() => markCompleted(selected.id)}
+                          sx={{ bgcolor: "#16A34A", textTransform: "none", fontSize: "11.5px", height: 32, "&:hover": { bgcolor: "#15803D" } }}
+                        >
+                          Mark Completed
+                        </Button>
+                      )
                     )}
                   </div>
 

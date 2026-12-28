@@ -30,6 +30,7 @@ import {
 } from "../components/leaveTableStyles";
 import { getRowColor, getStickyLeftSx, getStickyRightSx, stickyHeaderLeftSx, stickyHeaderRightSx } from "../../const";
 import { CheckCircleOutlineOutlined, Delete, Edit, RemoveCircleOutlineOutlined } from "@mui/icons-material";
+import { useAccess } from "../../../hooks/useAccess";
 
 const emptyForm: Partial<LeaveType> = {
   code: "",
@@ -48,6 +49,7 @@ const emptyForm: Partial<LeaveType> = {
 };
 
 export default function AdminLeaveTypesPage() {
+  const { can } = useAccess();
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -161,15 +163,17 @@ export default function AdminLeaveTypesPage() {
       title="Leave Types"
       subtitle="Define the leave types available across leave policies"
       actions={
-        <Button
-          variant="contained"
-          startIcon={<AddOutlinedIcon />}
-          className="!bg-primary"
-          onClick={openCreate}
-          size="small"
-        >
-          Add Leave Type
-        </Button>
+        can("leave-types", "NEW") && (
+          <Button
+            variant="contained"
+            startIcon={<AddOutlinedIcon />}
+            className="!bg-primary"
+            onClick={openCreate}
+            size="small"
+          >
+            Add Leave Type
+          </Button>
+        )
       }
     >
       <TableContainer className="border border-gray-200 rounded-sm h-[calc(100vh-250px)]">
@@ -254,22 +258,26 @@ export default function AdminLeaveTypesPage() {
                     ...getStickyRightSx(i),
                     minWidth: "50px",
                   }}>
-                    <Tooltip title="Edit">
-                      <IconButton
-                        size="small"
-                        onClick={() => openEdit(leaveType)}
-                      >
-                        <Edit className="!w-4 !h-4 text-blue-500" />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Delete">
-                      <IconButton
-                        size="small"
-                        onClick={() => confirmDelete(leaveType)}
-                      >
-                        <Delete className="!w-4 !h-4 text-red-600" />
-                      </IconButton>
-                    </Tooltip>
+                    {can("leave-types", "EDIT") && (
+                      <Tooltip title="Edit">
+                        <IconButton
+                          size="small"
+                          onClick={() => openEdit(leaveType)}
+                        >
+                          <Edit className="!w-4 !h-4 text-blue-500" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    {can("leave-types", "DELETE") && (
+                      <Tooltip title="Delete">
+                        <IconButton
+                          size="small"
+                          onClick={() => confirmDelete(leaveType)}
+                        >
+                          <Delete className="!w-4 !h-4 text-red-600" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

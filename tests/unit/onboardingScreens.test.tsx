@@ -6,6 +6,10 @@ import { DocumentsUpload } from "../../src/pages/settings/employee/onboarding-pr
 import { ProgressTracking } from "../../src/pages/settings/employee/onboarding-process/ProgressTracking";
 import { onBoardService } from "../../src/services/modules/onBoard";
 
+vi.mock("../../src/auth/authContext", () => ({
+  useAuth: () => ({ session: null }),
+}));
+
 vi.mock("@mui/material", () => {
   const Element = (tag: string) =>
     ({ children, ...props }: any) => {

@@ -165,7 +165,7 @@ export default function TenantSelectPage() {
         <select
           id="tenant-select"
           aria-label="Company"
-          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-4"
+          className="w-full border border-gray-300 bg-white rounded px-3 py-2 text-sm mb-4"
           value={selectedTenantId}
           onChange={(e) => setSelectedTenantId(e.target.value)}
           disabled={submitting}

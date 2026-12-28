@@ -52,6 +52,7 @@ import {
   type PermissionType,
 } from "../../services/modules/permissionRequests";
 import { formatDate } from "../../utils/dateFormatter";
+import { useAccess } from "../../hooks/useAccess";
 
 type PermissionRequest = {
   id: string;
@@ -262,6 +263,7 @@ const extractErrorMessage = (error: unknown, fallback: string): string => {
 };
 
 export default function PermissionRequestPage() {
+  const { can } = useAccess();
   const { session } = useAuth();
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
   const today = useMemo(() => getToday(), []);
@@ -1013,14 +1015,16 @@ useEffect(() => {
                 >
                   Clear form
                 </Button>
-                <Button
-                  type="submit"
-                  variant="contained"
-                  startIcon={<CheckCircleOutlineOutlinedIcon />}
-                  className="!bg-primary"
-                >
-                  Submit request
-                </Button>
+                {can("permission-requests", "NEW") && (
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    startIcon={<CheckCircleOutlineOutlinedIcon />}
+                    className="!bg-primary"
+                  >
+                    Submit request
+                  </Button>
+                )}
               </div>
             </Paper>
 
@@ -1317,19 +1321,21 @@ useEffect(() => {
                               <div className="grid grid-cols-[1fr_2fr_1fr_1fr] items-center justify-center gap-0.5">
 
                                 {request.gatePassEnabled ? (
-                                  <Tooltip title="Download gate-pass slip">
-                                    <span>
-                                      <IconButton
-                                        size="small"
-                                        aria-label={`Download gate-pass slip ${request.requestNumber || request.id
-                                          }`}
-                                        onClick={() => void downloadSlip(request)}
-                                        sx={{ p: 0.5 }}
-                                      >
-                                        <DownloadOutlinedIcon fontSize="small" className="text-green-600" />
-                                      </IconButton>
-                                    </span>
-                                  </Tooltip>
+                                  can("permission-requests", "PRINT") && (
+                                    <Tooltip title="Download gate-pass slip">
+                                      <span>
+                                        <IconButton
+                                          size="small"
+                                          aria-label={`Download gate-pass slip ${request.requestNumber || request.id
+                                            }`}
+                                          onClick={() => void downloadSlip(request)}
+                                          sx={{ p: 0.5 }}
+                                        >
+                                          <DownloadOutlinedIcon fontSize="small" className="text-green-600" />
+                                        </IconButton>
+                                      </span>
+                                    </Tooltip>
+                                  )
                                 ) : <div></div>}
 
                                 <Button
@@ -1350,56 +1356,60 @@ useEffect(() => {
                                     : "Details"}
                                 </Button>
 
-                                <Tooltip
-                                  title={
-                                    request.autoPosted
-                                      ? "Auto-posted requests can't be edited"
-                                      : "Edit request"
-                                  }
-                                >
-                                  <span>
-                                    <IconButton
-                                      size="small"
-                                      aria-label={`Edit permission request ${request.requestNumber || request.id
-                                        }`}
-                                      disabled={request.autoPosted}
-                                      onClick={() => openEdit(request)}
-                                      sx={{ p: 0.5, color: "primary.main" }}
-                                    >
-                                      <EditIcon
-                                        fontSize="small"
-                                        sx={{ width: 16, height: 16, ml: 1 }}
-                                      />
-                                    </IconButton>
-                                  </span>
-                                </Tooltip>
+                                {can("permission-requests", "EDIT") && (
+                                  <Tooltip
+                                    title={
+                                      request.autoPosted
+                                        ? "Auto-posted requests can't be edited"
+                                        : "Edit request"
+                                    }
+                                  >
+                                    <span>
+                                      <IconButton
+                                        size="small"
+                                        aria-label={`Edit permission request ${request.requestNumber || request.id
+                                          }`}
+                                        disabled={request.autoPosted}
+                                        onClick={() => openEdit(request)}
+                                        sx={{ p: 0.5, color: "primary.main" }}
+                                      >
+                                        <EditIcon
+                                          fontSize="small"
+                                          sx={{ width: 16, height: 16, ml: 1 }}
+                                        />
+                                      </IconButton>
+                                    </span>
+                                  </Tooltip>
+                                )}
 
-                                <Tooltip
-                                  title={
-                                    request.autoPosted
-                                      ? "Auto-posted requests can't be deleted"
-                                      : "Delete request"
-                                  }
-                                >
-                                  <span>
-                                    <IconButton
-                                      size="small"
-                                      color="error"
-                                      aria-label={`Delete permission request ${request.requestNumber || request.id
-                                        }`}
-                                      disabled={request.autoPosted}
-                                      onClick={() =>
-                                        void handleDelete(request)
-                                      }
-                                      sx={{ p: 0.5 }}
-                                    >
-                                      <DeleteIcon
-                                        fontSize="small"
-                                        sx={{ width: 16, height: 16 }}
-                                      />
-                                    </IconButton>
-                                  </span>
-                                </Tooltip>
+                                {can("permission-requests", "DELETE") && (
+                                  <Tooltip
+                                    title={
+                                      request.autoPosted
+                                        ? "Auto-posted requests can't be deleted"
+                                        : "Delete request"
+                                    }
+                                  >
+                                    <span>
+                                      <IconButton
+                                        size="small"
+                                        color="error"
+                                        aria-label={`Delete permission request ${request.requestNumber || request.id
+                                          }`}
+                                        disabled={request.autoPosted}
+                                        onClick={() =>
+                                          void handleDelete(request)
+                                        }
+                                        sx={{ p: 0.5 }}
+                                      >
+                                        <DeleteIcon
+                                          fontSize="small"
+                                          sx={{ width: 16, height: 16 }}
+                                        />
+                                      </IconButton>
+                                    </span>
+                                  </Tooltip>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>

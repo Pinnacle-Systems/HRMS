@@ -22,6 +22,7 @@ import TrackChangesOutlined from "@mui/icons-material/TrackChanges";
 import PolicyOutlined from "@mui/icons-material/PolicyOutlined";
 import KeyboardReturnOutlined from "@mui/icons-material/KeyboardReturnOutlined";
 import { AdjustOutlined, BalanceOutlined, BarChartOutlined, CalendarMonthOutlined, CalendarTodayOutlined, CalendarViewDayOutlined, CardGiftcardOutlined, CategoryOutlined, EditDocument, EventBusyOutlined, EventOutlined, FingerprintOutlined, LockOutlined, MonetizationOnOutlined, PasswordOutlined, PostAddOutlined, ReceiptLong, RemoveCircleOutlined, ReportOutlined, RequestQuoteOutlined, ReviewsOutlined, SummarizeOutlined } from "@mui/icons-material";
+import { canAccessPath } from "../auth/accessConfig";
 import { useAuth } from "../auth/authContext";
 import {
   RequestPageOutlined as RequestPageOutlinedIcon,
@@ -838,9 +839,9 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
     const lower = q.toLowerCase();
     const filtered = ALL_ITEMS.filter(
       (item) => {
-        const hasAccess = userRole.some((role: string) =>
-          item.roles.includes(role)
-        );
+        const hasAccess =
+          canAccessPath(session?.access, item.path.split("?")[0]) ??
+          userRole.some((role: string) => item.roles.includes(role));
         const matchesSearch =
           item.label.toLowerCase().includes(lower) ||
           item.description?.toLowerCase().includes(lower) ||
@@ -852,7 +853,7 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
     );
     setResults(filtered);
     setActiveIndex(0);
-  }, [userRole]);
+  }, [userRole, session?.access]);
 
   useEffect(() => {
     search(query);

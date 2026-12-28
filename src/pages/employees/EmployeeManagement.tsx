@@ -105,6 +105,7 @@ import { useAuth } from "../../auth/authContext.ts";
 import { masterSx, resignationTypes } from "./const.ts";
 import DataState from "../../components/DataState.tsx";
 import { dialogsx } from "../../const.ts";
+import { useAccess } from "../../hooks/useAccess.ts";
 
 // ---------- Helpers ----------
 const isEmployeeInactive = (employee: EmployeeSummaryResponse): boolean => {
@@ -402,6 +403,8 @@ export default function EmployeeManagement() {
   const [personalFilesPreviewError, setPersonalFilesPreviewError] = useState<string | null>(null);
   const [personalFilesPreviewFormat, setPersonalFilesPreviewFormat] =
     useState<EmployeeDetailsReportFormat>("pdf");
+
+  const { can } = useAccess();
 
   // ---------- Derived ----------
   const filterFields = useMemo(
@@ -1170,8 +1173,6 @@ export default function EmployeeManagement() {
         previousEmployeeId: previouslyWorked ? previousEmployeeId : null,
         aadhaarLockedFields: [],
       };
-      console.log(createPayload);
-
       const createRes: any = await employeeService.createEmployee(createPayload);
       const newEmployee = createRes?.data?.data ?? createRes?.data ?? createRes;
       const newEmployeeId: string = newEmployee?.id;
@@ -1679,20 +1680,24 @@ export default function EmployeeManagement() {
           </div>
         </div>
         <div className="flex gap-3 items-center">
-          <Button
-            variant="outlined"
-            startIcon={<FileUploadOutlined />}
-            onClick={() => setBulkUploadDialogOpen(true)}
-          >
-            Bulk Upload
-          </Button>
-          <Button
-            variant="contained"
-            onClick={() => handleOpenAddDialog()}
-            className="!bg-primary"
-          >
-            Add Employee
-          </Button>
+          {can("employees", "UPLOAD") && (
+            <Button
+              variant="outlined"
+              startIcon={<FileUploadOutlined />}
+              onClick={() => setBulkUploadDialogOpen(true)}
+            >
+              Bulk Upload
+            </Button>
+          )}
+          {can("employees", "NEW") && (
+            <Button
+              variant="contained"
+              onClick={() => handleOpenAddDialog()}
+              className="!bg-primary"
+            >
+              Add Employee
+            </Button>
+          )}
         </div>
       </div>
 
@@ -1928,28 +1933,32 @@ export default function EmployeeManagement() {
           )}
         </Button>
 
-        <Button
-          variant="outlined"
-          startIcon={<DownloadOutlined />}
-          onClick={(e) => openExportMenu(e)}
-          sx={{ flexShrink: 0 }}
-        >
-          Export
-        </Button>
-
-        {selectedReportEmployeeIds.length > 0 && (
+        {can("employees", "EXPORT") && (
           <Button
             variant="outlined"
-            color="warning"
-            startIcon={<FileDownloadOutlined />}
-            onClick={() => openDetailsReportDialog(selectedReportEmployeeIds)}
+            startIcon={<DownloadOutlined />}
+            onClick={(e) => openExportMenu(e)}
             sx={{ flexShrink: 0 }}
           >
-            Personal Files
-            {selectedReportEmployeeIds.length > 0
-              ? ` (${selectedReportEmployeeIds.length})`
-              : ""}
+            Export
           </Button>
+        )}
+
+        {selectedReportEmployeeIds.length > 0 && (
+          can("employees", "EXPORT") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              startIcon={<FileDownloadOutlined />}
+              onClick={() => openDetailsReportDialog(selectedReportEmployeeIds)}
+              sx={{ flexShrink: 0 }}
+            >
+              Personal Files
+              {selectedReportEmployeeIds.length > 0
+                ? ` (${selectedReportEmployeeIds.length})`
+                : ""}
+            </Button>
+          )
         )}
 
         <Menu anchorEl={exportAnchorEl} open={Boolean(exportAnchorEl)} onClose={closeExportMenu}>
@@ -2325,16 +2334,18 @@ export default function EmployeeManagement() {
                       </IconButton>
                     </Tooltip>
                     {!isEmployeeInactive(employee) && (
-                      <Tooltip title="Edit">
-                        <IconButton
-                          size="small"
-                          onClick={() => {
-                            if (employee) handleOpenEditDialog(employee);
-                          }}
-                        >
-                          <Edit className="!w-3" color="info" />
-                        </IconButton>
-                      </Tooltip>
+                      can("employees", "EDIT") && (
+                        <Tooltip title="Edit">
+                          <IconButton
+                            size="small"
+                            onClick={() => {
+                              if (employee) handleOpenEditDialog(employee);
+                            }}
+                          >
+                            <Edit className="!w-3" color="info" />
+                          </IconButton>
+                        </Tooltip>
+                      )
                     )}
                     {!isEmployeeInactive(employee) && (
                       <Tooltip
@@ -2366,14 +2377,16 @@ export default function EmployeeManagement() {
                       </Tooltip>
                     )}
                     {!isEmployeeInactive(employee) && (
-                      <Tooltip title="Deactivate">
-                        <IconButton
-                          size="small"
-                          onClick={() => openDeactivateDialog(employee)}
-                        >
-                          <NoAccountsOutlined className="!w-4" sx={{ color: "#ef4444" }} />
-                        </IconButton>
-                      </Tooltip>
+                      can("employees", "DELETE") && (
+                        <Tooltip title="Deactivate">
+                          <IconButton
+                            size="small"
+                            onClick={() => openDeactivateDialog(employee)}
+                          >
+                            <NoAccountsOutlined className="!w-4" sx={{ color: "#ef4444" }} />
+                          </IconButton>
+                        </Tooltip>
+                      )
                     )}
                   </div>
                 </TableCell>

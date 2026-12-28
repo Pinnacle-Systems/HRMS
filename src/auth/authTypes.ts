@@ -43,6 +43,7 @@ export type AuthUser = {
   permissions: string[];
   profilePic?: string;
   employeeId?: string;
+  access?: UserAccess;
 };
 
 export type CompanyDetails = {
@@ -66,6 +67,8 @@ export type AuthSession = {
   fiscalYearId?: string;
   fiscalYearLabel?: string;
   branchCode?: string | null;
+  access?: UserAccess;
+  accessMenu?: AccessMenuModule[];
 };
 
 export type ApiResponse<T> = {
@@ -205,6 +208,7 @@ export type AuthResponse = {
   fiscalYearId?: string;
   fiscalYearLabel?: string;
   branchCode?: string | null;
+  access?: UserAccess;
 };
 
 export type LoginApiResponse = ApiResponse<AuthResponse>;
@@ -251,10 +255,13 @@ export type NavItem = {
   roles: AppRole[];
   permissions?: Permission[];
   isPayroll?: boolean;
+  /** A module group built from the login `access.menu` */
+  isModule?: boolean;
   children?: {
     text: string;
     // icon: React.ReactNode;
     path: string;
+    code?:string;
   }[];
 };
 
@@ -337,4 +344,22 @@ export type SelectSessionContextResponse = {
     fiscalYearLabel: string;
   };
   timestamp: string;
+}
+
+export interface AccessMenuItem {
+  code: string;
+  name: string;
+  type: "TRANSACTION" | "MASTER" | "REPORT" | "DASHBOARD" | "PRIVILEGE" | string;
+  actions: string[];
+}
+
+export interface AccessMenuModule {
+  module: string;
+  items: AccessMenuItem[];
+}
+
+export interface UserAccess {
+  admin: boolean;
+  rights: Record<string, string[]>;
+  menu: AccessMenuModule[];
 }

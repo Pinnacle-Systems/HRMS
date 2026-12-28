@@ -7,6 +7,8 @@ export default defineConfig({
     timeout: 5_000,
   },
   fullyParallel: true,
+  // Local runs share one Vite dev server, which times out under parallel load.
+  workers: process.env.CI ? undefined : 1,
   reporter: [["html"], ["list"]],
   use: {
     baseURL: "http://localhost:5173",

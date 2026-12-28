@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { logger } from "../utils/logger";
 import { useAuth } from "./authContext";
+import { canAccessPath } from "./accessConfig";
 import type { ProtectedRouteProps } from "./authTypes";
 
 function FullPageLoader() {
@@ -51,7 +52,13 @@ export default function ProtectedRoute({
     }
   }
 
-  if (!hasRole || !hasPermission) {
+  // Screens listed in the access config follow the login rights, not the role.
+  const accessDecision = canAccessPath(session.access, location.pathname);
+  const denied = accessDecision === undefined
+    ? !hasRole || !hasPermission
+    : !accessDecision;
+
+  if (denied) {
     logger.warn("Protected route denied access", {
       path: location.pathname,
       userId: user.userId,

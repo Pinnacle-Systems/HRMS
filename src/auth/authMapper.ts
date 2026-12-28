@@ -9,6 +9,7 @@ import type {
   LoginOutcome,
   NavItem,
   Permission,
+  UserAccess,
 } from "./authTypes";
 
 type JwtPayload = {
@@ -111,6 +112,7 @@ export function mapAuthResponseToSession(data: AuthResponse): AuthSession {
     branchScoped: data.branchScoped,
     fiscalYearId: data.fiscalYearId,
     fiscalYearLabel: data.fiscalYearLabel,
+    access: data.access,
   };
 }
 
@@ -328,4 +330,44 @@ export function hasWorkspaceContext(session: AuthSession | null): boolean {
 
 export function redirectAfterSelect() {
   return "/settings/general/company-settings";
+}
+
+export function getAccessCodes(access?: UserAccess): Set<string> {
+  const set = new Set<string>();
+  if (!access) return set;
+  if (access.admin) {
+    return set;
+  }
+  (access.menu || []).forEach((mod) =>
+    (mod.items || []).forEach((it) => set.add(it.code))
+  );
+  return set;
+}
+
+export function hasMenuAccess(access: UserAccess | undefined, code: string): boolean {
+  if (!access) return false;
+  if (access.admin) return true;
+  return (access.menu || []).some((mod) =>
+    (mod.items || []).some((it) => it.code === code)
+  );
+}
+
+export function hasResourceAction(
+  access: UserAccess | undefined,
+  code: string,
+  action: string
+): boolean {
+  if (!access) return false;
+  if (access.admin) return true;
+  const list = access.rights?.[code];
+  return Array.isArray(list) && list.includes(action);
+}
+
+export function getResourceActions(
+  access: UserAccess | undefined,
+  code: string
+): string[] {
+  if (!access) return [];
+  if (access.admin) return ["VIEW", "NEW", "EDIT", "DELETE", "EXPORT", "UPLOAD", "PROCESS", "APPROVE", "REJECT", "PRINT"];
+  return access.rights?.[code] ?? [];
 }

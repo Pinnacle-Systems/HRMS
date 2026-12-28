@@ -24,12 +24,14 @@ import {
   formatIstDateTime, getInitials, type VisitorRecord,
 } from "./visitorData";
 import { visitorService } from "../../services/modules/visitors";
+import { useAccess } from "../../hooks/useAccess";
 
 const PAGE_SIZE = 15;
 
 const STATUS_STYLE = { bg: "#fef3c7", fg: "#92400e" }; // "Pending"
 
 export default function VisitorsPage() {
+  const { can } = useAccess();
   const { showSnackbar } = useUI();
 
   // Visitors come only from the backend API — nothing is read from browser storage.
@@ -126,15 +128,17 @@ export default function VisitorsPage() {
               </Button>
             )}
           </Stack>
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<AddIcon fontSize="small" />}
-            onClick={() => setAddOpen(true)}
-            className="!text-[11px] !h-7 !min-w-0 !px-2 !bg-primary"
-          >
-            New Visitor
-          </Button>
+          {can("visitor-management", "NEW") && (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon fontSize="small" />}
+              onClick={() => setAddOpen(true)}
+              className="!text-[11px] !h-7 !min-w-0 !px-2 !bg-primary"
+            >
+              New Visitor
+            </Button>
+          )}
         </div>
       </Paper>
 
@@ -254,16 +258,18 @@ export default function VisitorsPage() {
                         </span>
                       </Tooltip>
                     ) : (
-                      <Tooltip title="Check out">
-                        <IconButton
-                          size="small"
-                          aria-label={`Check out ${r.name}`}
-                          onClick={() => handleCheckOut(r)}
-                          className="!p-0.5 !text-green-700"
-                        >
-                          <LogoutIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      </Tooltip>
+                      can("visitor-management", "EDIT") && (
+                        <Tooltip title="Check out">
+                          <IconButton
+                            size="small"
+                            aria-label={`Check out ${r.name}`}
+                            onClick={() => handleCheckOut(r)}
+                            className="!p-0.5 !text-green-700"
+                          >
+                            <LogoutIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Tooltip>
+                      )
                     )}
                   </TableCell>
                 </TableRow>

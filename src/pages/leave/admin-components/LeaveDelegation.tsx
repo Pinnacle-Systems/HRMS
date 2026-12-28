@@ -21,6 +21,7 @@ import { getRowColor } from "../../const";
 import { formatDate } from "../../leave/leaveFormatters";
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { useAccess } from "../../../hooks/useAccess";
 
 interface Option { id: string; label: string; code?: string; }
 
@@ -31,6 +32,7 @@ const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
 };
 
 export default function LeaveDelegationPage() {
+  const { can } = useAccess();
   const { session } = useAuth();
   const { showSnackbar } = useUI();
 
@@ -140,15 +142,17 @@ export default function LeaveDelegationPage() {
             <MiniStat label="Total" value={String(stats.total)} />
             <MiniStat label="Active" value={String(stats.active)} tone="green" />
           </Stack>
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<AddIcon fontSize="small" />}
-            onClick={() => setCreateOpen(true)}
-            className="!text-[11px] !h-7 !min-w-0 !px-2 !bg-primary"
-          >
-            New Delegation
-          </Button>
+          {can("leave-delegation", "NEW") && (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon fontSize="small" />}
+              onClick={() => setCreateOpen(true)}
+              className="!text-[11px] !h-7 !min-w-0 !px-2 !bg-primary"
+            >
+              New Delegation
+            </Button>
+          )}
         </div>
       </Paper>
 
@@ -213,20 +217,22 @@ export default function LeaveDelegationPage() {
                       </span>
                     </TableCell>
                     <TableCell align="right">
-                      <Tooltip title="Revoke">
-                        <span>
-                          <IconButton
-                            size="small"
-                            color="error"
-                            disabled={revokeId === r.id}
-                            onClick={() => handleRevoke(r.id)}
-                            className="!p-0.5"
-                            sx={{ "& svg": { fontSize: 15 } }}
-                          >
-                            <Delete className="!w-3.5" />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
+                      {can("leave-delegation", "DELETE") && (
+                        <Tooltip title="Revoke">
+                          <span>
+                            <IconButton
+                              size="small"
+                              color="error"
+                              disabled={revokeId === r.id}
+                              onClick={() => handleRevoke(r.id)}
+                              className="!p-0.5"
+                              sx={{ "& svg": { fontSize: 15 } }}
+                            >
+                              <Delete className="!w-3.5" />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                      )}
                     </TableCell>
                   </TableRow>
                 );
