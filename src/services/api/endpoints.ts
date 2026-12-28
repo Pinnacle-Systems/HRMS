@@ -1603,5 +1603,13 @@ export const API_ENDPOINTS = {
   },
   VISITORS: {
     BASE: "/visitors"
-  }
+  },
+  // Backend integration point for Insurance Management module.
+  INSURANCE: {
+    BASE: "/insurance",
+    BY_ID: (id: string) => `/insurance/${id}`,
+    VEHICLES: "/insurance/vehicles",
+    VEHICLE_BY_ID: (id: string) => `/insurance/vehicles/${id}`,
+    VEHICLE_IMAGE: (id: string) => `/insurance/vehicles/${id}/image`,
+  },
 };

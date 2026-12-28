@@ -1,8 +1,7 @@
-
-import type { VisitorRecord } from "../../pages/visitor-management/visitorData";
 import { apiService } from "../api/api.config";
 import { API_ENDPOINTS } from "../api/endpoints";
 import { employeeService, normalizeEmployee } from "./employees";
+import type { VisitorRecord } from "../../pages/visitors/visitorData";
 
 /** Body of POST /visitors — one row of the `visitors` table. */
 export type CreateVisitorPayload = {

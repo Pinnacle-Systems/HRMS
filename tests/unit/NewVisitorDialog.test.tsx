@@ -2,8 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import NewVisitorDialog from "../../src/pages/visitors/NewVisitorDialog";
 import { UIProvider } from "../../src/context/Snackbar";
-import NewVisitorDialog from "../../src/pages/visitor-management/NewVisitorDialog";
 
 // The real combobox loads employees from the API and needs the auth provider.
 vi.mock("../../src/components/employees/EmployeeAsyncCombobox", () => ({

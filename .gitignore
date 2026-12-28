@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Local HTTPS certificates (private keys)
+/certs/
+
 # Test artifacts
 coverage/
 playwright-report/

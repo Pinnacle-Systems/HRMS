@@ -91,6 +91,7 @@ import { PERMISSIONS } from "../auth/Permissions";
 import { PasswordExpiryAlert } from "./PasswordExpiryAlert";
 import { SubscriptionExpiryAlert } from "./SubscriptionExpiryAlert";
 import GuidedTour from "./GuidedTour";
+import MasterMenu from "./MasterMenu";
 import { formatDate } from "../utils/dateFormatter";
 import React from "react";
 import type { EventData } from "react-joyride";
@@ -312,6 +313,12 @@ const getTabRouteLabel = (pathname: string, search: string, isAdmin: boolean) =>
   ) {
     routeKey = "leaves/hr/reports";
     tab = segments[3] ?? null;
+  } else if (segments[0] === "insurance") {
+    if (segments[1] === "add") return "Add Coverage";
+    if (segments[1] === "edit") return "Edit Coverage";
+    if (!segments[1]) return "Insurance Dashboard";
+    if (segments[1] === "insurance") return "Document Management";
+    return "Insurance";
   }
 
   if (routeKey === "onboarding-process") {
@@ -2808,6 +2815,7 @@ export default function Layout() {
         className="min-w-0 overflow-x-hidden"
         sx={{
           flexGrow: 1,
+          position: "relative",
           p: "15px",
           pb: 0,
           mt: "58px",
@@ -2829,6 +2837,10 @@ export default function Layout() {
         <PasswordExpiryAlert />
         {user?.roles.includes("ADMIN") && <SubscriptionExpiryAlert />}
         <Outlet />
+        {user?.roles.includes("ADMIN") &&
+          location.pathname.startsWith("/insurance") && (
+            <MasterMenu />
+          )}
       </Box>
     </Box>
   );
