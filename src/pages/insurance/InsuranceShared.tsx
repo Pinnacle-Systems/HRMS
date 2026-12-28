@@ -4,7 +4,6 @@ import PrecisionManufacturingOutlinedIcon from "@mui/icons-material/PrecisionMan
 import ApartmentOutlinedIcon from "@mui/icons-material/ApartmentOutlined";
 import {
   INSURANCE_STATUS_STYLES,
-  type InsuranceItem,
   type InsuranceStatus,
 } from "./insuranceData";
 
@@ -52,8 +51,8 @@ export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-/** Small icon label for Vehicle / Machine / Company items. */
-export function ItemLabel({ item }: { item: InsuranceItem }) {
+/** Small icon label for a coverage; names other than Vehicle and Machine get the building icon. */
+export function ItemLabel({ item }: { item: string }) {
   const icon =
     item === "Vehicle" ? (
       <DirectionsCarFilledOutlinedIcon sx={{ fontSize: 13 }} className="text-gray-500" />

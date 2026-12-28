@@ -126,6 +126,9 @@ const InsuranceDashboardPage = lazy(() => import("../pages/insurance/InsuranceDa
 const InsuranceListPage = lazy(() => import("../pages/insurance/InsuranceListPage.tsx"));
 const InsuranceFormPage = lazy(() => import("../pages/insurance/InsuranceFormPage.tsx"));
 const InsurancePlaceholderPage = lazy(() => import("../pages/insurance/InsurancePlaceholderPage.tsx"));
+const CoveragePageConfigPage = lazy(() => import("../pages/insurance/CoveragePageConfigPage.tsx"));
+const CoverageMasterPage = lazy(() => import("../pages/insurance/CoverageMasterPage.tsx"));
+const CoverageCategoryMasterPage = lazy(() => import("../pages/insurance/CoverageCategoryMasterPage.tsx"));
 const VehicleMasterPage = lazy(() => import("../pages/insurance/vehicle-master/VehicleMasterPage.tsx"));
 const VehicleMasterRedirect = lazy(() => import("../pages/insurance/VehicleMasterRedirect.tsx"));
 // const FuelTokenSystem = lazy(() => import("../pages/modules/FuelTokenSystem.tsx"));
@@ -656,6 +659,18 @@ const routeConfigs: RouteConfig[] = [
     requiresWorkspace: true,
   },
   {
+    path: "insurance/coverage",
+    element: <CoverageMasterPage />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/coverage-group",
+    element: <CoverageCategoryMasterPage />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
     path: "insurance/machine-master",
     element: <InsurancePlaceholderPage title="Machine Master" />,
     allowedRoles: ["ADMIN"],
@@ -669,7 +684,7 @@ const routeConfigs: RouteConfig[] = [
   },
   {
     path: "insurance/insurance-configuration",
-    element: <InsurancePlaceholderPage title="Insurance Page" />,
+    element: <CoveragePageConfigPage />,
     allowedRoles: ["ADMIN"],
     requiresWorkspace: true,
   },

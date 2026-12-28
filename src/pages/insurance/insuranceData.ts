@@ -8,39 +8,52 @@ export { getInitials };
 export type InsuranceItem = "Vehicle" | "Machine" | "Company";
 export type InsuranceStatus = "Active" | "Inactive" | "Pending";
 
+export interface SavedField {
+  /** Field Key from Coverage Page Config. */
+  key: string;
+  label: string;
+  type: string;
+  value: string;
+}
+
 export interface InsuranceRecord {
   /** Internal unique key */
   id: string;
-  /** Proposer's (Owner's) Full Name */
-  proposerName: string;
-  /** Insured item category */
-  item: InsuranceItem;
-  /** Policy number */
-  policyNo: string;
-  /** Period start date stored as ISO date string "YYYY-MM-DD" */
-  startDate: string;
-  /** Period end date stored as ISO date string "YYYY-MM-DD" */
-  endDate: string;
-  /** Claim number */
-  claimNo: string;
+  /** Coverage name from Coverage Master */
+  item: string;
+  coverageCategoryId?: string;
+  coverageCategory?: string;
+  /** Foreign key: `id` of a Vehicle Master record */
+  vehicleMasterId?: string;
+  /** Number at the time of saving, shown if the vehicle is later deleted */
+  vehicleNumber?: string;
+  /** Values of the fields configured for the coverage and category */
+  fields?: SavedField[];
   /** Policy status */
   status: InsuranceStatus;
   /** ISO timestamps */
   createdAt: string;
   updatedAt: string;
+  // Entered by the earlier form. Kept so those records lose nothing; blank on new ones.
+  proposerName: string;
+  policyNo: string;
+  startDate: string;
+  endDate: string;
+  claimNo: string;
 }
 
 export interface InsuranceFormValues {
-  proposerName: string;
-  item: InsuranceItem | "";
-  policyNo: string;
-  startDate: string; // "YYYY-MM-DD" or ""
-  endDate: string; // "YYYY-MM-DD" or ""
-  claimNo: string;
+  item: string;
+  coverageCategoryId: string;
+  coverageCategory: string;
+  vehicleMasterId: string;
+  vehicleNumber: string;
+  fields: SavedField[];
   status: InsuranceStatus;
 }
 
-export type InsuranceFormErrors = Partial<Record<keyof InsuranceFormValues, string>>;
+/** Keyed by form property, or by Field Key for a configured field. */
+export type InsuranceFormErrors = Record<string, string | undefined>;
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -49,12 +62,12 @@ export const INSURANCE_ITEMS: InsuranceItem[] = ["Vehicle", "Machine", "Company"
 export const INSURANCE_STATUSES: InsuranceStatus[] = ["Active", "Inactive", "Pending"];
 
 export const EMPTY_INSURANCE_FORM: InsuranceFormValues = {
-  proposerName: "",
   item: "",
-  policyNo: "",
-  startDate: "",
-  endDate: "",
-  claimNo: "",
+  coverageCategoryId: "",
+  coverageCategory: "",
+  vehicleMasterId: "",
+  vehicleNumber: "",
+  fields: [],
   status: "Active",
 };
 
@@ -123,47 +136,42 @@ export function formatIstDateTime(iso?: string): string {
 export function validateInsuranceForm(values: InsuranceFormValues): InsuranceFormErrors {
   const errors: InsuranceFormErrors = {};
 
-  if (!values.proposerName.trim()) {
-    errors.proposerName = "Proposer's full name is required";
-  }
-
-  if (!values.item) {
-    errors.item = "Select an item";
-  }
-
-  if (values.startDate && !dayjs(values.startDate).isValid()) {
-    errors.startDate = "Enter a valid start date";
-  }
-
-  if (values.endDate && !dayjs(values.endDate).isValid()) {
-    errors.endDate = "Enter a valid end date";
-  }
-
-  if (
-    values.startDate &&
-    values.endDate &&
-    dayjs(values.startDate).isValid() &&
-    dayjs(values.endDate).isValid() &&
-    dayjs(values.endDate).isBefore(dayjs(values.startDate), "day")
-  ) {
-    errors.endDate = "End date cannot be earlier than start date";
-  }
-
-  if (!values.status) {
-    errors.status = "Select a status";
-  }
+  if (!values.item) errors.item = "Select a coverage";
+  if (!values.coverageCategoryId) errors.coverageCategoryId = "Select a coverage category";
+  if (!values.vehicleMasterId) errors.vehicleMasterId = "Select a vehicle";
+  // Coverage Page Config marks no field as required, so only the formats are checked.
+  values.fields.forEach(({ key, type, value }) => {
+    if (!value) return;
+    if (type === "number" && Number.isNaN(Number(value))) errors[key] = "Enter a valid number";
+    if (type === "date" && !dayjs(value).isValid()) errors[key] = "Enter a valid date";
+    if (type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
+      errors[key] = "Enter a valid email address";
+    }
+  });
+  if (!values.status) errors.status = "Select a status";
 
   return errors;
 }
 
 export function recordToForm(record: InsuranceRecord): InsuranceFormValues {
   return {
-    proposerName: record.proposerName,
     item: record.item,
-    policyNo: record.policyNo,
-    startDate: record.startDate,
-    endDate: record.endDate,
-    claimNo: record.claimNo,
+    coverageCategoryId: record.coverageCategoryId ?? "",
+    coverageCategory: record.coverageCategory ?? "",
+    vehicleMasterId: record.vehicleMasterId ?? "",
+    vehicleNumber: record.vehicleNumber ?? "",
+    fields: record.fields ?? [],
     status: record.status,
   };
 }
+
+/** "Label: value" of every filled field, for one-line summaries. Old records show their old details. */
+export function recordSummary(r: InsuranceRecord): string {
+  const parts = r.fields?.length
+    ? r.fields.filter((f) => f.value).map((f) => `${f.label}: ${fieldText(f)}`)
+    : [r.proposerName, r.policyNo && `Policy ${r.policyNo}`, r.claimNo && `Claim ${r.claimNo}`];
+  return parts.filter(Boolean).join(" · ");
+}
+
+export const fieldText = (f: SavedField) =>
+  !f.value ? "—" : f.type === "date" ? formatInsuranceDate(f.value) : f.value;

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
+  Autocomplete, Box, Button, createFilterOptions, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, TextField,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -14,21 +14,29 @@ import { SectionTitle } from "../InsuranceShared";
 import { fieldGridSx } from "../fieldGridSx";
 import {
   BASIC_SECTION, INSURANCE_SECTION, OWNER_SECTION, REGISTRATION_SECTION,
-  emptyVehicleForm, loadVehicles, nextVehicleId, recordToForm, saveVehicle, validateVehicle,
+  emptyVehicleForm, loadVehicles, nextVehicleId, recordToForm, validateVehicle,
   type VehicleField, type VehicleFormErrors, type VehicleFormValues, type VehicleRecord,
   type VehicleSection,
 } from "./vehicleData";
 import {
   MASTER_FIELDS, MASTER_FIELD_KEYS, isMasterField, type useVehicleMasters,
 } from "./vehicleMasters";
+import {
+  apiErrorMessage, createVehicle, toVehiclePayload, updateVehicle, uploadVehicleImage, withImageUrl,
+} from "./vehicleApi";
+import VehicleImageUpload from "./VehicleImageUpload";
+import { useCities, useCountries, useStates, type PlaceOption } from "./useCities";
 
 interface Props {
   open: boolean;
   /** Edit mode when provided. */
   record?: VehicleRecord;
+  /** Every vehicle in the list, for the duplicate-number check. */
+  vehicles: VehicleRecord[];
   masters: ReturnType<typeof useVehicleMasters>;
   onClose: () => void;
-  onSaved: () => void;
+  /** Given the record as added or updated. */
+  onSaved: (saved: VehicleRecord) => void;
 }
 
 /** Grows with the screen height so the tall popup is filled; 12px on short screens. */
@@ -47,12 +55,45 @@ const sectionGridSx = {
   "& .MuiInputBase-multiline": { minHeight: 38, paddingTop: "8px", paddingBottom: "8px" },
 };
 
+/** Shown together on one row of their own. */
+const PLACE_KEYS = ["country", "city", "state", "pincode"];
+
+/** The city list can be long, so only the first matches are drawn; typing narrows it. */
+const filterPlaces = createFilterOptions<PlaceOption>({ limit: 100 });
+
+/** Digit-only text fields and their lengths. */
+const DIGITS: Partial<Record<VehicleField["key"], number>> = { mobile: 10, pincode: 6 };
+
 /** Mount with a fresh `key` for each opening so the form starts clean. */
-export default function VehicleFormDialog({ open, record, masters, onClose, onSaved }: Props) {
+export default function VehicleFormDialog({ open, record, vehicles, masters, onClose, onSaved }: Props) {
   const { showSnackbar } = useUI();
   const initialForm = () => (record ? recordToForm(record) : emptyVehicleForm());
   const [form, setForm] = useState<VehicleFormValues>(initialForm);
   const [errors, setErrors] = useState<VehicleFormErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageRemoved, setImageRemoved] = useState(false);
+  const countries = useCountries();
+  // Records saved while these were text boxes have only names, so the id is looked up by name.
+  const idOf = (options: PlaceOption[], id: string, name: string) =>
+    id || (options.find((o) => o.name === name)?.id ?? "");
+  const countryId = idOf(countries.options, form.countryId, form.country);
+  const states = useStates(countryId);
+  const stateId = idOf(states.options, form.stateId, form.state);
+  const cities = useCities(stateId);
+  // Each list is read once its parent is known.
+  const { load: loadCountries } = countries;
+  const { load: loadStates } = states;
+  const { load: loadCities } = cities;
+  useEffect(() => {
+    if (open) loadCountries();
+  }, [open, loadCountries]);
+  useEffect(() => {
+    if (open) loadStates();
+  }, [open, loadStates]);
+  useEffect(() => {
+    if (open) loadCities();
+  }, [open, loadCities]);
   const [previewId] = useState(() => {
     if (record) return record.vehicleId;
     try {
@@ -67,9 +108,10 @@ export default function VehicleFormDialog({ open, record, masters, onClose, onSa
     setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return;
     try {
-      const found = validateVehicle(form, loadVehicles(), record?.id);
+      const found = validateVehicle(form, vehicles, record?.id);
       setErrors(found);
       if (Object.keys(found).length > 0) {
         showSnackbar("Please correct the highlighted fields", "error");
@@ -81,12 +123,103 @@ export default function VehicleFormDialog({ open, record, masters, onClose, onSa
         const { idKey } = MASTER_FIELDS[key];
         values[idKey] ||= masters.options[key].find((o) => o.name === form[key])?.id ?? "";
       });
-      saveVehicle(values, record?.id);
-      showSnackbar(record ? "Vehicle updated successfully" : "Vehicle added successfully", "success");
-      onSaved();
+      // Records saved while City was a text box have only the name.
+      values.countryId = countryId;
+      values.stateId = stateId;
+      values.cityId = idOf(cities.options, form.cityId, form.city);
+      // The names follow the ids.
+      values.country = countries.options.find((o) => o.id === values.countryId)?.name ?? form.country;
+      values.state = states.options.find((o) => o.id === values.stateId)?.name ?? form.state;
+      values.city = cities.options.find((o) => o.id === values.cityId)?.name ?? form.city;
+      setSaving(true);
+      // Ownership type has no field on this form, so an edit sends back what the record had.
+      const base = record ? { ...record, ...values } : values;
+      // A new vehicle has no picture yet. An edit leaves an address it does not know out, so as not to clear it.
+      let imageUrl = !record || imageRemoved ? "" : record.vehicleImageUrl || undefined;
+      let imageError = "";
+      // The picture is stored against a Vehicle ID. An edit has one, so its address goes with the changes.
+      if (record && imageFile) {
+        try {
+          imageUrl = await uploadVehicleImage(record.vehicleId, imageFile);
+        } catch (err) {
+          imageError = apiErrorMessage(err);
+        }
+      }
+      const payload = toVehiclePayload(base, imageUrl);
+      let saved = record ? await updateVehicle(record, payload) : await createVehicle(payload);
+      // A new vehicle gets its ID by being saved, so the picture follows and is then recorded on it.
+      if (!record && imageFile) {
+        try {
+          if (!saved.vehicleId) throw new Error("The server returned no Vehicle ID");
+          const url = await uploadVehicleImage(saved.vehicleId, imageFile);
+          saved = await updateVehicle(saved, withImageUrl(payload, url));
+        } catch (err) {
+          imageError = apiErrorMessage(err);
+        }
+      }
+      const done = record ? "Vehicle updated" : "Vehicle added";
+      // The vehicle is stored either way, so the popup closes: saving again would add it twice.
+      showSnackbar(
+        imageError
+          ? `${done}, but the image was not uploaded: ${imageError}. The details are saved; use Edit to add the image again.`
+          : `${done} successfully`,
+        imageError ? "error" : "success",
+      );
+      onSaved(saved);
     } catch (err) {
-      showSnackbar(`Could not save vehicle: ${(err as Error).message}`, "error");
+      showSnackbar(`Could not save vehicle: ${apiErrorMessage(err)}`, "error");
+    } finally {
+      setSaving(false);
     }
+  };
+
+  /** A dropdown of countries, states or cities that stores the id beside the name. */
+  const renderPlace = (
+    key: "country" | "state" | "city",
+    list: ReturnType<typeof useCountries>,
+    plural: string,
+    common: { required?: boolean; label: string; error: boolean; helperText?: string },
+  ) => {
+    const idKey = `${key}Id` as const;
+    const match = list.options.find((o) => (form[idKey] ? o.id === form[idKey] : o.name === form[key]));
+    // A saved choice stays visible before the list loads, or if it is no longer in it.
+    const selected = match ?? (form[key] ? { id: form[idKey], name: form[key] } : null);
+    return (
+      <Autocomplete
+        key={key}
+        options={list.options}
+        value={selected}
+        disabled={key === "state" ? !countryId : key === "city" ? !stateId : false}
+        onOpen={list.load}
+        loading={list.loading}
+        loadingText={`Loading ${plural}...`}
+        noOptionsText={list.error ? `Could not load ${plural}` : `No ${plural} found`}
+        filterOptions={filterPlaces}
+        getOptionKey={(o) => o.id || o.name}
+        getOptionLabel={(o) => o.name}
+        isOptionEqualToValue={(o, v) => (v.id ? o.id === v.id : o.name === v.name)}
+        onChange={(_, v) => {
+          setField(key, v?.name ?? "");
+          setField(idKey, v?.id ?? "");
+          // A new parent makes the choices below it invalid.
+          const children = key === "country" ? (["state", "city"] as const) : key === "state" ? (["city"] as const) : [];
+          children.forEach((child) => {
+            setField(child, "");
+            setField(`${child}Id`, "");
+          });
+        }}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            {...common}
+            error={common.error || Boolean(list.error)}
+            helperText={
+              errors[key] ?? (list.error ? `Could not load ${plural}: ${list.error}. Open again to retry.` : undefined)
+            }
+          />
+        )}
+      />
+    );
   };
 
   const renderField = (field: VehicleField) => {
@@ -125,6 +258,9 @@ export default function VehicleFormDialog({ open, record, masters, onClose, onSa
         />
       );
     }
+    if (key === "country") return renderPlace(key, countries, "countries", common);
+    if (key === "state") return renderPlace(key, states, "states", common);
+    if (key === "city") return renderPlace(key, cities, "cities", common);
     if (type === "select") {
       return (
         <Autocomplete
@@ -168,8 +304,15 @@ export default function VehicleFormDialog({ open, record, masters, onClose, onSa
         multiline={type === "multiline"}
         maxRows={type === "multiline" ? 2 : undefined}
         sx={type === "multiline" ? { gridColumn: { md: "span 2" } } : undefined}
-        onChange={(e) => setField(key, e.target.value)}
-        slotProps={{ htmlInput: { inputMode: type === "number" ? "decimal" : undefined } }}
+        // Digits are cleaned here, not with maxLength, which would cut a pasted "98765 43210" short.
+        onChange={(e) =>
+          setField(key, DIGITS[key] ? e.target.value.replace(/\D/g, "").slice(0, DIGITS[key]) : e.target.value)
+        }
+        slotProps={{
+          htmlInput: {
+            inputMode: DIGITS[key] ? "numeric" : type === "number" ? "decimal" : undefined,
+          },
+        }}
       />
     );
   };
@@ -179,7 +322,18 @@ export default function VehicleFormDialog({ open, record, masters, onClose, onSa
       <SectionTitle>{section.title}</SectionTitle>
       <Box sx={sectionGridSx} className="mt-2.5">
         {lead}
-        {section.fields.map(renderField)}
+        {section.fields.filter((f) => !PLACE_KEYS.includes(f.key)).map(renderField)}
+        {section.fields.some((f) => PLACE_KEYS.includes(f.key)) && (
+          <Box
+            sx={{
+              ...sectionGridSx,
+              gridColumn: "1 / -1",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
+            }}
+          >
+            {section.fields.filter((f) => PLACE_KEYS.includes(f.key)).map(renderField)}
+          </Box>
+        )}
       </Box>
     </div>
   );
@@ -215,7 +369,21 @@ export default function VehicleFormDialog({ open, record, masters, onClose, onSa
             <div className="flex flex-col gap-4 min-w-0" style={{ gap: VERTICAL_GAP }}>
               {renderSection(
                 BASIC_SECTION,
-                <TextField label="Vehicle ID (Auto Generated)" value={previewId} disabled />,
+                <>
+                  <VehicleImageUpload
+                    file={imageFile}
+                    savedUrl={imageRemoved ? "" : (record?.vehicleImageUrl ?? "")}
+                    onSelect={(file) => {
+                      setImageFile(file);
+                      setImageRemoved(false);
+                    }}
+                    onRemove={() => {
+                      setImageFile(null);
+                      setImageRemoved(true);
+                    }}
+                  />
+                  <TextField label="Vehicle ID (Auto Generated)" value={previewId} disabled />
+                </>,
               )}
               {renderSection(OWNER_SECTION)}
             </div>
@@ -237,6 +405,8 @@ export default function VehicleFormDialog({ open, record, masters, onClose, onSa
           onClick={() => {
             setForm(initialForm());
             setErrors({});
+            setImageFile(null);
+            setImageRemoved(false);
           }}
         >
           {record ? "Reset Changes" : "Clear Form"}
@@ -244,8 +414,8 @@ export default function VehicleFormDialog({ open, record, masters, onClose, onSa
         <Button size="small" variant="outlined" className="!text-gray-800 !border-gray-200" onClick={onClose}>
           Cancel
         </Button>
-        <Button size="small" variant="contained" className="!bg-primary" onClick={handleSave}>
-          {record ? "Update Vehicle" : "Save Vehicle"}
+        <Button size="small" variant="contained" className="!bg-primary" onClick={() => void handleSave()} disabled={saving}>
+          {saving ? "Saving..." : record ? "Update Vehicle" : "Save Vehicle"}
         </Button>
       </DialogActions>
     </Dialog>

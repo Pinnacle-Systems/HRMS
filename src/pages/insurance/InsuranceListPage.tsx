@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Avatar,
   Box,
   Button,
   IconButton,
@@ -32,16 +31,18 @@ import { useUI } from "../../context/Snackbar";
 import { getRowColor } from "../const";
 import { insuranceService } from "../../services/modules/insurance";
 import {
-  formatInsurancePeriod,
-  getInitials,
+  recordSummary,
   type InsuranceRecord,
   type InsuranceStatus,
 } from "./insuranceData";
 import { ItemLabel, StatusChip } from "./InsuranceShared";
 import InsuranceViewDialog from "./InsuranceViewDialog";
 import InsuranceFormDialog from "./InsuranceFormDialog";
+import { isSample, SAMPLE_INSURANCE, SAMPLE_MESSAGE } from "./sampleData";
 
 const PAGE_SIZE = 15;
+
+const recordName = (r: InsuranceRecord) => [r.item, r.coverageCategory].filter(Boolean).join(" - ");
 
 export interface InsuranceListPageProps {
   /** Opens the Add/Edit modal immediately over the list (used by /insurance/add & /insurance/edit/:id). */
@@ -86,9 +87,16 @@ export default function InsuranceListPage({
     setFormModal({ open: true, recordId: undefined });
   }, []);
 
-  const openEditModal = useCallback((record: InsuranceRecord) => {
-    setFormModal({ open: true, recordId: record.id });
-  }, []);
+  const openEditModal = useCallback(
+    (record: InsuranceRecord) => {
+      if (isSample(record.id)) {
+        showSnackbar(SAMPLE_MESSAGE, "info");
+        return;
+      }
+      setFormModal({ open: true, recordId: record.id });
+    },
+    [showSnackbar],
+  );
 
   const requestId = useRef(0);
   const reload = useCallback(async () => {
@@ -114,23 +122,17 @@ export default function InsuranceListPage({
     void reload();
   }, [reload]);
 
+  const listed = useMemo(() => [...rows, ...SAMPLE_INSURANCE], [rows]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const sorted = [...rows].sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    const sorted = [...listed].sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     const inView = view === "all" ? sorted : sorted.filter((r) => r.status === view);
     if (!q) return inView;
-    return inView.filter((r) => {
-      const period = formatInsurancePeriod(r.startDate, r.endDate).toLowerCase();
-      return (
-        r.proposerName.toLowerCase().includes(q) ||
-        r.item.toLowerCase().includes(q) ||
-        r.policyNo.toLowerCase().includes(q) ||
-        r.claimNo.toLowerCase().includes(q) ||
-        r.status.toLowerCase().includes(q) ||
-        period.includes(q)
-      );
-    });
-  }, [rows, search, view]);
+    return inView.filter((r) =>
+      [r.item, r.coverageCategory, recordSummary(r), r.status].some((v) => v?.toLowerCase().includes(q)),
+    );
+  }, [listed, search, view]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -138,12 +140,12 @@ export default function InsuranceListPage({
 
   const stats = useMemo(
     () => ({
-      total: rows.length,
-      active: rows.filter((r) => r.status === "Active").length,
-      pending: rows.filter((r) => r.status === "Pending").length,
-      inactive: rows.filter((r) => r.status === "Inactive").length,
+      total: listed.length,
+      active: listed.filter((r) => r.status === "Active").length,
+      pending: listed.filter((r) => r.status === "Pending").length,
+      inactive: listed.filter((r) => r.status === "Inactive").length,
     }),
-    [rows],
+    [listed],
   );
 
   const showOnly = (next: InsuranceStatus | "all") => {
@@ -195,11 +197,13 @@ export default function InsuranceListPage({
   ];
 
   const handleDelete = (record: InsuranceRecord) => {
+    if (isSample(record.id)) {
+      showSnackbar(SAMPLE_MESSAGE, "info");
+      return;
+    }
     showConfirmDialog({
       title: "Delete Insurance Record",
-      message: `Are you sure you want to delete the insurance record for "${record.proposerName}"${
-        record.policyNo ? ` (Policy No: ${record.policyNo})` : ""
-      }? This action cannot be undone.`,
+      message: `Are you sure you want to delete the insurance record for "${recordName(record)}"? This action cannot be undone.`,
       confirmText: "Delete",
       cancelText: "Cancel",
       variant: "danger",
@@ -235,7 +239,7 @@ export default function InsuranceListPage({
             <ChevronLeftIcon sx={{ fontSize: 20 }} />
           </IconButton>
           <div>
-            <div className="!font-bold !text-gray-800 text-[12px]">Coverage Management</div>
+            <div className="!font-bold !text-gray-800 text-[12px]">Document Management</div>
             <div className="text-gray-500 text-[12px]">
               Manage vehicle, machine, and company insurance policies, periods and claims.
             </div>
@@ -281,7 +285,7 @@ export default function InsuranceListPage({
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <TextField
-          placeholder="Search proposer, policy, claim, item..."
+          placeholder="Search coverage, category, details..."
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -334,11 +338,9 @@ export default function InsuranceListPage({
             <TableRow>
               {[
                 "S.No",
-                "Proposer's Name",
-                "Item",
-                "Policy No",
-                "Period Of Insurance",
-                "Claim No",
+                "Coverage",
+                "Coverage Category",
+                "Details",
                 "Status",
               ].map((h) => (
                 <TableCell key={h} className="!font-bold !whitespace-nowrap">
@@ -353,7 +355,7 @@ export default function InsuranceListPage({
           <TableBody>
             {pageRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} align="center" className="!py-8">
+                <TableCell colSpan={6} align="center" className="!py-8">
                   <Typography className="!text-[12px] !text-gray-500 py-6">
                     {loadError
                       ? "Could not load insurance records"
@@ -370,34 +372,17 @@ export default function InsuranceListPage({
                     {(safePage - 1) * PAGE_SIZE + i + 1}
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-1.5">
-                      <Avatar
-                        sx={{
-                          width: 24,
-                          height: 24,
-                          fontSize: 10,
-                          bgcolor: "var(--color-primary-100)",
-                          color: "var(--color-primary)",
-                        }}
-                      >
-                        {getInitials(r.proposerName)}
-                      </Avatar>
-                      <span className="text-[11px] font-semibold text-gray-800 uppercase">
-                        {r.proposerName}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
                     <ItemLabel item={r.item} />
                   </TableCell>
-                  <TableCell className="!text-[11px] !text-gray-700 !whitespace-nowrap">
-                    {r.policyNo || "—"}
+                  <TableCell className="!text-[11px] !font-semibold !text-gray-800 !whitespace-nowrap">
+                    {r.coverageCategory || "—"}
                   </TableCell>
-                  <TableCell className="!text-[11px] !text-gray-600 !whitespace-nowrap">
-                    {formatInsurancePeriod(r.startDate, r.endDate)}
-                  </TableCell>
-                  <TableCell className="!text-[11px] !text-gray-700 !whitespace-nowrap">
-                    {r.claimNo || "—"}
+                  <TableCell
+                    className="!text-[11px] !text-gray-600"
+                    sx={{ maxWidth: 420 }}
+                    title={recordSummary(r)}
+                  >
+                    {recordSummary(r) || "—"}
                   </TableCell>
                   <TableCell>
                     <StatusChip status={r.status} />
@@ -407,7 +392,7 @@ export default function InsuranceListPage({
                       <Tooltip title="View">
                         <IconButton
                           size="small"
-                          aria-label={`View ${r.proposerName}`}
+                          aria-label={`View ${recordName(r)}`}
                           onClick={() => setViewFor(r)}
                           className="!p-0.5 !text-blue-600"
                         >
@@ -417,7 +402,7 @@ export default function InsuranceListPage({
                       <Tooltip title="Edit">
                         <IconButton
                           size="small"
-                          aria-label={`Edit ${r.proposerName}`}
+                          aria-label={`Edit ${recordName(r)}`}
                           onClick={() => openEditModal(r)}
                           className="!p-0.5 !text-amber-600"
                         >
@@ -427,7 +412,7 @@ export default function InsuranceListPage({
                       <Tooltip title="Delete">
                         <IconButton
                           size="small"
-                          aria-label={`Delete ${r.proposerName}`}
+                          aria-label={`Delete ${recordName(r)}`}
                           onClick={() => handleDelete(r)}
                           className="!p-0.5 !text-red-600"
                         >

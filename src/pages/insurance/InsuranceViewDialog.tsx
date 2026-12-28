@@ -14,13 +14,24 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 
 import {
-  formatInsuranceDate,
+  fieldText,
   formatInsurancePeriod,
   formatIstDateTime,
   getInitials,
   type InsuranceRecord,
 } from "./insuranceData";
+import { loadVehicles } from "./vehicle-master/vehicleData";
 import { InfoRow, ItemLabel, NAVY, StatusChip } from "./InsuranceShared";
+
+/** The vehicle's current number, or the one saved with the record if it has since been deleted. */
+function vehicleLabel(record: InsuranceRecord) {
+  try {
+    const current = loadVehicles().find((v) => v.id === record.vehicleMasterId);
+    return current?.vehicleNumber ?? (record.vehicleNumber || "—");
+  } catch {
+    return record.vehicleNumber || "—";
+  }
+}
 
 interface Props {
   record: InsuranceRecord | null;
@@ -61,7 +72,7 @@ export default function InsuranceViewDialog({ record, onClose, onEdit }: Props) 
               Insurance Details
             </div>
             <div className="text-[11px] text-gray-500 truncate">
-              {r?.policyNo ? `Policy No: ${r.policyNo}` : "No policy number assigned"}
+              {r?.coverageCategory || "No coverage category"}
             </div>
           </div>
           <IconButton size="small" aria-label="close" onClick={onClose}>
@@ -83,29 +94,31 @@ export default function InsuranceViewDialog({ record, onClose, onEdit }: Props) 
                 color: "var(--color-primary)",
               }}
             >
-              {getInitials(r.proposerName)}
+              {getInitials(r.item)}
             </Avatar>
 
             <div
               className="mt-2.5 text-[14px] font-bold uppercase text-center break-words max-w-full"
               style={{ color: NAVY }}
             >
-              {r.proposerName}
+              {r.item}
             </div>
             <div className="mt-1">
               <StatusChip status={r.status} />
             </div>
 
             <div className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 flex flex-col gap-2">
-              <InfoRow label="Item" value={<ItemLabel item={r.item} />} />
-              <InfoRow label="Policy No" value={r.policyNo || "—"} />
-              <InfoRow label="Start Date" value={formatInsuranceDate(r.startDate)} />
-              <InfoRow label="End Date" value={formatInsuranceDate(r.endDate)} />
-              <InfoRow
-                label="Period Of Insurance"
-                value={formatInsurancePeriod(r.startDate, r.endDate)}
-              />
-              <InfoRow label="Claim No" value={r.claimNo || "—"} />
+              <InfoRow label="Coverage" value={<ItemLabel item={r.item} />} />
+              <InfoRow label="Coverage Category" value={r.coverageCategory || "—"} />
+              <InfoRow label="Vehicle" value={vehicleLabel(r)} />
+              {r.fields?.map((f) => <InfoRow key={f.key} label={f.label} value={fieldText(f)} />)}
+              {/* Details from the earlier form, on records that have them. */}
+              {r.proposerName && <InfoRow label="Proposer" value={r.proposerName} />}
+              {r.policyNo && <InfoRow label="Policy No" value={r.policyNo} />}
+              {(r.startDate || r.endDate) && (
+                <InfoRow label="Period Of Insurance" value={formatInsurancePeriod(r.startDate, r.endDate)} />
+              )}
+              {r.claimNo && <InfoRow label="Claim No" value={r.claimNo} />}
             </div>
 
             <div className="mt-2.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 flex flex-col gap-1.5">

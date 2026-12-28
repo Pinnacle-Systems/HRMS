@@ -20,7 +20,7 @@ export type VehicleFieldKey =
   | "vehicleNumber" | "vehicleType" | "vehicleCategory" | "make" | "model" | "variant"
   | "manufacturingYear" | "fuelType" | "colour" | "status"
   | "registrationDate" | "rto" | "registrationState" | "rcNumber" | "ownershipType"
-  | "ownerType" | "ownerName" | "mobile" | "email" | "address" | "city" | "state" | "pincode"
+  | "ownerType" | "ownerName" | "mobile" | "email" | "address" | "country" | "city" | "state" | "pincode"
   | "chassisNumber" | "engineNumber"
   | "insuranceCompany" | "policyNumber" | "insuranceType" | "policyStartDate" | "policyExpiryDate"
   | "idv" | "premium" | "previousInsurer" | "previousPolicyNumber";
@@ -33,6 +33,10 @@ export type VehicleFormValues = Record<VehicleFieldKey, string> & {
   ownershipTypeId: string;
   ownerTypeId: string;
   insuranceTypeId: string;
+  /** Ids from the location masters; `country`, `state` and `city` keep the names. */
+  countryId: string;
+  stateId: string;
+  cityId: string;
 };
 export type VehicleFormErrors = Partial<Record<VehicleFieldKey, string>>;
 
@@ -41,6 +45,8 @@ export interface VehicleRecord extends VehicleFormValues {
   vehicleId: string;
   createdAt: string;
   updatedAt: string;
+  /** Where the server keeps the vehicle's picture. */
+  vehicleImageUrl?: string;
 }
 
 export interface VehicleSection {
@@ -83,7 +89,6 @@ export const REGISTRATION_SECTION: VehicleSection = {
     text("rcNumber", "RC Number"),
     text("chassisNumber", "Chassis Number", true),
     text("engineNumber", "Engine Number", true),
-    select("ownershipType", "Vehicle Ownership Type", []),
   ],
 };
 
@@ -95,8 +100,9 @@ export const OWNER_SECTION: VehicleSection = {
     text("mobile", "Mobile Number"),
     text("email", "Email Address"),
     { key: "address", label: "Address", type: "multiline" },
-    text("city", "City"),
+    text("country", "Country"),
     text("state", "State"),
+    text("city", "City"),
     text("pincode", "Pincode"),
   ],
 };
@@ -130,6 +136,9 @@ export const emptyVehicleForm = (): VehicleFormValues => ({
   ownershipTypeId: "",
   ownerTypeId: "",
   insuranceTypeId: "",
+  cityId: "",
+  countryId: "",
+  stateId: "",
 });
 
 export const recordToForm = (record: VehicleRecord): VehicleFormValues => {
@@ -143,6 +152,9 @@ export const recordToForm = (record: VehicleRecord): VehicleFormValues => {
   form.ownershipTypeId = record.ownershipTypeId ?? "";
   form.ownerTypeId = record.ownerTypeId ?? "";
   form.insuranceTypeId = record.insuranceTypeId ?? "";
+  form.cityId = record.cityId ?? "";
+  form.countryId = record.countryId ?? "";
+  form.stateId = record.stateId ?? "";
   return form;
 };
 
@@ -190,8 +202,8 @@ export function validateVehicle(
   if (value("email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("email"))) {
     errors.email = "Enter a valid email address";
   }
-  if (value("pincode") && !/^[1-9]\d{5}$/.test(value("pincode"))) {
-    errors.pincode = "Enter a valid 6-digit pincode";
+  if (value("pincode") && !/^\d{6}$/.test(value("pincode"))) {
+    errors.pincode = "Pincode must contain exactly 6 digits.";
   }
   (["idv", "premium"] as const).forEach((key) => {
     if (value(key) && !(Number(value(key)) >= 0)) errors[key] = "Enter a valid amount";
@@ -239,6 +251,9 @@ export function saveVehicle(form: VehicleFormValues, editingId?: string): Vehicl
   values.ownershipTypeId = form.ownershipTypeId;
   values.ownerTypeId = form.ownerTypeId;
   values.insuranceTypeId = form.insuranceTypeId;
+  values.cityId = form.cityId;
+  values.countryId = form.countryId;
+  values.stateId = form.stateId;
   const now = new Date().toISOString();
 
   if (editingId) {

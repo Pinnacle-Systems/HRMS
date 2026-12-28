@@ -127,7 +127,7 @@ export default function InsuranceDashboardPage() {
           {status === "ready" && total === 0 && (
             <Paper variant="outlined" className="!rounded-md !bg-white px-2 py-8 text-center">
               <div className="text-[12px] text-gray-500">
-                No insurance records yet. Add one from Transaction &gt; Coverage Management.
+                No insurance records yet. Add one from Transaction &gt; Document Management.
               </div>
             </Paper>
           )}

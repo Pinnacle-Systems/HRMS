@@ -4,9 +4,7 @@ import {
   INSURANCE_STORAGE_KEY,
   newInsuranceKey,
   type InsuranceFormValues,
-  type InsuranceItem,
   type InsuranceRecord,
-  type InsuranceStatus,
 } from "../../pages/insurance/insuranceData";
 
 /**
@@ -27,26 +25,10 @@ const USE_INSURANCE_API = false;
 
 type ApiEnvelope<T> = { success: boolean; message?: string; data?: T };
 
-export interface InsurancePayload {
-  proposerName: string;
-  item: InsuranceItem;
-  policyNo: string;
-  startDate: string;
-  endDate: string;
-  claimNo: string;
-  status: InsuranceStatus;
-}
+export type InsurancePayload = InsuranceFormValues;
 
 function toPayload(values: InsuranceFormValues): InsurancePayload {
-  return {
-    proposerName: values.proposerName.trim(),
-    item: values.item as InsuranceItem,
-    policyNo: values.policyNo.trim(),
-    startDate: values.startDate,
-    endDate: values.endDate,
-    claimNo: values.claimNo.trim(),
-    status: values.status,
-  };
+  return { ...values, fields: values.fields.map((f) => ({ ...f, value: f.value.trim() })) };
 }
 
 // ─── Local Storage Adapter (used until backend API is available) ────────────
@@ -145,6 +127,12 @@ export const insuranceService = {
     const record: InsuranceRecord = {
       id: newInsuranceKey(),
       ...payload,
+      // The record shape still carries the earlier form's details.
+      proposerName: "",
+      policyNo: "",
+      startDate: "",
+      endDate: "",
+      claimNo: "",
       createdAt: now,
       updatedAt: now,
     };

@@ -2,6 +2,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconBut
 import CloseIcon from "@mui/icons-material/Close";
 
 import { InfoRow, SectionTitle } from "../InsuranceShared";
+import { vehicleImageSrc } from "./vehicleApi";
 import { ALL_SECTIONS, formatDate, type VehicleRecord } from "./vehicleData";
 
 interface Props {
@@ -24,6 +25,13 @@ export default function VehicleViewDialog({ record, onClose, onEdit }: Props) {
       <DialogContent className="!px-3 !py-4">
         {record && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 items-start">
+            {record.vehicleImageUrl && (
+              <img
+                src={vehicleImageSrc(record.vehicleImageUrl)}
+                alt="Vehicle"
+                className="sm:col-span-2 h-32 w-48 rounded border border-gray-200 object-cover"
+              />
+            )}
             {ALL_SECTIONS.map((section) => (
               <div key={section.title}>
                 <SectionTitle>{section.title}</SectionTitle>

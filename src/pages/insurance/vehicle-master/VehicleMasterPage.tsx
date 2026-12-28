@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Box, Button, Chip, IconButton, Menu, MenuItem, Table, TableBody, TableCell,
+  Box, Button, Chip, CircularProgress, IconButton, Menu, MenuItem, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Tooltip, Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -26,8 +26,9 @@ import { operatorLabels } from "../../../types/filterOperators";
 import { getRowColor } from "../../const";
 import VehicleFormDialog from "./VehicleFormDialog";
 import VehicleViewDialog from "./VehicleViewDialog";
+import { apiErrorMessage, getVehicle, listVehicles, vehicleImageSrc } from "./vehicleApi";
 import {
-  ALL_SECTIONS, deleteVehicle, formatDate, isInsuranceExpired, isInsured, loadVehicles,
+  ALL_SECTIONS, formatDate, isInsuranceExpired, isInsured,
   type VehicleFieldKey, type VehicleRecord,
 } from "./vehicleData";
 import { MASTER_FIELDS, MASTER_FIELD_KEYS, useVehicleMasters } from "./vehicleMasters";
@@ -91,19 +92,10 @@ function matchesRule(record: VehicleRecord, rule: FilterRule): boolean {
   }
 }
 
-function readStorage(): { rows: VehicleRecord[]; failed: boolean } {
-  try {
-    return { rows: loadVehicles(), failed: false };
-  } catch {
-    return { rows: [], failed: true };
-  }
-}
-
 export default function VehicleMasterPage() {
-  const { showSnackbar, showConfirmDialog } = useUI();
+  const { showSnackbar } = useUI();
   const navigate = useNavigate();
 
-  const [data, setData] = useState(readStorage);
   const [search, setSearch] = useState("");
   const [view, setView] = useState<View>("all");
   const [cardFilter, setCardFilter] = useState<CardFilter>(null);
@@ -119,10 +111,33 @@ export default function VehicleMasterPage() {
   });
 
   const masters = useVehicleMasters();
+  const [serverRows, setServerRows] = useState<VehicleRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [fetching, setFetching] = useState<{ id: string; mode: "view" | "edit" } | null>(null);
+  const loadServer = useCallback(() => {
+    listVehicles()
+      .then(
+        (list) => {
+          setServerRows(list);
+          setLoadError("");
+        },
+        (err) => setLoadError(apiErrorMessage(err)),
+      )
+      .finally(() => setLoading(false));
+  }, []);
+  useEffect(loadServer, [loadServer]);
+  const retry = () => {
+    setLoading(true);
+    loadServer();
+  };
+  // Nothing to count or list yet.
+  const unavailable = serverRows.length === 0 && (loading || Boolean(loadError));
+
   // Show the masters' current names, so a rename there is reflected here.
   const rows = useMemo(
     () =>
-      data.rows.map((record) => {
+      serverRows.map((record) => {
         const shown = { ...record };
         MASTER_FIELD_KEYS.forEach((key) => {
           const id = record[MASTER_FIELDS[key].idKey];
@@ -130,12 +145,30 @@ export default function VehicleMasterPage() {
         });
         return shown;
       }),
-    [data.rows, masters.options],
+    [serverRows, masters.options],
   );
-  const reload = () => setData(readStorage());
+  /** Opens Add, or Edit when a record is given. */
   const openForm = (record?: VehicleRecord) => {
     masters.reload();
     setForm((prev) => ({ open: true, record, key: prev.key + 1 }));
+  };
+  // There is no delete endpoint yet.
+  const notAvailable = () => showSnackbar("Deleting vehicles is not available yet.", "info");
+
+  /** Reads the vehicle again by its Vehicle ID, so the popup shows what the server holds now. */
+  const openWithDetails = async (row: VehicleRecord, mode: "view" | "edit") => {
+    setFetching({ id: row.id, mode });
+    try {
+      if (!row.vehicleId) throw new Error("This record has no Vehicle ID");
+      // The list's database id is kept, in case the reply leaves it out.
+      const record = { ...(await getVehicle(row.vehicleId)), id: row.id };
+      if (mode === "view") setViewFor(record);
+      else openForm(record);
+    } catch (err) {
+      showSnackbar(`Could not load vehicle details: ${apiErrorMessage(err)}`, "error");
+    } finally {
+      setFetching(null);
+    }
   };
 
   const filterFields = useMemo<FilterField[]>(
@@ -225,24 +258,6 @@ export default function VehicleMasterPage() {
       onClick: () => showOnly("all", "expired"),
     },
   ];
-
-  const handleDelete = (record: VehicleRecord) => {
-    showConfirmDialog({
-      title: "Delete Vehicle",
-      message: `Are you sure you want to delete vehicle "${record.vehicleNumber}" (${record.vehicleId})? This action cannot be undone.`,
-      confirmText: "Delete",
-      variant: "danger",
-      onConfirm: () => {
-        try {
-          deleteVehicle(record.id);
-          reload();
-          showSnackbar("Vehicle deleted successfully", "success");
-        } catch (err) {
-          showSnackbar(`Could not delete vehicle: ${(err as Error).message}`, "error");
-        }
-      },
-    });
-  };
 
   const handleExport = (format: "csv" | "xlsx") => {
     setExportAnchor(null);
@@ -337,7 +352,7 @@ export default function VehicleMasterPage() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-medium text-gray-500 truncate">{card.label}</div>
-                <div className="text-xl font-semibold tracking-tight text-gray-900">{card.value}</div>
+                <div className="text-xl font-semibold tracking-tight text-gray-900">{unavailable ? "—" : card.value}</div>
               </div>
               <div className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg ${card.tone}`}>
                 {card.icon}
@@ -426,11 +441,24 @@ export default function VehicleMasterPage() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {pageRows.length === 0 ? (
+            {unavailable ? (
+              <TableRow>
+                <TableCell colSpan={13} align="center" className="!py-8">
+                  {loading ? (
+                    <CircularProgress size={18} />
+                  ) : (
+                    <>
+                      <Typography className="!text-[12px] !text-red-600">Could not load vehicles: {loadError}</Typography>
+                      <Button size="small" className="!text-[11px]" onClick={retry}>Retry</Button>
+                    </>
+                  )}
+                </TableCell>
+              </TableRow>
+            ) : pageRows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={13} align="center">
                   <Typography className="!text-[12px] !text-gray-500 py-6">
-                    {data.failed ? "Could not read saved vehicle data" : "No vehicles found"}
+                    No vehicles found
                   </Typography>
                 </TableCell>
               </TableRow>
@@ -442,6 +470,14 @@ export default function VehicleMasterPage() {
                     r.model, r.manufacturingYear, r.ownerName, r.mobile, r.insuranceCompany,
                   ].map((value, col) => (
                     <TableCell key={col} className="!text-[11px] !text-gray-700 !whitespace-nowrap">
+                      {/* The picture sits beside the Vehicle Number. */}
+                      {col === 2 && r.vehicleImageUrl && (
+                        <img
+                          src={vehicleImageSrc(r.vehicleImageUrl)}
+                          alt=""
+                          className="mr-1.5 inline-block h-6 w-8 rounded border border-gray-200 object-cover align-middle"
+                        />
+                      )}
                       {value || "—"}
                     </TableCell>
                   ))}
@@ -457,17 +493,17 @@ export default function VehicleMasterPage() {
                   </TableCell>
                   <TableCell align="center" className="!whitespace-nowrap">
                     <Tooltip title="View">
-                      <IconButton size="small" aria-label={`View ${r.vehicleNumber}`} onClick={() => setViewFor(r)} className="!p-0.5 !text-blue-600">
-                        <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />
+                      <IconButton size="small" aria-label={`View ${r.vehicleNumber}`} onClick={() => void openWithDetails(r, "view")} disabled={Boolean(fetching)} className="!p-0.5 !text-blue-600">
+                        {fetching?.id === r.id && fetching.mode === "view" ? <CircularProgress size={14} /> : <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />}
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Edit">
-                      <IconButton size="small" aria-label={`Edit ${r.vehicleNumber}`} onClick={() => openForm(r)} className="!p-0.5 !text-amber-600">
-                        <EditOutlinedIcon sx={{ fontSize: 16 }} />
+                      <IconButton size="small" aria-label={`Edit ${r.vehicleNumber}`} onClick={() => void openWithDetails(r, "edit")} disabled={Boolean(fetching)} className="!p-0.5 !text-amber-600">
+                        {fetching?.id === r.id && fetching.mode === "edit" ? <CircularProgress size={14} /> : <EditOutlinedIcon sx={{ fontSize: 16 }} />}
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Delete">
-                      <IconButton size="small" aria-label={`Delete ${r.vehicleNumber}`} onClick={() => handleDelete(r)} className="!p-0.5 !text-red-600">
+                      <IconButton size="small" aria-label={`Delete ${r.vehicleNumber}`} onClick={notAvailable} className="!p-0.5 !text-red-600">
                         <DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} />
                       </IconButton>
                     </Tooltip>
@@ -510,10 +546,15 @@ export default function VehicleMasterPage() {
         key={form.key}
         open={form.open}
         record={form.record}
+        vehicles={rows}
         masters={masters}
         onClose={() => setForm((prev) => ({ ...prev, open: false }))}
-        onSaved={() => {
-          reload();
+        onSaved={(saved) => {
+          // Shown at once, then replaced by the server's list.
+          setServerRows((prev) =>
+            prev.some((r) => r.id === saved.id) ? prev.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...prev],
+          );
+          loadServer();
           if (!form.record) setPage(1);
           setForm((prev) => ({ ...prev, open: false }));
         }}
@@ -524,7 +565,7 @@ export default function VehicleMasterPage() {
         onClose={() => setViewFor(null)}
         onEdit={(r) => {
           setViewFor(null);
-          openForm(r);
+          void openWithDetails(r, "edit");
         }}
       />
     </Box>

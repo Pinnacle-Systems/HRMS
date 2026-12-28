@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Autocomplete,
   Box,
   Button,
   Dialog,
@@ -8,32 +7,22 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
-  TextField,
   Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
-import CalendarTodayOutlinedIcon from "@mui/icons-material/CalendarTodayOutlined";
-import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import dayjs from "dayjs";
 
 import { useUI } from "../../context/Snackbar";
 import { insuranceService } from "../../services/modules/insurance";
 import {
   EMPTY_INSURANCE_FORM,
-  INSURANCE_ITEMS,
-  INSURANCE_STATUSES,
-  formatInsurancePeriod,
   recordToForm,
   validateInsuranceForm,
   type InsuranceFormErrors,
   type InsuranceFormValues,
-  type InsuranceItem,
-  type InsuranceStatus,
 } from "./insuranceData";
-import { SectionTitle } from "./InsuranceShared";
-import { fieldGridSx } from "./fieldGridSx";
+import { loadConfiguredFields } from "./coverageConfiguration";
+import CoverageRecordFields from "./CoverageRecordFields";
 
 interface Props {
   open: boolean;
@@ -51,6 +40,11 @@ interface Props {
 export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }: Props) {
   const isEdit = Boolean(recordId);
   const { showSnackbar } = useUI();
+  // showSnackbar is a new function after every toast; depending on it would reset the form.
+  const notify = useRef(showSnackbar);
+  useEffect(() => {
+    notify.current = showSnackbar;
+  });
 
   const [form, setForm] = useState<InsuranceFormValues>(EMPTY_INSURANCE_FORM);
   const [errors, setErrors] = useState<InsuranceFormErrors>({});
@@ -88,7 +82,7 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
       } catch (err) {
         if (cancelled) return;
         const e = err as { response?: { data?: { message?: string } }; message?: string };
-        showSnackbar(
+        notify.current(
           e.response?.data?.message || e.message || "Could not load insurance record.",
           "error",
         );
@@ -101,14 +95,11 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
     return () => {
       cancelled = true;
     };
-  }, [open, recordId, showSnackbar]);
+  }, [open, recordId]);
 
-  const setField = <K extends keyof InsuranceFormValues>(
-    key: K,
-    value: InsuranceFormValues[K],
-  ) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-    setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+  const change = (patch: Partial<InsuranceFormValues>, clearedError: string) => {
+    setForm((prev) => ({ ...prev, ...patch }));
+    setErrors((prev) => ({ ...prev, [clearedError]: undefined }));
   };
 
   const handleClear = () => {
@@ -119,7 +110,16 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
   const handleSave = async () => {
     if (saving || loading || notFound) return;
 
-    const found = validateInsuranceForm(form);
+    // The configured fields, then any saved value whose field has since left the configuration.
+    const configured = loadConfiguredFields(form.item, form.coverageCategoryId);
+    const values = {
+      ...form,
+      fields: [
+        ...configured.map((c) => ({ ...c, value: form.fields.find((f) => f.key === c.key)?.value ?? "" })),
+        ...form.fields.filter((f) => !configured.some((c) => c.key === f.key)),
+      ],
+    };
+    const found = validateInsuranceForm(values);
     setErrors(found);
     if (Object.keys(found).length > 0) {
       showSnackbar("Please fill in the highlighted fields", "warning");
@@ -129,10 +129,10 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
     setSaving(true);
     try {
       if (isEdit && recordId) {
-        await insuranceService.update(recordId, form);
+        await insuranceService.update(recordId, values);
         showSnackbar("Insurance record updated successfully", "success");
       } else {
-        await insuranceService.create(form);
+        await insuranceService.create(values);
         showSnackbar("Insurance record saved successfully", "success");
       }
       onSaved();
@@ -146,11 +146,6 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
       setSaving(false);
     }
   };
-
-  const periodPreview =
-    form.startDate || form.endDate
-      ? formatInsurancePeriod(form.startDate, form.endDate)
-      : "";
 
   return (
     <Dialog
@@ -192,131 +187,7 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
             </Typography>
           </div>
         ) : (
-          <>
-            <SectionTitle>Proposer & Policy Details</SectionTitle>
-            <Box sx={fieldGridSx} className="mb-5 mt-3">
-
-               <Autocomplete<InsuranceItem>
-                options={INSURANCE_ITEMS}
-                value={form.item || null}
-                onChange={(_, v) => setField("item", v ?? "")}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    required
-                    label="Item"
-                    placeholder="Select item"
-                    error={Boolean(errors.item)}
-                    helperText={errors.item}
-                  />
-                )}
-              />
-
-              <TextField
-                required
-                fullWidth
-                label="Proposer's (Owner's) Full Name"
-                placeholder="Enter full name of proposer / owner"
-                value={form.proposerName}
-                onChange={(e) => setField("proposerName", e.target.value)}
-                error={Boolean(errors.proposerName)}
-                helperText={errors.proposerName}
-              />             
-
-              <TextField
-                fullWidth
-                label="Policy No"
-                placeholder="Enter policy number"
-                value={form.policyNo}
-                onChange={(e) => setField("policyNo", e.target.value)}
-              />
-
-              <TextField
-                fullWidth
-                label="Claim No"
-                placeholder="Enter claim number (optional)"
-                value={form.claimNo}
-                onChange={(e) => setField("claimNo", e.target.value)}
-              />
-              
-            </Box>
-
-            <SectionTitle
-              right={
-                periodPreview ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-50 border border-slate-200 px-2 py-0.5 text-[10px] font-medium normal-case tracking-normal text-slate-700">
-                    <CalendarTodayOutlinedIcon sx={{ fontSize: 11 }} />
-                    {periodPreview}
-                  </span>
-                ) : undefined
-              }
-            >
-              Period Of Insurance & Status
-            </SectionTitle>
-
-            <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="en-gb">
-              <Box sx={fieldGridSx} className="mt-3">
-                <DatePicker
-                  label="Start Date"
-                  format="DD-MM-YYYY"
-                  value={form.startDate ? dayjs(form.startDate) : null}
-                  onChange={(value) => {
-                    const formatted =
-                      value && dayjs(value).isValid()
-                        ? dayjs(value).format("YYYY-MM-DD")
-                        : "";
-                    setField("startDate", formatted);
-                  }}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      error: Boolean(errors.startDate),
-                      helperText: errors.startDate,
-                    },
-                    field: { clearable: true },
-                  }}
-                />
-
-                <DatePicker
-                  label="End Date"
-                  format="DD-MM-YYYY"
-                  value={form.endDate ? dayjs(form.endDate) : null}
-                  minDate={form.startDate ? dayjs(form.startDate) : undefined}
-                  onChange={(value) => {
-                    const formatted =
-                      value && dayjs(value).isValid()
-                        ? dayjs(value).format("YYYY-MM-DD")
-                        : "";
-                    setField("endDate", formatted);
-                  }}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      error: Boolean(errors.endDate),
-                      helperText: errors.endDate,
-                    },
-                    field: { clearable: true },
-                  }}
-                />
-
-                <Autocomplete<InsuranceStatus, false, true>
-                  disableClearable
-                  options={INSURANCE_STATUSES}
-                  value={form.status}
-                  onChange={(_, v) => setField("status", v)}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      required
-                      label="Status"
-                      error={Boolean(errors.status)}
-                      helperText={errors.status}
-                    />
-                  )}
-                />
-              </Box>
-            </LocalizationProvider>
-          </>
+          <CoverageRecordFields form={form} errors={errors} onChange={change} />
         )}
       </DialogContent>
 
