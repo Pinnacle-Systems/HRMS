@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 
+import { disableJoyride } from "./joyride";
+
 const AUTH_STORAGE_KEY = "hrms.auth.session";
 
 export type E2ERole =
@@ -429,6 +431,9 @@ export async function seedAuthSession(
 ) {
   // Register routes before navigation.
   await mockAllApis(page, session);
+
+  // The first-run tour overlay would block every click.
+  await disableJoyride(page);
 
   await page.addInitScript(
     ({ key, value }) => {

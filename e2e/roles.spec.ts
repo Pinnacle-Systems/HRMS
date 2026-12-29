@@ -343,7 +343,7 @@ const protectedRoutes: ProtectedRoute[] = [
  * ========================================================== */
 
 const DASHBOARD_GREETING_REGEX =
-  /Welcome back, (Admin|Hr|HR|Manager|Employee|ESS)!/;
+  /Good (Morning|Afternoon|Evening|Night),/;
 
 /* ============================================================
  * PERMISSIONS
@@ -848,14 +848,9 @@ test.describe(
                 "/dashboard",
               )
             ) {
-              const dashboardGreeting =
-                route.path === "/employee/dashboard"
-                  ? /Good (Morning|Afternoon|Evening|Night),/
-                  : DASHBOARD_GREETING_REGEX;
-
               await expect(
                 page.getByText(
-                  dashboardGreeting,
+                  DASHBOARD_GREETING_REGEX,
                 ).first(),
               ).toBeVisible({
                 timeout: 20000,

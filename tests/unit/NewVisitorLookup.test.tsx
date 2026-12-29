@@ -2,9 +2,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import NewVisitorDialog from "../../src/pages/visitors/NewVisitorDialog";
+import NewVisitorDialog from "../../src/pages/visitor-management/NewVisitorDialog";
 import { UIProvider } from "../../src/context/Snackbar";
-import type { VisitorRecord } from "../../src/pages/visitors/visitorData";
+import type { VisitorRecord } from "../../src/pages/visitor-management/visitorData";
 
 const lookupByMobile = vi.fn();
 vi.mock("../../src/services/modules/visitors", () => ({

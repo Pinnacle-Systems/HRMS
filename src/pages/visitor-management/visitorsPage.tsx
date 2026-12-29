@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, Menu, MenuItem, Table, TableBody, TableCell, TableContainer,
+  IconButton, Menu, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Tooltip, Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -418,7 +418,7 @@ export default function VisitorsPage() {
       <Paper variant="outlined" className="!rounded-md mb-1.5 px-2 py-1.5 !bg-white">
         <div className="flex items-center justify-between gap-2">
           <Stack direction="row" spacing={0.5}>
-            <MiniStat label="Total" value={String(stats.total)} />
+            {/* <MiniStat label="Total" value={String(stats.total)} />
             <MiniStat label="Inside" value={String(stats.inside)} tone="green" />
             {insideOnly && (
               <Button
@@ -432,7 +432,7 @@ export default function VisitorsPage() {
               >
                 Showing visitors inside · Show all
               </Button>
-            )}
+            )} */}
           </Stack>
           {can("visitor-management", "NEW") && (
             <Button
@@ -446,7 +446,7 @@ export default function VisitorsPage() {
             </Button>
           )}
         </div>
-      </div>
+      </Paper>
 
       {/* Active Filters Display */}
       {activeFilters && activeFilters.rules.length > 0 && (
