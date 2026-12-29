@@ -3,10 +3,12 @@ import { Autocomplete, Box, Button, Checkbox, FormControlLabel, TextField } from
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
+import type { SxProps, Theme } from "@mui/material/styles";
 
+import AttachmentField from "./AttachmentField";
 import { loadConfiguredFields, type ConfiguredField } from "./coverageConfiguration";
-import { fieldGridSx } from "./fieldGridSx";
-import { INSURANCE_STATUSES, type InsuranceFormErrors, type InsuranceFormValues } from "./insuranceData";
+import { fieldGridSx, MULTILINE_SX } from "./fieldGridSx";
+import { AMOUNT_INPUT, INSURANCE_STATUSES, RENEWAL_FREQUENCIES, type InsuranceFormErrors, type InsuranceFormValues } from "./insuranceData";
 import { useCoverageOptions } from "./useCoverageOptions";
 import { listVehicles } from "./vehicle-master/vehicleApi";
 import { loadVehicles, type VehicleRecord } from "./vehicle-master/vehicleData";
@@ -20,17 +22,46 @@ function readVehicles() {
   }
 }
 
+/** The Vehicle Master field styling, in one column on phones, two on tablets and three from 900px. */
+const coverageGridSx = {
+  ...(fieldGridSx as object),
+  gridTemplateColumns: {
+    xs: "minmax(0, 1fr)",
+    sm: "repeat(2, minmax(0, 1fr))",
+    md: "repeat(3, minmax(0, 1fr))",
+  },
+  columnGap: "10px",
+  rowGap: "12px",
+  "& .MuiInputBase-multiline": MULTILINE_SX,
+};
+
+/**
+ * Remarks takes whatever is left of its row, so there is no hole however many configured fields
+ * come before it. The position is read by CSS: two columns from "sm", three from "md".
+ */
+const fillRowSx: SxProps<Theme> = (theme) => ({
+  [theme.breakpoints.between("sm", "md")]: {
+    "&:nth-child(odd)": { gridColumn: "span 2" },
+  },
+  [theme.breakpoints.up("md")]: {
+    "&:nth-child(3n+1)": { gridColumn: "span 3" },
+    "&:nth-child(3n+2)": { gridColumn: "span 2" },
+  },
+});
+
 interface Props {
   form: InsuranceFormValues;
   errors: InsuranceFormErrors;
   onChange: (patch: Partial<InsuranceFormValues>, clearedError: string) => void;
+  recordId?: string;
 }
 
 /**
- * Coverage, Coverage Category, Vehicle, the fields configured for the first two, and Status.
+ * Coverage, Coverage Category, Vehicle, the policy details, the coverage period and reminder, the
+ * fields configured for the coverage and category, and Status.
  * Mounted with the popup, so the masters are read afresh on every opening.
  */
-export default function CoverageRecordFields({ form, errors, onChange }: Props) {
+export default function CoverageRecordFields({ form, errors, onChange, recordId }: Props) {
   const { loading, error, retry, coverageNames, categoriesFor, categoryName } = useCoverageOptions();
 
   // A saved choice that has left the master stays visible.
@@ -67,6 +98,57 @@ export default function CoverageRecordFields({ form, errors, onChange }: Props) 
   const valueOf = (key: string) => form.fields.find((f) => f.key === key)?.value ?? "";
   const setValue = ({ key, label, type }: ConfiguredField, value: string) =>
     onChange({ fields: [...form.fields.filter((f) => f.key !== key), { key, label, type, value }] }, key);
+
+  const renderText = (
+    key: "insuranceCompany" | "policyNo" | "previousInsurer" | "previousPolicyNumber",
+    label: string,
+  ) => (
+    <TextField
+      fullWidth
+      label={label}
+      value={form[key]}
+      onChange={(e) => onChange({ [key]: e.target.value }, key)}
+    />
+  );
+
+  const renderAmount = (key: "idv" | "premium", label: string) => (
+    <TextField
+      fullWidth
+      label={label}
+      value={form[key]}
+      onChange={(e) => {
+        if (AMOUNT_INPUT.test(e.target.value)) onChange({ [key]: e.target.value }, key);
+      }}
+      error={Boolean(errors[key])}
+      helperText={errors[key]}
+      slotProps={{ htmlInput: { inputMode: "decimal" } }}
+    />
+  );
+
+  const renderDate = (key: "docDate" | "startDate" | "endDate", label: string, calculated = false) => (
+    <DatePicker
+      label={label}
+      format="DD-MM-YYYY"
+      value={form[key] ? dayjs(form[key]) : null}
+      readOnly={calculated}
+      disableOpenPicker={calculated}
+      onChange={(v) =>
+        onChange(
+          { [key]: !v ? "" : dayjs(v).isValid() ? dayjs(v).format("YYYY-MM-DD") : "invalid" },
+          key,
+        )
+      }
+      slotProps={{
+        textField: {
+          fullWidth: true,
+          required: true,
+          error: Boolean(errors[key]) || undefined,
+          helperText: errors[key],
+        },
+        field: { clearable: !calculated },
+      }}
+    />
+  );
 
   const renderField = (field: ConfiguredField) => {
     const { key, label, type } = field;
@@ -136,7 +218,16 @@ export default function CoverageRecordFields({ form, errors, onChange }: Props) 
           </Button>
         </div>
       )}
-      <Box sx={fieldGridSx}>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+      <div className="min-w-0 flex-1">
+      <Box sx={coverageGridSx}>
+        <TextField
+          fullWidth
+          label="Doc ID"
+          value={form.docId}
+          disabled
+        />
+        {renderDate("docDate", "Doc Date")}
         <Autocomplete
           loading={loading}
           options={coverageOptions}
@@ -211,22 +302,72 @@ export default function CoverageRecordFields({ form, errors, onChange }: Props) 
           )}
         />
 
-        {configured.map(renderField)}
+        {renderText("insuranceCompany", "Company")}
+        {renderText("policyNo", "Policy Number")}
+        {renderAmount("idv", "Declared Value (IDV)")}
+        {renderAmount("premium", "Premium Amount")}
+        {renderText("previousInsurer", "Previous Insurance Company")}
+        {renderText("previousPolicyNumber", "Previous Policy Number")}
 
         <Autocomplete
-          disableClearable
-          options={INSURANCE_STATUSES}
-          value={form.status}
-          onChange={(_, v) => onChange({ status: v }, "status")}
+          options={RENEWAL_FREQUENCIES}
+          value={form.renewalFrequency || null}
+          onChange={(_, v) => onChange({ renewalFrequency: v ?? "" }, "renewalFrequency")}
           renderInput={(params) => (
             <TextField
               {...params}
               required
-              label="Status"
-              error={Boolean(errors.status)}
-              helperText={errors.status}
+              label="Renewal Frequency"
+              error={Boolean(errors.renewalFrequency)}
+              helperText={errors.renewalFrequency}
             />
           )}
+        />
+        <TextField
+          fullWidth
+          required
+          label="Enter Value"
+          value={form.renewalValue}
+          onChange={(e) => {
+            // Digits only, so signs, decimals and letters are never entered.
+            if (/^\d{0,4}$/.test(e.target.value)) {
+              onChange({ renewalValue: e.target.value }, "renewalValue");
+            }
+          }}
+          error={Boolean(errors.renewalValue)}
+          helperText={errors.renewalValue}
+          slotProps={{ htmlInput: { inputMode: "numeric" } }}
+        />
+
+        {renderDate("startDate", "Start Date")}
+        {renderDate("endDate", "Expire Date", true)}
+        <TextField
+          fullWidth
+          label="Reminder Start Days"
+          placeholder="Days before expiry"
+          value={form.reminderStartDays}
+          onChange={(e) => {
+            // Digits only, so signs, decimals and letters are never entered.
+            if (/^\d{0,4}$/.test(e.target.value)) {
+              onChange({ reminderStartDays: e.target.value }, "reminderStartDays");
+            }
+          }}
+          error={Boolean(errors.reminderStartDays)}
+          helperText={errors.reminderStartDays}
+          slotProps={{ htmlInput: { inputMode: "numeric" } }}
+        />
+
+        {configured.map(renderField)}
+
+        <TextField
+          fullWidth
+          sx={fillRowSx}
+          multiline
+          maxRows={2}
+          label="Remarks"
+          value={form.remarks}
+          onChange={(e) => onChange({ remarks: e.target.value }, "remarks")}
+          slotProps={{ htmlInput: { maxLength: 1000 } }}
         />
       </Box>
       {form.coverageCategoryId && configured.length === 0 && (
@@ -234,6 +375,33 @@ export default function CoverageRecordFields({ form, errors, onChange }: Props) 
           No fields are configured for this selection. Add them in Coverage Page Config.
         </div>
       )}
+      </div>
+      <div className="min-w-0 lg:w-[240px] lg:shrink-0">
+        <AttachmentField
+        recordId={recordId}
+        value={form.attachment}
+        onChange={(attachment) => onChange({ attachment }, "attachment")}
+      />
+        {/* Status sits under the attachment card, styled like the other fields. */}
+        <Box sx={{ ...coverageGridSx, gridTemplateColumns: "minmax(0, 1fr)" }} className="mt-3">
+          <Autocomplete
+            disableClearable
+            options={INSURANCE_STATUSES}
+            value={form.status}
+            onChange={(_, v) => onChange({ status: v }, "status")}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                required
+                label="Status"
+                error={Boolean(errors.status)}
+                helperText={errors.status}
+              />
+            )}
+          />
+        </Box>
+      </div>
+      </div>
     </LocalizationProvider>
   );
 }

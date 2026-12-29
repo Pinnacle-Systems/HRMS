@@ -11,9 +11,9 @@ import dayjs from "dayjs";
 
 import { useUI } from "../../../context/Snackbar";
 import { SectionTitle } from "../InsuranceShared";
-import { fieldGridSx } from "../fieldGridSx";
+import { fieldGridSx, MULTILINE_SX, VERTICAL_GAP } from "../fieldGridSx";
 import {
-  BASIC_SECTION, INSURANCE_SECTION, OWNER_SECTION, REGISTRATION_SECTION,
+  BASIC_SECTION, NUMERIC_INPUT, OWNER_SECTION, REGISTRATION_SECTION, TECHNICAL_SECTION,
   emptyVehicleForm, loadVehicles, nextVehicleId, recordToForm, validateVehicle,
   type VehicleField, type VehicleFormErrors, type VehicleFormValues, type VehicleRecord,
   type VehicleSection,
@@ -39,9 +39,6 @@ interface Props {
   onSaved: (saved: VehicleRecord) => void;
 }
 
-/** Grows with the screen height so the tall popup is filled; 12px on short screens. */
-const VERTICAL_GAP = "clamp(12px, calc(10vh - 48px), 24px)";
-
 /** Several fields per row inside each half, so the desktop form fits without scrolling. */
 const sectionGridSx = {
   ...fieldGridSx,
@@ -52,7 +49,7 @@ const sectionGridSx = {
   },
   columnGap: "10px",
   rowGap: VERTICAL_GAP,
-  "& .MuiInputBase-multiline": { minHeight: 38, paddingTop: "8px", paddingBottom: "8px" },
+  "& .MuiInputBase-multiline": MULTILINE_SX,
 };
 
 /** Shown together on one row of their own. */
@@ -305,9 +302,10 @@ export default function VehicleFormDialog({ open, record, vehicles, masters, onC
         maxRows={type === "multiline" ? 2 : undefined}
         sx={type === "multiline" ? { gridColumn: { md: "span 2" } } : undefined}
         // Digits are cleaned here, not with maxLength, which would cut a pasted "98765 43210" short.
-        onChange={(e) =>
-          setField(key, DIGITS[key] ? e.target.value.replace(/\D/g, "").slice(0, DIGITS[key]) : e.target.value)
-        }
+        onChange={(e) => {
+          if (NUMERIC_INPUT[key]?.test(e.target.value) === false) return;
+          setField(key, DIGITS[key] ? e.target.value.replace(/\D/g, "").slice(0, DIGITS[key]) : e.target.value);
+        }}
         slotProps={{
           htmlInput: {
             inputMode: DIGITS[key] ? "numeric" : type === "number" ? "decimal" : undefined,
@@ -365,8 +363,9 @@ export default function VehicleFormDialog({ open, record, vehicles, masters, onC
 
       <DialogContent className="!px-3 !py-3">
         <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="en-gb">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4" style={{ rowGap: VERTICAL_GAP }}>
-            <div className="flex flex-col gap-4 min-w-0" style={{ gap: VERTICAL_GAP }}>
+          {/* The lower two sections share a grid row, so their headings and dividers stay level. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 items-start" style={{ rowGap: VERTICAL_GAP }}>
+            <div className="min-w-0 sm:col-start-1 sm:row-start-1">
               {renderSection(
                 BASIC_SECTION,
                 <>
@@ -385,13 +384,10 @@ export default function VehicleFormDialog({ open, record, vehicles, masters, onC
                   <TextField label="Vehicle ID (Auto Generated)" value={previewId} disabled />
                 </>,
               )}
-              {renderSection(OWNER_SECTION)}
             </div>
-            <div className="flex flex-col gap-4 min-w-0" style={{ gap: VERTICAL_GAP }}>
-              {renderSection(REGISTRATION_SECTION)}
-              {/* Sits at the bottom, level with Owner Details. */}
-              <div className="mt-auto">{renderSection(INSURANCE_SECTION)}</div>
-            </div>
+            <div className="min-w-0 sm:col-start-1 sm:row-start-2">{renderSection(OWNER_SECTION)}</div>
+            <div className="min-w-0 sm:col-start-2 sm:row-start-1">{renderSection(REGISTRATION_SECTION)}</div>
+            <div className="min-w-0 sm:col-start-2 sm:row-start-2">{renderSection(TECHNICAL_SECTION)}</div>
           </div>
         </LocalizationProvider>
       </DialogContent>

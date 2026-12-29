@@ -1,15 +1,18 @@
+import { IconButton, Tooltip } from "@mui/material";
+import { Delete } from "@mui/icons-material";
+
 import { cellClass, inputClass, selectClass } from "./coverageConfigStyles";
 
-/** `value` is what is saved; "Select" is what earlier configurations call a dropdown. */
+/** `value` is what is saved. */
 const INPUT_TYPES = [
   { value: "Text", label: "Text" },
   { value: "Number", label: "Number" },
   { value: "Date", label: "Date" },
   { value: "Email", label: "Email" },
-  { value: "Select", label: "Dropdown" },
-  { value: "File", label: "File" },
-  { value: "Checkbox", label: "Checkbox" },
 ];
+
+/** No longer offered, but still named on fields saved with them. "Select" is a dropdown. */
+const REMOVED_TYPES: Record<string, string> = { Select: "Dropdown", File: "File", Checkbox: "Checkbox" };
 
 export interface Field {
   id: number;
@@ -56,20 +59,28 @@ export default function CoverageFieldCells({ field, rowName, onChange, onDelete 
           onChange={(e) => onChange({ inputType: e.target.value })}
         >
           <option value="" disabled>Select type</option>
+          {REMOVED_TYPES[field.inputType] && (
+            <option value={field.inputType} hidden>{REMOVED_TYPES[field.inputType]}</option>
+          )}
           {INPUT_TYPES.map((type) => (
             <option key={type.value} value={type.value}>{type.label}</option>
           ))}
         </select>
       </td>
       <td className={cellClass}>
-        <button
-          type="button"
-          aria-label={`Delete ${rowName}`}
-          className="ml-1 h-8 w-8 text-[14px] text-[#c62828] rounded hover:bg-red-50 [.dark_&]:hover:bg-[var(--head)]"
-          onClick={onDelete}
-        >
-          ✕
-        </button>
+        {/* Same delete icon as the Leave Delegation table. */}
+        <Tooltip title="Delete">
+          <IconButton
+            size="small"
+            color="error"
+            aria-label={`Delete ${rowName}`}
+            onClick={onDelete}
+            className="!ml-1 !p-0.5"
+            sx={{ "& svg": { fontSize: 15 } }}
+          >
+            <Delete className="!w-3.5" />
+          </IconButton>
+        </Tooltip>
       </td>
     </>
   );

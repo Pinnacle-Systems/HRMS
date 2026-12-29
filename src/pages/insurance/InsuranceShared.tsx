@@ -4,6 +4,7 @@ import PrecisionManufacturingOutlinedIcon from "@mui/icons-material/PrecisionMan
 import ApartmentOutlinedIcon from "@mui/icons-material/ApartmentOutlined";
 import {
   INSURANCE_STATUS_STYLES,
+  type ExpiryReminder,
   type InsuranceStatus,
 } from "./insuranceData";
 
@@ -19,6 +20,25 @@ export function StatusChip({ status }: { status: InsuranceStatus }) {
     >
       <span className="w-1.5 h-1.5 rounded-full" style={{ background: style.fg }} />
       {status}
+    </span>
+  );
+}
+
+const REMINDER_STYLES: Record<ExpiryReminder["tone"], { bg: string; fg: string }> = {
+  soon: { bg: "#dcfce7", fg: "#166534" },
+  today: { bg: "#ffedd5", fg: "#9a3412" },
+  expired: { bg: "#fee2e2", fg: "#b91c1c" },
+};
+
+export function ReminderBadge({ reminder }: { reminder: ExpiryReminder }) {
+  const style = REMINDER_STYLES[reminder.tone];
+  return (
+    <span
+      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold"
+      style={{ background: style.bg, color: style.fg }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: style.fg }} />
+      {reminder.text}
     </span>
   );
 }
@@ -52,7 +72,7 @@ export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 /** Small icon label for a coverage; names other than Vehicle and Machine get the building icon. */
-export function ItemLabel({ item }: { item: string }) {
+export function ItemLabel({ item, detail }: { item: string; detail?: string }) {
   const icon =
     item === "Vehicle" ? (
       <DirectionsCarFilledOutlinedIcon sx={{ fontSize: 13 }} className="text-gray-500" />
@@ -65,7 +85,7 @@ export function ItemLabel({ item }: { item: string }) {
   return (
     <span className="inline-flex items-center gap-1 text-[11px] text-gray-700 whitespace-nowrap">
       {icon}
-      <span>{item}</span>
+      <span>{detail ? `${item} (${detail})` : item}</span>
     </span>
   );
 }

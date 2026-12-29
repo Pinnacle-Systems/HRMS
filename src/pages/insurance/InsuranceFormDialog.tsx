@@ -16,6 +16,7 @@ import { useUI } from "../../context/Snackbar";
 import { insuranceService } from "../../services/modules/insurance";
 import {
   EMPTY_INSURANCE_FORM,
+  expiryDate,
   recordToForm,
   validateInsuranceForm,
   type InsuranceFormErrors,
@@ -63,7 +64,13 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
       setForm(EMPTY_INSURANCE_FORM);
       setLoading(false);
       setNotFound(false);
-      return;
+      let closed = false;
+      void insuranceService.previewDocId().then((docId) => {
+        if (!closed) setForm((prev) => ({ ...prev, docId }));
+      });
+      return () => {
+        closed = true;
+      };
     }
 
     let cancelled = false;
@@ -98,12 +105,25 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
   }, [open, recordId]);
 
   const change = (patch: Partial<InsuranceFormValues>, clearedError: string) => {
-    setForm((prev) => ({ ...prev, ...patch }));
-    setErrors((prev) => ({ ...prev, [clearedError]: undefined }));
+    // Expire Date follows these three; a saved one is kept until one of them is changed.
+    const recalculate = ["startDate", "renewalFrequency", "renewalValue"].includes(clearedError);
+    setForm((prev) => {
+      const next = { ...prev, ...patch };
+      if (recalculate) {
+        next.endDate = expiryDate(next.startDate, next.renewalFrequency, next.renewalValue);
+      }
+      return next;
+    });
+    setErrors((prev) => ({
+      ...prev,
+      [clearedError]: undefined,
+      ...(recalculate && { endDate: undefined }),
+    }));
   };
 
   const handleClear = () => {
-    setForm(EMPTY_INSURANCE_FORM);
+    // The Document ID is not the user's to clear.
+    setForm((prev) => ({ ...EMPTY_INSURANCE_FORM, docId: prev.docId }));
     setErrors({});
   };
 
@@ -132,8 +152,8 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
         await insuranceService.update(recordId, values);
         showSnackbar("Insurance record updated successfully", "success");
       } else {
-        await insuranceService.create(values);
-        showSnackbar("Insurance record saved successfully", "success");
+        const { docId } = await insuranceService.create(values);
+        showSnackbar(`Insurance record ${docId ?? ""} saved successfully`, "success");
       }
       onSaved();
     } catch (err) {
@@ -151,13 +171,14 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
     <Dialog
       open={open}
       onClose={onClose}
-      maxWidth="md"
+      maxWidth="lg"
       fullWidth
       scroll="paper"
       sx={{
         "& .MuiDialog-paper": {
           m: { xs: 1, sm: 2 },
           width: "calc(100% - 16px)",
+          maxWidth: { lg: 1060 },
           maxHeight: "calc(100% - 16px)",
         },
       }}
@@ -165,7 +186,7 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
       <DialogTitle className="!py-2 !px-3 !border-b border-gray-200">
         <Box className="flex items-center justify-between">
           <span className="text-[12px] text-gray-800">
-            {isEdit ? "Edit Coverage" : "Add Coverage"}
+            {isEdit ? "Edit Document" : "Add Document"}
           </span>
           <IconButton size="small" aria-label="close" onClick={onClose}>
             <CloseIcon fontSize="small" className="text-gray-800 !w-4" />
@@ -187,7 +208,7 @@ export default function InsuranceFormDialog({ open, recordId, onClose, onSaved }
             </Typography>
           </div>
         ) : (
-          <CoverageRecordFields form={form} errors={errors} onChange={change} />
+          <CoverageRecordFields form={form} errors={errors} onChange={change} recordId={recordId} />
         )}
       </DialogContent>
 

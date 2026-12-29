@@ -13,6 +13,7 @@ const PAYLOAD_KEYS = [
   "address", "city", "state", "pincode", "insuranceCompany", "policyNumber", "insuranceTypeId",
   "insuranceType", "policyStartDate", "policyExpiryDate", "idv", "premium", "previousInsurer",
   "previousPolicyNumber",
+  "engineCapacity", "seatingCapacity", "vehicleWeight", "grossVehicleWeight", "numberOfWheels",
   // Ids from the location masters. `city` and `state` above carry the same ids, see below.
   "countryId", "stateId", "cityId",
   "country",
