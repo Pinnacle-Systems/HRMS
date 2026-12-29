@@ -174,7 +174,7 @@ export default function CoveragePageConfigPage() {
             <ChevronLeftIcon sx={{ fontSize: 20 }} />
           </IconButton>
           <div>
-            <h1 className="text-[19px] leading-6 font-bold text-[var(--text-primary)]">Coverage Page Config</h1>
+            <h1 className="text-[13px] leading-6 font-bold text-[var(--text-primary)]">Document Page Config</h1>
             <p className="text-[11.5px] text-gray-500">Define custom fields for each coverage.</p>
           </div>
         </div>
@@ -198,7 +198,7 @@ export default function CoveragePageConfigPage() {
           <h2 className="text-[12.5px] font-bold text-[var(--text-primary)]">Coverage Fields</h2>
           <button
             type="button"
-            className="h-[26px] px-3 rounded bg-[#1d63d8] text-[11px] font-medium text-white hover:bg-[#1750b0]"
+            className="h-[26px] px-3 rounded bg-green-700 text-[11px] font-medium text-white hover:bg-green-800"
             onClick={addGroup}
           >
             + Add Coverage Group

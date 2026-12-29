@@ -5,7 +5,7 @@ const get = vi.fn();
 vi.mock("../../src/services/api/api.config", () => ({ apiService: { post: (...a: unknown[]) => post(...a), get: (...a: unknown[]) => get(...a) } }));
 
 import { fromApiVisitor, lookupMobile, toCreateVisitorPayload, toIstLocalDateTime, visitorService } from "../../src/services/modules/visitors";
-import type { VisitorRecord } from "../../src/pages/visitors/visitorData";
+import type { VisitorRecord } from "../../src/pages/visitor-management/visitorData";
 
 const record: VisitorRecord = {
   id: "uuid-1", visitorId: "VIS-20261223-1004", mobile: "9865326598", name: "Ronaldo", company: "Pinnacle",
@@ -93,7 +93,7 @@ describe("visitor service", () => {
     expect(rows.map((r) => [r.employeeName, r.department])).toEqual([
       ["John D", "Sales"], ["Kumar", "IT"], ["John D", "Sales"], ["", ""], ["", ""], ["From API", "HR"],
     ]);
-    // one lookup per distinct employee that needed it (john once, kumar, gone) — not per row
+    // one lookup per distinct employee that needed it (john once, kumar, gone) ï¿½ not per row
     const lookups = get.mock.calls.map((c) => c[0] as string).filter((u) => u !== "/visitors");
     expect(lookups).toHaveLength(3);
     get.mockReset();

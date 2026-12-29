@@ -23,7 +23,8 @@ export type VehicleFieldKey =
   | "ownerType" | "ownerName" | "mobile" | "email" | "address" | "country" | "city" | "state" | "pincode"
   | "chassisNumber" | "engineNumber"
   | "insuranceCompany" | "policyNumber" | "insuranceType" | "policyStartDate" | "policyExpiryDate"
-  | "idv" | "premium" | "previousInsurer" | "previousPolicyNumber";
+  | "idv" | "premium" | "previousInsurer" | "previousPolicyNumber"
+  | "engineCapacity" | "seatingCapacity" | "vehicleWeight" | "grossVehicleWeight" | "numberOfWheels";
 
 /** Master-backed fields keep the name for display; the `...Id` fields reference their masters. */
 export type VehicleFormValues = Record<VehicleFieldKey, string> & {
@@ -107,25 +108,41 @@ export const OWNER_SECTION: VehicleSection = {
   ],
 };
 
-export const INSURANCE_SECTION: VehicleSection = {
-  title: "Insurance Details",
+export const TECHNICAL_SECTION: VehicleSection = {
+  title: "Technical Details",
   fields: [
-    text("insuranceCompany", "Insurance Company"),
-    text("policyNumber", "Insurance Policy Number"),
-    select("insuranceType", "Insurance Type", []),
-    date("policyStartDate", "Policy Start Date"),
-    date("policyExpiryDate", "Policy Expiry Date"),
-    number("idv", "IDV (Insured Declared Value)"),
-    number("premium", "Premium Amount"),
-    text("previousInsurer", "Previous Insurance Company"),
-    text("previousPolicyNumber", "Previous Policy Number"),
+    number("engineCapacity", "Engine Capacity (CC)"),
+    number("seatingCapacity", "Seating Capacity"),
+    number("vehicleWeight", "Vehicle Weight"),
+    number("grossVehicleWeight", "Gross Vehicle Weight"),
+    number("numberOfWheels", "Number of Wheels"),
+    // text("insuranceCompany", "Insurance Company"),
+    // text("policyNumber", "Insurance Policy Number"),
+    // select("insuranceType", "Insurance Type", []),
+    // // date("policyStartDate", "Policy Start Date"),
+    // // date("policyExpiryDate", "Policy Expiry Date"),
+    // number("idv", "IDV (Insured Declared Value)"),
+    // number("premium", "Premium Amount"),
+    // text("previousInsurer", "Previous Insurance Company"),
+    // text("previousPolicyNumber", "Previous Policy Number"),
   ],
 };
 
 export const ALL_SECTIONS = [
-  BASIC_SECTION, REGISTRATION_SECTION, OWNER_SECTION, INSURANCE_SECTION,
+  BASIC_SECTION, REGISTRATION_SECTION, OWNER_SECTION, TECHNICAL_SECTION,
 ];
 const ALL_FIELDS = ALL_SECTIONS.flatMap((section) => section.fields);
+
+const DECIMAL = /^\d*\.?\d*$/;
+const WHOLE = /^\d*$/;
+/** What may be typed into the technical fields: counts are whole, measures may have decimals. */
+export const NUMERIC_INPUT: Partial<Record<VehicleFieldKey, RegExp>> = {
+  engineCapacity: DECIMAL,
+  seatingCapacity: WHOLE,
+  vehicleWeight: DECIMAL,
+  grossVehicleWeight: DECIMAL,
+  numberOfWheels: WHOLE,
+};
 
 export const emptyVehicleForm = (): VehicleFormValues => ({
   ...(Object.fromEntries(ALL_FIELDS.map((f) => [f.key, ""])) as VehicleFormValues),
@@ -178,7 +195,8 @@ export function validateVehicle(
   editingId?: string,
 ): VehicleFormErrors {
   const errors: VehicleFormErrors = {};
-  const value = (key: VehicleFieldKey) => form[key].trim();
+  // A field taken off the form, such as a commented-out one, has no value at all.
+  const value = (key: VehicleFieldKey) => (form[key] ?? "").trim();
 
   ALL_FIELDS.forEach((f) => {
     if (f.required && !value(f.key)) errors[f.key] = `${f.label} is required`;
@@ -207,6 +225,12 @@ export function validateVehicle(
   }
   (["idv", "premium"] as const).forEach((key) => {
     if (value(key) && !(Number(value(key)) >= 0)) errors[key] = "Enter a valid amount";
+  });
+  // Also covers values that were not typed here, such as ones read from the server.
+  ALL_FIELDS.forEach(({ key }) => {
+    const pattern = NUMERIC_INPUT[key];
+    if (!pattern || !value(key) || (pattern.test(value(key)) && Number(value(key)) >= 0)) return;
+    errors[key] = pattern === WHOLE ? "Enter a whole number" : "Enter a valid number";
   });
   ALL_FIELDS.filter((f) => f.type === "date").forEach((f) => {
     if (value(f.key) && !dayjs(value(f.key)).isValid()) errors[f.key] = "Enter a valid date";

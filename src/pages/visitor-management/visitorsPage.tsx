@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, Menu, MenuItem,  Table, TableBody, TableCell, TableContainer,
+  IconButton, Menu, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Tooltip, Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -413,18 +413,40 @@ export default function VisitorsPage() {
             Register visitors at the gate, issue access passes and track who is inside.
           </div>
         </div>
-        {can("visitor-management", "NEW") && (
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<AddIcon fontSize="small" />}
-            onClick={() => setAddOpen(true)}
-            className="!text-[11px] !h-7 !min-w-0 !px-2 !bg-primary !whitespace-nowrap shrink-0"
-          >
-            New Visitor
-          </Button>
-        )}
       </div>
+
+      <Paper variant="outlined" className="!rounded-md mb-1.5 px-2 py-1.5 !bg-white">
+        <div className="flex items-center justify-between gap-2">
+          <Stack direction="row" spacing={0.5}>
+            {/* <MiniStat label="Total" value={String(stats.total)} />
+            <MiniStat label="Inside" value={String(stats.inside)} tone="green" />
+            {insideOnly && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => {
+                  setInsideOnly(false);
+                  setPage(1);
+                }}
+                className="!text-[10px] !h-[22px] !min-w-0 !px-1.5 !text-gray-800 !border-gray-200"
+              >
+                Showing visitors inside · Show all
+              </Button>
+            )} */}
+          </Stack>
+          {can("visitor-management", "NEW") && (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon fontSize="small" />}
+              onClick={() => setAddOpen(true)}
+              className="!text-[11px] !h-7 !min-w-0 !px-2 !bg-primary"
+            >
+              New Visitor
+            </Button>
+          )}
+        </div>
+      </Paper>
 
       {/* Active Filters Display */}
       {activeFilters && activeFilters.rules.length > 0 && (
