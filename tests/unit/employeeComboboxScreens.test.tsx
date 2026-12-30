@@ -1,10 +1,15 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import BranchSettings from "../../src/pages/settings/general/BranchSettings";
 import DepartmentSettings from "../../src/pages/settings/employee/DepSettings";
 import { branchService } from "../../src/services/modules/branch";
 import { departmentService } from "../../src/services/modules/department";
+
+vi.mock("../../src/services/modules/subscriptionBilling", () => ({
+  subscriptionBillingService: { getEntitlements: vi.fn().mockResolvedValue({}) },
+}));
 
 vi.mock("@mui/material", () => {
   const Element =
@@ -66,6 +71,7 @@ vi.mock("@mui/material", () => {
   return {
     Alert: Element("div"),
     Autocomplete: Element("div"),
+    Collapse: Element("div"),
     Box: Element("div"),
     Button,
     Card: Element("div"),
@@ -201,7 +207,7 @@ describe("employee async combobox screen migrations", () => {
 
   it("saves the selected branch head employee id", async () => {
     const user = userEvent.setup();
-    render(<BranchSettings />);
+    render(<BranchSettings />, { wrapper: MemoryRouter });
 
     await user.click(screen.getByRole("button", { name: "Add New Branch" }));
     await user.type(screen.getByLabelText("Branch Name"), "North Branch");

@@ -49,6 +49,9 @@ export const RESOURCE_SCREENS: Record<string, Screen[]> = {
   "visitor-management": [{ path: "/visitor-management" }],
 };
 
+/** Opened from the header's Modules button, so not repeated in the menu. */
+const HEADER_MODULE_CODES = ["visitor-management", "support-tickets"];
+
 /** Admins keep the full static menu; everyone else is driven by `access`. */
 export function isAccessDriven(access?: UserAccess): access is UserAccess {
   return Boolean(access && !access.admin && Array.isArray(access.menu));
@@ -94,7 +97,9 @@ export function buildAccessModules(
     .map(({ module, items }) => ({
       module,
       items: items.flatMap((item) =>
-        (RESOURCE_SCREENS[item.code] ?? [])
+        (HEADER_MODULE_CODES.includes(item.code)
+          ? []
+          : RESOURCE_SCREENS[item.code] ?? [])
           // Alias routes of the same screen are listed once
           .filter((screen, index) => index === 0 || screen.label)
           .filter((screen) => allows(access, item.code, screen.action))

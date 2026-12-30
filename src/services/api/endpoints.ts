@@ -92,6 +92,8 @@ export const API_ENDPOINTS = {
     PAYMENT_STATUS: (id: string | number) => `/billing/payments/${id}/status`,
     DOCUMENTS: "/billing/documents",
     DOCUMENT_PDF: (id: string | number) => `/billing/documents/${id}/pdf`,
+    BRANCH_QUOTE: "/billing/addons/branches/quote",
+    BRANCH_ADDON: "/billing/addons/branches",
   },
 
   BRANCH: {

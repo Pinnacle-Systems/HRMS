@@ -20,46 +20,47 @@ export type SubscriptionStatus = Record<string, unknown> & {
   showBanner?: boolean;
 };
 
+export type VerifyPaymentRequest = {
+  orderId: string;
+  paymentId: string;
+  signature: string;
+};
+
+// Most billing responses are not described in Swagger, so they are returned as
+// `unknown` and read by pages/subscription/billingLogic.ts.
+const idempotent = (key: string) => ({ headers: { "Idempotency-Key": key } });
+
 export const subscriptionBillingService = {
   getStatus: () =>
     apiService.get<SubscriptionStatus>(API_ENDPOINTS.SUBSCRIPTION.STATUS),
 
   getEntitlements: () =>
-    apiService.get<Record<string, unknown>>(
-      API_ENDPOINTS.SUBSCRIPTION.ENTITLEMENTS,
-    ),
+    apiService.get<unknown>(API_ENDPOINTS.SUBSCRIPTION.ENTITLEMENTS),
 
-  getUsage: () =>
-    apiService.get<Record<string, unknown>>(API_ENDPOINTS.SUBSCRIPTION.USAGE),
+  getUsage: () => apiService.get<unknown>(API_ENDPOINTS.SUBSCRIPTION.USAGE),
 
   getBillingProfile: () =>
-    apiService.get<BillingProfile>(API_ENDPOINTS.BILLING.PROFILE),
+    apiService.get<unknown>(API_ENDPOINTS.BILLING.PROFILE),
 
   saveBillingProfile: (profile: BillingProfile) =>
-    apiService.put<BillingProfile>(API_ENDPOINTS.BILLING.PROFILE, profile),
+    apiService.put<unknown>(API_ENDPOINTS.BILLING.PROFILE, profile),
 
-  getDue: () =>
-    apiService.get<Record<string, unknown>>(API_ENDPOINTS.BILLING.DUE),
+  getDue: () => apiService.get<unknown>(API_ENDPOINTS.BILLING.DUE),
 
   createPaymentOrder: (idempotencyKey: string) =>
-    apiService.post<Record<string, unknown>>(
+    apiService.post<unknown>(
       API_ENDPOINTS.BILLING.PAY,
       undefined,
-      { headers: { "Idempotency-Key": idempotencyKey } },
+      idempotent(idempotencyKey),
     ),
 
-  verifyPayment: (payload: Record<string, string>) =>
-    apiService.post<Record<string, unknown>>(
-      API_ENDPOINTS.BILLING.VERIFY_PAYMENT,
-      payload,
-    ),
+  verifyPayment: (payload: VerifyPaymentRequest) =>
+    apiService.post<unknown>(API_ENDPOINTS.BILLING.VERIFY_PAYMENT, payload),
 
   getPaymentStatus: (id: string | number) =>
-    apiService.get<Record<string, unknown>>(
-      API_ENDPOINTS.BILLING.PAYMENT_STATUS(id),
-    ),
+    apiService.get<unknown>(API_ENDPOINTS.BILLING.PAYMENT_STATUS(id)),
 
-  getDocuments: (page = 0, size = 10) =>
+  getDocuments: (page = 0, size = 20) =>
     apiService.get<unknown>(API_ENDPOINTS.BILLING.DOCUMENTS, {
       params: { page, size },
     }),
@@ -68,5 +69,17 @@ export const subscriptionBillingService = {
     apiService.download(
       API_ENDPOINTS.BILLING.DOCUMENT_PDF(id),
       `billing-document-${id}.pdf`,
+    ),
+
+  getBranchQuote: (quantity: number) =>
+    apiService.get<unknown>(API_ENDPOINTS.BILLING.BRANCH_QUOTE, {
+      params: { quantity },
+    }),
+
+  createBranchOrder: (quantity: number, idempotencyKey: string) =>
+    apiService.post<unknown>(
+      API_ENDPOINTS.BILLING.BRANCH_ADDON,
+      { quantity },
+      idempotent(idempotencyKey),
     ),
 };

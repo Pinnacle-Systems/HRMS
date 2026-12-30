@@ -53,6 +53,8 @@ import {
 } from "../../services/modules/permissionRequests";
 import { formatDate } from "../../utils/dateFormatter";
 import { useAccess } from "../../hooks/useAccess";
+import { isEssUser } from "../../auth/essAccess";
+import LeaveTabs from "../leave/components/LeaveTabs";
 
 type PermissionRequest = {
   id: string;
@@ -735,6 +737,8 @@ useEffect(() => {
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <main className="mx-auto w-full">
+        {/* The employee view has no leave dropdown, only tabs */}
+        {isEssUser(user) && <LeaveTabs group="employee" />}
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="font-semibold text-gray-800">

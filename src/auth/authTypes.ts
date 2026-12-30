@@ -257,6 +257,8 @@ export type NavItem = {
   isPayroll?: boolean;
   /** A module group built from the login `access.menu` */
   isModule?: boolean;
+  /** Highlight the entry anywhere under this path, not only under `path` */
+  section?: string;
   children?: {
     text: string;
     // icon: React.ReactNode;

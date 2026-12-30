@@ -1,43 +1,34 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useMemo, useState } from "react";
 import type {
   EstablishmentType,
-  Role,
   StateCode,
 } from "../../services/api/compliance.types";
+import { currentPeriod, type Period } from "./logic";
 
-interface Ctx {
+interface Ctx extends Period {
   state: StateCode;
   setState: (s: StateCode) => void;
   establishmentType: EstablishmentType;
   setEstablishmentType: (t: EstablishmentType) => void;
-  branchId?: string;
-  setBranchId: (id?: string) => void;
-  departmentId?: string;
-  setDepartmentId: (id?: string) => void;
-  year: number;
-  setYear: (y: number) => void;
-  month: number;
-  setMonth: (m: number) => void;
-  role: Role;
+  setPeriod: (p: Period) => void;
+  /** May edit and approve; otherwise the screen is read-only. */
+  canManage: boolean;
 }
 
 const ComplianceCtx = createContext<Ctx | null>(null);
 
 export function ComplianceProvider({
-  role,
+  canManage,
   children,
 }: {
-  role: Role;
+  canManage: boolean;
   children: React.ReactNode;
 }) {
-  const now = new Date();
   const [state, setState] = useState<StateCode>("TN");
   const [establishmentType, setEstablishmentType] =
     useState<EstablishmentType>("FACTORY");
-  const [branchId, setBranchId] = useState<string | undefined>();
-  const [departmentId, setDepartmentId] = useState<string | undefined>();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() - 1);
+  const [{ year, month }, setPeriod] = useState<Period>(() => currentPeriod());
 
   const value = useMemo<Ctx>(
     () => ({
@@ -45,17 +36,12 @@ export function ComplianceProvider({
       setState,
       establishmentType,
       setEstablishmentType,
-      branchId,
-      setBranchId,
-      departmentId,
-      setDepartmentId,
       year,
-      setYear,
       month,
-      setMonth,
-      role,
+      setPeriod,
+      canManage,
     }),
-    [state, establishmentType, branchId, departmentId, year, month, role],
+    [state, establishmentType, year, month, canManage],
   );
 
   return (

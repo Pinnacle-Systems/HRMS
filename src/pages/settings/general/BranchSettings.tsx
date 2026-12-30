@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Button,
   Table,
@@ -41,6 +42,8 @@ import StarIcon from "@mui/icons-material/Star";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
 import { getCurrentRouteLabel } from "../const";
 import { branchService } from "../../../services/modules/branch";
+import { subscriptionBillingService } from "../../../services/modules/subscriptionBilling";
+import { readLimits, readTotal } from "../../subscription/billingLogic";
 import { bankService, type BankStatus } from "../../../services/modules/bank";
 import { useUI } from "../../../context/Snackbar";
 import { GlobalPagination } from "../../../components/GlobalPagination";
@@ -62,6 +65,7 @@ import { normalizeGeofenceMode } from "../../../utils/geofence";
 // import { useAuth } from "../../../auth/authContext";
 
 export default function BranchSettings() {
+  const navigate = useNavigate();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -111,6 +115,36 @@ export default function BranchSettings() {
     contactNumber: "",
   });
   const isDefaultBranch = editingBranch?.branchCode === "HEAD OFFICE";
+
+  // How many branches the plan allows and how many exist (ignoring search and paging).
+  // null means unknown or unlimited; the button then stays enabled and the server decides.
+  const [branchLimit, setBranchLimit] = useState<number | null>(null);
+  const [branchCount, setBranchCount] = useState<number | null>(null);
+  const atBranchLimit =
+    branchLimit !== null && branchCount !== null && branchCount >= branchLimit;
+
+  const loadBranchLimit = async () => {
+    try {
+      const entitlements = await subscriptionBillingService.getEntitlements();
+      const max = readLimits(entitlements).find((l) => l.key === "branches.max")?.limit;
+      setBranchLimit(typeof max === "number" && max >= 0 ? max : null);
+    } catch {
+      setBranchLimit(null);
+    }
+  };
+
+  const loadBranchCount = async () => {
+    try {
+      setBranchCount(readTotal(await branchService.getBranches({ page: 0, size: 100 })));
+    } catch {
+      setBranchCount(null);
+    }
+  };
+
+  useEffect(() => {
+    void loadBranchLimit();
+    void loadBranchCount();
+  }, []);
 
   // Fetch branches with pagination, sorting, and search
   const getBranches = async () => {
@@ -389,6 +423,7 @@ export default function BranchSettings() {
         }
       }
       await getBranches();
+      await loadBranchCount();
       handleCloseDialog();
     } catch (error: any) {
       showSnackbar(error.message, "error");
@@ -410,6 +445,7 @@ export default function BranchSettings() {
           if (res.success) {
             showSnackbar(res.message, "success");
             await getBranches();
+            await loadBranchCount();
           }
         } catch (error: any) {
           showSnackbar(error.message, "error");
@@ -610,8 +646,6 @@ export default function BranchSettings() {
     }
   };
 
-  const branchLicence = 2;
-
   return (
     <>
       <div className="flex justify-between items-center mt-3 mb-3">
@@ -621,20 +655,20 @@ export default function BranchSettings() {
             {getCurrentRouteLabel()}
           </span>
           {
-            branches.length == branchLicence && (
+            atBranchLimit && (
               <span className="text-[12px] text-amber-700 bg-amber-100 px-4 py-1 border border-amber-500 rounded-full ml-2 
               animate-blink hover:[animation:none] hover:cursor-pointer">
-                <strong className="mr-2">Branch Limit Exceeded!</strong>
-                Your license limit has been reached.
+                <strong className="mr-2">Branch Limit Reached!</strong>
+                Your plan allows {branchLimit} {branchLimit === 1 ? "branch" : "branches"}.
                 Please{" "}
                 <button
                   type="button"
                   className="font-semibold underline hover:no-underline"
-                // onClick={handleUpgrade}
+                  onClick={() => navigate("/subscription-billing")}
                 >
-                  upgrade
+                  buy more branches
                 </button>{" "}
-                your plan to add more branches.
+                to add another.
               </span>
             )
           }
@@ -644,7 +678,7 @@ export default function BranchSettings() {
           variant="contained"
           onClick={() => handleOpenDialog()}
           className="!bg-primary"
-          disabled={branches.length == branchLicence ? true : false}
+          disabled={atBranchLimit}
         >
           Add New Branch
         </Button>

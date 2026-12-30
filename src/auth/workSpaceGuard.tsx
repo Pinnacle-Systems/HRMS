@@ -7,6 +7,8 @@ const SETUP_FLOW_PATHS = [
   "/login",
   "/settings/general/company-settings",
   "/settings/general/branch-settings",
+  // An expired subscription must still be payable without a workspace.
+  "/subscription-billing",
 ];
 
 export default function WorkspaceGuard() {

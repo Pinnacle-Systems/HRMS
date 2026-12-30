@@ -49,7 +49,26 @@ const TABS = [
   },
 ];
 
-export default function AttendanceRecords() {
+/** The signed-in employee's own attendance, with no way to pick anyone else. */
+function MyAttendanceRecords() {
+  return (
+    <div className="w-full">
+      <div className="mb-2">
+        <div className="font-semibold text-gray-800">Attendance Records</div>
+        <div className="text-gray-500 text-[12px]">Your own attendance, day by day</div>
+      </div>
+      <div className="border border-gray-300 bg-white">
+        <EmployeeView selfOnly />
+      </div>
+    </div>
+  );
+}
+
+export default function AttendanceRecords({ selfOnly = false }: { selfOnly?: boolean }) {
+  return selfOnly ? <MyAttendanceRecords /> : <AllAttendanceRecords />;
+}
+
+function AllAttendanceRecords() {
   const [searchParams] = useSearchParams();
   const { tab: activeTabPath } = useParams<{ tab?: string }>();
   const activeTab = Math.max(

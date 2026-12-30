@@ -76,10 +76,10 @@ const isOnScreen = (step: Step) => {
 
 const buttonStyle: CSSProperties = {
     border: "1px solid var(--border-color)",
-    borderRadius: 8,
+    borderRadius: 4,
     padding: "7px 14px",
     fontSize: 12,
-    fontWeight: 600,
+    // fontWeight: 600,
     color: "var(--text-primary)",
     background: "transparent",
     cursor: "pointer",
@@ -126,7 +126,7 @@ function TourTooltip({
             </div>
             <h4
                 id="guided-tour-title"
-                style={{ margin: "4px 0 8px", fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}
+                style={{ margin: "4px 0 8px", fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}
             >
                 {step.title}
             </h4>
@@ -206,7 +206,7 @@ export default function GuidedTour({ run, hasModules, onComplete }: GuidedTourPr
             tooltipComponent={TourTooltip}
             options={{
                 arrowColor: "var(--bg-primary)",
-                overlayColor: "rgba(15, 23, 42, 0.65)",
+                // overlayColor: "rgba(15, 23, 42, 0.65)",
                 overlayClickAction: false,
                 dismissKeyAction: false,
                 blockTargetInteraction: true,

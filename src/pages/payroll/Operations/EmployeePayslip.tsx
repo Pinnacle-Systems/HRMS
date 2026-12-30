@@ -1,4 +1,5 @@
 import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { isEssUser } from "../../../auth/essAccess";
 import { useState, useEffect } from "react";
 import {
   Box,
@@ -153,7 +154,7 @@ export default function EmployeePayslip() {
           variant="outlined"
           className="!text-gray-800 !border-gray-200"
           startIcon={<ArrowLeftIcon fontSize="small" />}
-          onClick={() => navigate("/payroll/payslips")}
+          onClick={() => navigate(isEssUser(session?.user) ? "/my-portal" : "/payroll/payslips")}
 
         >
           Back

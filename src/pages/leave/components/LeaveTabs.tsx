@@ -1,6 +1,8 @@
 import { Tab, Tabs } from "@mui/material";
 import { useLocation, useNavigate } from "react-router-dom";
+import { canAccessPath } from "../../../auth/accessConfig";
 import { useAuth } from "../../../auth/authContext";
+import { isEssUser, isHiddenFromEss } from "../../../auth/essAccess";
 import { getVisibleLeaveRoutes, type LeaveRouteGroup } from "../leaveRoutes";
 
 type LeaveTabsProps = {
@@ -11,7 +13,13 @@ export default function LeaveTabs({ group }: LeaveTabsProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { session } = useAuth();
-  const visibleRoutes = getVisibleLeaveRoutes(session?.user, group);
+  const ess = isEssUser(session?.user);
+  const visibleRoutes = getVisibleLeaveRoutes(session?.user, group).filter(
+    (route) =>
+      !ess ||
+      (!isHiddenFromEss(route.path) &&
+        canAccessPath(session?.access, route.path) !== false),
+  );
   const activeRoute = visibleRoutes.find(
     (route) => location.pathname === route.path || location.pathname.startsWith(`${route.path}/`),
   );

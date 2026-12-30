@@ -259,6 +259,12 @@ export default function EmployeePortal() {
     navigate(`/payroll/payslips/${runItemId}`);
   };
 
+  // Self view: the payslip route needs the employee and the period
+  const handleViewOwnPayslip = (periodLabel: string) => {
+    const ownId = session?.user.employeeId || session?.user.userId;
+    navigate(`/payroll/payslips/${ownId}/${encodeURIComponent(periodLabel)}`);
+  };
+
   const handleEmployeeSelect = (employee: any) => {
     setSelectedEmployee(employee);
     setSelectedEmployeeId(employee.employeeId);
@@ -423,7 +429,7 @@ export default function EmployeePortal() {
                         <TableCell>
                           <div className="flex items-center">
                             <Tooltip title="View">
-                              <IconButton size="small" onClick={() => handleViewPayslip(payslip.runItemId)}>
+                              <IconButton size="small" onClick={() => handleViewOwnPayslip(payslip.periodLabel)}>
                                 <ViewIcon fontSize="small" className="!w-4 !text-primary"/>
                               </IconButton>
                             </Tooltip>

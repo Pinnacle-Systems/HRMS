@@ -577,8 +577,8 @@ export default function TopNavBar({
                     fontSize: 11,
                     lineHeight: 1.4,
                     textTransform: "none",
-                    fontWeight: isActive(item.path) ? 600 : 400,
-                    color: isActive(item.path) ? "var(--color-primary)" : "var(--text-primary)",
+                    fontWeight: isActive(item.section ?? item.path) ? 600 : 400,
+                    color: isActive(item.section ?? item.path) ? "var(--color-primary)" : "var(--text-primary)",
                     whiteSpace: "nowrap",
                     flexShrink: 0,
                 }}
@@ -759,7 +759,7 @@ export default function TopNavBar({
                                             <MenuItem
                                                 key={item.path}
                                                 dense
-                                                selected={isActive(item.path)}
+                                                selected={isActive(item.section ?? item.path)}
                                                 onClick={() => {
                                                     navigate(item.path);
                                                     handleClose("__more__");

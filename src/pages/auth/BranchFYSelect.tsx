@@ -127,6 +127,17 @@ export default function BranchFiscalYearSelectPage() {
     }
   };
 
+  // Stays reachable here so a lapsed subscription can still be paid
+  const billingLink = session?.user?.roles?.includes("ADMIN") && (
+    <button
+      type="button"
+      onClick={() => navigate("/subscription-billing")}
+      className="w-full text-gray-500 text-sm py-2 hover:text-primary transition underline"
+    >
+      Subscription &amp; billing
+    </button>
+  );
+
   // Loading state
   if (loading) {
     return (
@@ -169,6 +180,7 @@ export default function BranchFiscalYearSelectPage() {
                 >
                   Start Company Setup
                 </button>
+                {billingLink}
                 <button
                   onClick={() => navigate("/login", { replace: true })}
                   className="w-full text-gray-500 text-sm py-2 hover:text-primary transition underline"
@@ -285,6 +297,7 @@ export default function BranchFiscalYearSelectPage() {
             "Continue"
           )}
         </button>
+        {billingLink}
         <button
           onClick={() => navigate("/login", { replace: true })}
           className="w-full text-gray-500 text-sm py-2 hover:text-primary transition underline"
