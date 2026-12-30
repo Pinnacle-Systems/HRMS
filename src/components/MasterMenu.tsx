@@ -54,7 +54,6 @@ const ENTRIES: MasterMenuEntry[] = [
       { label: "Vehicle Category", path: "/insurance/vehicle-category" },
       { label: "Fuel Type", path: "/insurance/fuel-type" },
       { label: "Owner Type", path: "/insurance/owner-type" },
-      { label: "Insurance Type", path: "/insurance/insurance-type" },
       { label: "Coverage", path: "/insurance/coverage" },
       { label: "Coverage Category", path: "/insurance/coverage-group" },
     ],
@@ -70,7 +69,7 @@ const ENTRIES: MasterMenuEntry[] = [
     label: "Configuration",
     icon: <SettingsOutlinedIcon fontSize="small" />,
     children: [
-      { label: "Coverage Page Config", path: "/insurance/insurance-configuration" },
+      { label: "Document Page Config", path: "/insurance/insurance-configuration" },
     ],
   },
 ];

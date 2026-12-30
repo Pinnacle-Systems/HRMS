@@ -16,6 +16,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import dayjs from "dayjs";
 import AddIcon from "@mui/icons-material/Add";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
@@ -29,13 +30,16 @@ import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined
 
 import { useUI } from "../../context/Snackbar";
 import { getRowColor } from "../const";
+import { RESUME_COVERAGE_KEY } from "../../utils/httpsHandoff";
 import { insuranceService } from "../../services/modules/insurance";
 import {
+  expiryReminder,
+  formatInsuranceDate,
   recordSummary,
   type InsuranceRecord,
   type InsuranceStatus,
 } from "./insuranceData";
-import { ItemLabel, StatusChip } from "./InsuranceShared";
+import { ItemLabel, ReminderBadge, StatusChip } from "./InsuranceShared";
 import InsuranceViewDialog from "./InsuranceViewDialog";
 import InsuranceFormDialog from "./InsuranceFormDialog";
 import { isSample, SAMPLE_INSURANCE, SAMPLE_MESSAGE } from "./sampleData";
@@ -43,6 +47,25 @@ import { isSample, SAMPLE_INSURANCE, SAMPLE_MESSAGE } from "./sampleData";
 const PAGE_SIZE = 15;
 
 const recordName = (r: InsuranceRecord) => [r.item, r.coverageCategory].filter(Boolean).join(" - ");
+
+/**
+ * The number shown beside the coverage; it is the one saved with the record. Records hold no
+ * machine or company identification, so only vehicle coverage has one.
+ */
+const vehicleNo = (r: InsuranceRecord) =>
+  r.item.toLowerCase() === "vehicle" ? (r.vehicleNumber ?? "") : "";
+
+const currentDate = () => dayjs().format("YYYY-MM-DD");
+
+/** Today's date, checked every minute so reminders move on in a page left open past midnight. */
+function useToday() {
+  const [today, setToday] = useState(currentDate);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(currentDate()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return today;
+}
 
 export interface InsuranceListPageProps {
   /** Opens the Add/Edit modal immediately over the list (used by /insurance/add & /insurance/edit/:id). */
@@ -55,6 +78,7 @@ export default function InsuranceListPage({
   initialRecordId,
 }: InsuranceListPageProps = {}) {
   const navigate = useNavigate();
+  const today = useToday();
   const { showSnackbar, showConfirmDialog } = useUI();
 
   const [rows, setRows] = useState<InsuranceRecord[]>([]);
@@ -63,10 +87,13 @@ export default function InsuranceListPage({
   const [view, setView] = useState<InsuranceStatus | "all">("all");
   const [page, setPage] = useState(1);
   const [viewFor, setViewFor] = useState<InsuranceRecord | null>(null);
-  const [formModal, setFormModal] = useState<{ open: boolean; recordId?: string }>(() => ({
-    open: Boolean(initialMode),
-    recordId: initialMode === "edit" ? initialRecordId : undefined,
-  }));
+  const [formModal, setFormModal] = useState<{ open: boolean; recordId?: string }>(() => {
+    // The popup that was open when the page moved to https.
+    const resume = sessionStorage.getItem(RESUME_COVERAGE_KEY);
+    if (resume && !initialMode) return { open: true, recordId: resume === "new" ? undefined : resume };
+    return { open: Boolean(initialMode), recordId: initialMode === "edit" ? initialRecordId : undefined };
+  });
+  useEffect(() => sessionStorage.removeItem(RESUME_COVERAGE_KEY), []);
 
   useEffect(() => {
     if (initialMode) {
@@ -130,7 +157,7 @@ export default function InsuranceListPage({
     const inView = view === "all" ? sorted : sorted.filter((r) => r.status === view);
     if (!q) return inView;
     return inView.filter((r) =>
-      [r.item, r.coverageCategory, recordSummary(r), r.status].some((v) => v?.toLowerCase().includes(q)),
+      [r.item, vehicleNo(r) && `${r.item} (${vehicleNo(r)})`, r.coverageCategory, recordSummary(r), r.status].some((v) => v?.toLowerCase().includes(q)),
     );
   }, [listed, search, view]);
 
@@ -251,7 +278,7 @@ export default function InsuranceListPage({
           onClick={openAddModal}
           className="!bg-primary !whitespace-nowrap shrink-0 !relative !-top-1.5 md:!left-1.5"
         >
-          Add Coverage
+          Add Document
         </Button>
       </div>
 
@@ -333,11 +360,13 @@ export default function InsuranceListPage({
         className="!rounded-md !border !border-gray-200"
         sx={{ maxHeight: "calc(100vh - 335px)", minHeight: 160, overflowX: "auto", maxWidth: "100%" }}
       >
-        <Table size="small" stickyHeader sx={{ minWidth: 960 }}>
+        <Table size="small" stickyHeader sx={{ minWidth: 1140 }}>
           <TableHead>
             <TableRow>
               {[
                 "S.No",
+                "Doc ID",
+                "Doc Date",
                 "Coverage",
                 "Coverage Category",
                 "Details",
@@ -355,7 +384,7 @@ export default function InsuranceListPage({
           <TableBody>
             {pageRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} align="center" className="!py-8">
+                <TableCell colSpan={8} align="center" className="!py-8">
                   <Typography className="!text-[12px] !text-gray-500 py-6">
                     {loadError
                       ? "Could not load insurance records"
@@ -366,67 +395,80 @@ export default function InsuranceListPage({
                 </TableCell>
               </TableRow>
             ) : (
-              pageRows.map((r, i) => (
-                <TableRow key={r.id} sx={getRowColor(i)}>
-                  <TableCell className="!text-[11px] !text-gray-600">
-                    {(safePage - 1) * PAGE_SIZE + i + 1}
-                  </TableCell>
-                  <TableCell>
-                    <ItemLabel item={r.item} />
-                  </TableCell>
-                  <TableCell className="!text-[11px] !font-semibold !text-gray-800 !whitespace-nowrap">
-                    {r.coverageCategory || "—"}
-                  </TableCell>
-                  <TableCell
-                    className="!text-[11px] !text-gray-600"
-                    sx={{ maxWidth: 420 }}
-                    title={recordSummary(r)}
-                  >
-                    {recordSummary(r) || "—"}
-                  </TableCell>
-                  <TableCell>
-                    <StatusChip status={r.status} />
-                  </TableCell>
-                  <TableCell align="center">
-                    <Stack direction="row" spacing={0.25} sx={{ justifyContent: "center" }}>
-                      <Tooltip title="View">
-                        <IconButton
-                          size="small"
-                          aria-label={`View ${recordName(r)}`}
-                          onClick={() => setViewFor(r)}
-                          className="!p-0.5 !text-blue-600"
-                        >
-                          <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Edit">
-                        <IconButton
-                          size="small"
-                          aria-label={`Edit ${recordName(r)}`}
-                          onClick={() => openEditModal(r)}
-                          className="!p-0.5 !text-amber-600"
-                        >
-                          <EditOutlinedIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Delete">
-                        <IconButton
-                          size="small"
-                          aria-label={`Delete ${recordName(r)}`}
-                          onClick={() => handleDelete(r)}
-                          className="!p-0.5 !text-red-600"
-                        >
-                          <DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
-                  </TableCell>
-                </TableRow>
-              ))
+              pageRows.map((r, i) => {
+                const reminder = expiryReminder(r, today);
+                return (
+                  <TableRow key={r.id} sx={getRowColor(i)}>
+                    <TableCell className="!text-[11px] !text-gray-600">
+                      {(safePage - 1) * PAGE_SIZE + i + 1}
+                    </TableCell>
+                    <TableCell className="!text-[11px] !text-gray-600 !whitespace-nowrap">
+                      {r.docId || "—"}
+                    </TableCell>
+                    <TableCell className="!text-[11px] !text-gray-600 !whitespace-nowrap">
+                      {r.docDate ? formatInsuranceDate(r.docDate) : "—"}
+                    </TableCell>
+                    <TableCell>
+                      {/* The alert sits beside the coverage, or under it where there is no room. */}
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <ItemLabel item={r.item} detail={vehicleNo(r)} />
+                        {reminder && <ReminderBadge reminder={reminder} />}
+                      </div>
+                    </TableCell>
+                    <TableCell className="!text-[11px] !font-semibold !text-gray-800 !whitespace-nowrap">
+                      {r.coverageCategory || "—"}
+                    </TableCell>
+                    <TableCell
+                      className="!text-[11px] !text-gray-600"
+                      sx={{ maxWidth: 420 }}
+                      title={recordSummary(r)}
+                    >
+                      {recordSummary(r) || "—"}
+                    </TableCell>
+                    <TableCell>
+                      <StatusChip status={r.status} />
+                    </TableCell>
+                    <TableCell align="center">
+                      <Stack direction="row" spacing={0.25} sx={{ justifyContent: "center" }}>
+                        <Tooltip title="View">
+                          <IconButton
+                            size="small"
+                            aria-label={`View ${recordName(r)}`}
+                            onClick={() => setViewFor(r)}
+                            className="!p-0.5 !text-blue-600"
+                          >
+                            <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Edit">
+                          <IconButton
+                            size="small"
+                            aria-label={`Edit ${recordName(r)}`}
+                            onClick={() => openEditModal(r)}
+                            className="!p-0.5 !text-amber-600"
+                          >
+                            <EditOutlinedIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Delete">
+                          <IconButton
+                            size="small"
+                            aria-label={`Delete ${recordName(r)}`}
+                            onClick={() => handleDelete(r)}
+                            className="!p-0.5 !text-red-600"
+                          >
+                            <DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
-      </TableContainer>
+      </TableContainer> 
 
       {filtered.length > 0 && (
         <div className="flex items-center justify-between mt-1.5 px-1">

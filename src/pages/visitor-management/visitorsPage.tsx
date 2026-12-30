@@ -406,8 +406,8 @@ export default function VisitorsPage() {
   return (
     <Box>
       {/* Page Header */}
-      <div className="flex justify-between items-center mb-4">
-        <div>
+      <div className="flex justify-between items-center gap-2 mb-4 pr-10">
+        <div className="min-w-0">
           <div className="font-semibold text-gray-800">Security</div>
           <div className="text-gray-500 text-[12px]">
             Register visitors at the gate, issue access passes and track who is inside.

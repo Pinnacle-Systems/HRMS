@@ -7,9 +7,15 @@
 const ENDPOINT = "/__https-handoff";
 const PARAM = "__handoff";
 const VISITORS_KEY = "hrms-visitors-v1";
+const INSURANCE_KEY = "hrms-insurance-v1";
+const DOC_SERIAL_KEY = "hrms-insurance-doc-serial-v1";
+/** Lists of records that either origin may have added to. */
+const MERGED_KEYS = [VISITORS_KEY, INSURANCE_KEY];
 
 /** sessionStorage key: id of the visitor check-in to reopen after the switch. */
 export const RESUME_CHECK_IN_KEY = "hrms.resumeCheckIn";
+/** sessionStorage key: the coverage popup to reopen, a record id or "new". */
+export const RESUME_COVERAGE_KEY = "hrms.resumeCoverage";
 
 type Snapshot = { local: Record<string, string>; session: Record<string, string> };
 
@@ -23,11 +29,19 @@ const post = (url: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-/** Navigates to `httpsUrl`, taking the current login and unfinished check-in along. */
-export async function openSecurePage(httpsUrl: string, resumeRecordId: string): Promise<void> {
+/**
+ * Navigates to `httpsUrl`, taking the current login and unfinished check-in along.
+ * `resume` is added to the https page's sessionStorage only, not to this page's.
+ */
+export async function openSecurePage(
+  httpsUrl: string,
+  resumeRecordId?: string,
+  resume: Record<string, string> = {},
+): Promise<void> {
   const target = new URL(httpsUrl);
   try {
-    const session = { ...dump(sessionStorage), [RESUME_CHECK_IN_KEY]: resumeRecordId };
+    const session = { ...dump(sessionStorage), ...resume };
+    if (resumeRecordId) session[RESUME_CHECK_IN_KEY] = resumeRecordId;
     const res = await post(ENDPOINT, { local: dump(localStorage), session });
     if (res.ok) target.searchParams.set(PARAM, ((await res.json()) as { code: string }).code);
   } catch {
@@ -36,13 +50,26 @@ export async function openSecurePage(httpsUrl: string, resumeRecordId: string): 
   window.location.assign(target.href);
 }
 
-/** Visits saved by either origin are kept; the incoming copy wins for the same visit. */
-function mergeVisitors(current: string | null, incoming: string): string {
+/** Records saved by either origin are kept; the incoming copy wins for the same record. */
+function mergeRecords(current: string | null, incoming: string): string {
   try {
     const next = JSON.parse(incoming) as Array<{ id: string }>;
     const ids = new Set(next.map((v) => v.id));
     const kept = (JSON.parse(current ?? "[]") as Array<{ id: string }>).filter((v) => !ids.has(v.id));
     return JSON.stringify([...next, ...kept]);
+  } catch {
+    return incoming;
+  }
+}
+
+/** Keeps the higher serial of each year, so the other origin's numbers are not handed out again. */
+function mergeSerials(current: string | null, incoming: string): string {
+  try {
+    const merged = JSON.parse(current ?? "{}") as Record<string, number>;
+    for (const [year, serial] of Object.entries(JSON.parse(incoming) as Record<string, number>)) {
+      merged[year] = Math.max(merged[year] ?? 0, serial);
+    }
+    return JSON.stringify(merged);
   } catch {
     return incoming;
   }
@@ -73,7 +100,11 @@ export async function receiveHttpsHandoff(): Promise<void> {
       write(
         localStorage,
         key,
-        key === VISITORS_KEY ? mergeVisitors(localStorage.getItem(key), value) : value,
+        MERGED_KEYS.includes(key)
+          ? mergeRecords(localStorage.getItem(key), value)
+          : key === DOC_SERIAL_KEY
+            ? mergeSerials(localStorage.getItem(key), value)
+            : value,
       );
     }
     for (const [key, value] of Object.entries(session)) write(sessionStorage, key, value);

@@ -15,11 +15,13 @@ import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 
 import {
   fieldText,
+  formatInsuranceDate,
   formatInsurancePeriod,
   formatIstDateTime,
   getInitials,
   type InsuranceRecord,
 } from "./insuranceData";
+import { AttachmentPreview } from "./AttachmentField";
 import { loadVehicles } from "./vehicle-master/vehicleData";
 import { InfoRow, ItemLabel, NAVY, StatusChip } from "./InsuranceShared";
 
@@ -50,6 +52,7 @@ export default function InsuranceViewDialog({ record, onClose, onEdit }: Props) 
     if (record) setShown(record);
   }, [record]);
   const r = record ?? shown;
+  const [previewing, setPreviewing] = useState(false);
 
   return (
     <Dialog
@@ -108,17 +111,47 @@ export default function InsuranceViewDialog({ record, onClose, onEdit }: Props) 
             </div>
 
             <div className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 flex flex-col gap-2">
+              {r.docId && <InfoRow label="Doc ID" value={r.docId} />}
+              {r.docDate && <InfoRow label="Doc Date" value={formatInsuranceDate(r.docDate)} />}
               <InfoRow label="Coverage" value={<ItemLabel item={r.item} />} />
               <InfoRow label="Coverage Category" value={r.coverageCategory || "—"} />
               <InfoRow label="Vehicle" value={vehicleLabel(r)} />
               {r.fields?.map((f) => <InfoRow key={f.key} label={f.label} value={fieldText(f)} />)}
               {/* Details from the earlier form, on records that have them. */}
               {r.proposerName && <InfoRow label="Proposer" value={r.proposerName} />}
-              {r.policyNo && <InfoRow label="Policy No" value={r.policyNo} />}
+              {r.insuranceCompany && <InfoRow label="Insurance Company" value={r.insuranceCompany} />}
+              {r.policyNo && <InfoRow label="Insurance Policy Number" value={r.policyNo} />}
+              {r.insuranceType && <InfoRow label="Insurance Type" value={r.insuranceType} />}
+              {r.idv != null && <InfoRow label="IDV" value={r.idv} />}
+              {r.premium != null && <InfoRow label="Premium Amount" value={r.premium} />}
+              {r.previousInsurer && (
+                <InfoRow label="Previous Insurance Company" value={r.previousInsurer} />
+              )}
+              {r.previousPolicyNumber && (
+                <InfoRow label="Previous Policy Number" value={r.previousPolicyNumber} />
+              )}
+              {r.renewalFrequency && <InfoRow label="Renewal Frequency" value={r.renewalFrequency} />}
+              {r.renewalValue != null && <InfoRow label="Renewal Value" value={r.renewalValue} />}
               {(r.startDate || r.endDate) && (
                 <InfoRow label="Period Of Insurance" value={formatInsurancePeriod(r.startDate, r.endDate)} />
               )}
+              {r.reminderStartDays != null && (
+                <InfoRow label="Reminder Start Days" value={r.reminderStartDays} />
+              )}
               {r.claimNo && <InfoRow label="Claim No" value={r.claimNo} />}
+              {r.remarks && (
+                <InfoRow label="Remarks" value={<span className="whitespace-pre-wrap">{r.remarks}</span>} />
+              )}
+              {r.attachment && (
+                <InfoRow
+                  label="Attachment"
+                  value={
+                    <button type="button" className="text-blue-600 underline break-all" onClick={() => setPreviewing(true)}>
+                      {r.attachment.name}
+                    </button>
+                  }
+                />
+              )}
             </div>
 
             <div className="mt-2.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 flex flex-col gap-1.5">
@@ -152,6 +185,9 @@ export default function InsuranceViewDialog({ record, onClose, onEdit }: Props) 
           Edit
         </Button>
       </DialogActions>
+      {previewing && r?.attachment && (
+        <AttachmentPreview attachment={r.attachment} onClose={() => setPreviewing(false)} />
+      )}
     </Dialog>
   );
 }

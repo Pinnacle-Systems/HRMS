@@ -59,3 +59,9 @@ export const fieldGridSx: SxProps<Theme> = {
   // Validation text sits under the box and never changes its height.
   "& .MuiFormHelperText-root": { margin: "2px 0 0", lineHeight: 1.2 },
 };
+
+/** Row spacing of the Vehicle Master form: grows with the screen height, 12px on short screens. */
+export const VERTICAL_GAP = "clamp(12px, calc(10vh - 48px), 24px)";
+
+/** Multi-line boxes start at the height of the other fields, as on the Vehicle Master form. */
+export const MULTILINE_SX = { minHeight: FIELD_HEIGHT, paddingTop: "8px", paddingBottom: "8px" };
