@@ -40,7 +40,7 @@ import {
 } from "../auth/authMapper";
 import type { NavItem } from "../auth/authTypes";
 import { buildAccessModules, canAccessPath, isAccessDriven } from "../auth/accessConfig";
-import { buildEssMenu, isEssPath, isEssUser } from "../auth/essAccess";
+import { buildEssMenu, isEssPath, isEssUser, isMenuItemActive } from "../auth/essAccess";
 import { getModuleIcon } from "./moduleIcons";
 import logo from "../assets/logo.jpg";
 import {
@@ -2487,8 +2487,7 @@ export default function Layout() {
                         className="block whitespace-nowrap"
                       >
                         <ListItemButton
-                          className={`min-h-[30px] px-2.5 !py-1 text-[12px] ${location.pathname === item.path ||
-                            location.pathname.startsWith(`${item.section ?? item.path}/`)
+                          className={`min-h-[30px] px-2.5 !py-1 text-[12px] ${isMenuItemActive(item, location.pathname)
                             ? "text-primary !bg-primary-50"
                             : "text-gray-400"
                             } ${open ? "justify-start" : "justify-center"

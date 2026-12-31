@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Button } from "@mui/material";
-import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
+import { Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
 import DataState from "../../components/DataState";
 import { useUI } from "../../context/Snackbar";
 import { subscriptionBillingService } from "../../services/modules/subscriptionBilling";
 import { formatDate } from "../../utils/dateFormatter";
 import { errorMessage, formatMoney, readDocuments, readTotal } from "./billingLogic";
 import { Loaded, Panel } from "./parts";
+import { getRowColor } from "../const";
+import { Download } from "@mui/icons-material";
 
 const SIZE = 20;
 
@@ -46,43 +47,56 @@ export default function DocumentsSection() {
           <DataState type="empty" compact title="No invoices or payment requests yet." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-gray-500 border-b border-gray-200">
-                  <th className="py-2 font-medium">Document</th>
-                  <th className="py-2 font-medium">Date</th>
-                  <th className="py-2 font-medium">Status</th>
-                  <th className="py-2 font-medium text-right">Amount</th>
-                  <th className="py-2" aria-label="Download" />
-                </tr>
-              </thead>
-              <tbody>
-                {documents.map((doc, index) => (
-                  <tr key={doc.id || index} className="border-b border-gray-100">
-                    <td className="py-2 pr-3">
-                      <span className="font-semibold text-gray-900">{doc.number}</span>
-                      {doc.kind && <span className="block text-gray-500">{doc.kind}</span>}
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">{formatDate(doc.date)}</td>
-                    <td className="py-2 pr-3">{doc.status || "—"}</td>
-                    <td className="py-2 pr-3 text-right whitespace-nowrap">
-                      {formatMoney(doc.amount, doc.currency)}
-                    </td>
-                    <td className="py-2 text-right">
-                      <Button
-                        size="small"
-                        startIcon={<DownloadOutlinedIcon />}
-                        aria-label={`Download ${doc.number}`}
-                        disabled={!doc.id || downloading === doc.id}
-                        onClick={() => void download(doc.id)}
-                      >
-                        {downloading === doc.id ? "Downloading…" : "PDF"}
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <TableContainer>
+              <Table className="w-full text-xs">
+                <TableHead>
+                  <TableRow className="text-left text-gray-500 border-b border-gray-200">
+                    <TableCell className="!font-bold">S No</TableCell>
+                    <TableCell className="!font-bold">Document</TableCell>
+                    <TableCell className="!font-bold">Period</TableCell>
+                    <TableCell className="!font-bold">Issued On</TableCell>
+                    <TableCell className="!font-bold">Status</TableCell>
+                    <TableCell className="!font-bold text-right">Amount</TableCell>
+                    <TableCell className="py-2" aria-label="Download" />
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {documents.map((doc, index) => (
+                    <TableRow key={doc.id || index} sx={getRowColor(index)}>
+                      <TableCell>{index + 1 }</TableCell>
+                      <TableCell className="py-2 pr-3">
+                        <span className="font-semibold text-gray-800">{doc.number}</span>
+                        {doc.kind && <span className="block text-gray-500">{doc.kind}</span>}
+                      </TableCell>
+                      <TableCell>
+                         {doc.periodStart && doc.periodEnd && (
+                          <span>
+                            {formatDate(doc.periodStart)} to {formatDate(doc.periodEnd)}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-2 pr-3 whitespace-nowrap">{formatDate(doc.issuedOn)}</TableCell>
+                      <TableCell className="py-2 pr-3">{doc.status || "—"}</TableCell>
+                      <TableCell className="py-2 pr-3 text-right whitespace-nowrap">
+                        {formatMoney(doc.amount, doc.currency)}
+                      </TableCell>
+                      <TableCell className="py-2 text-right">
+                        <Button
+                          size="small"
+                          color="success"
+                          startIcon={<Download className="!w-4"/>}
+                          aria-label={`Download ${doc.number}`}
+                          disabled={!doc.id || downloading === doc.id}
+                          onClick={() => void download(doc.id)}
+                        >
+                          {downloading === doc.id ? "Downloading…" : "PDF"}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
           </div>
         )}
         {(page > 0 || hasNext) && (

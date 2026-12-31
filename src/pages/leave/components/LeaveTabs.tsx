@@ -2,7 +2,11 @@ import { Tab, Tabs } from "@mui/material";
 import { useLocation, useNavigate } from "react-router-dom";
 import { canAccessPath } from "../../../auth/accessConfig";
 import { useAuth } from "../../../auth/authContext";
-import { isEssUser, isHiddenFromEss } from "../../../auth/essAccess";
+import {
+  isEssUser,
+  isHiddenFromEss,
+  PERMISSION_REQUESTS_PATH,
+} from "../../../auth/essAccess";
 import { getVisibleLeaveRoutes, type LeaveRouteGroup } from "../leaveRoutes";
 
 type LeaveTabsProps = {
@@ -17,7 +21,9 @@ export default function LeaveTabs({ group }: LeaveTabsProps) {
   const visibleRoutes = getVisibleLeaveRoutes(session?.user, group).filter(
     (route) =>
       !ess ||
-      (!isHiddenFromEss(route.path) &&
+      // Employees open Permission Requests from the menu, not from a tab
+      (route.path !== PERMISSION_REQUESTS_PATH &&
+        !isHiddenFromEss(route.path) &&
         canAccessPath(session?.access, route.path) !== false),
   );
   const activeRoute = visibleRoutes.find(

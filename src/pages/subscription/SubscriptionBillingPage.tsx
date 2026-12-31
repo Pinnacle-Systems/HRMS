@@ -7,10 +7,12 @@ import BillingDetailsSection from "./BillingDetailsSection";
 import { readProfile } from "./billingLogic";
 import DocumentsSection from "./DocumentsSection";
 import { BranchAddonCard, DueCard, PlanCard, UsageCard } from "./OverviewSections";
+import PlanChangeSection from "./PlanChangeSection";
 import { useCheckout, type Checkout } from "./useCheckout";
 
 const TABS = [
   { id: "usage", label: "Usage & branches" },
+  { id: "plans", label: "Change plan" },
   { id: "invoices", label: "Invoices" },
   { id: "details", label: "Billing details" },
 ];
@@ -91,7 +93,10 @@ export default function SubscriptionBillingPage() {
       <PaymentNotice checkout={checkout} />
 
       <div className="grid gap-3 lg:grid-cols-2 items-start">
-        <PlanCard />
+        <PlanCard
+          busy={checkout.busy}
+          onChangePlan={() => setParams({ tab: "plans" }, { replace: true })}
+        />
         <DueCard checkout={checkout} prefill={prefill} />
       </div>
 
@@ -120,6 +125,7 @@ export default function SubscriptionBillingPage() {
           <BranchAddonCard checkout={checkout} prefill={prefill} />
         </div>
       )}
+      {tab === "plans" && <PlanChangeSection checkout={checkout} prefill={prefill} />}
       {tab === "invoices" && <DocumentsSection />}
       {tab === "details" && <BillingDetailsSection query={profileQuery} />}
     </div>

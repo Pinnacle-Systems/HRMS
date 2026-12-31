@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Chip, IconButton, LinearProgress } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
@@ -10,6 +10,7 @@ import { subscriptionBillingService } from "../../services/modules/subscriptionB
 import { formatDate } from "../../utils/dateFormatter";
 import {
   asRecord,
+  errorMessage,
   formatMoney,
   readBreakdown,
   readDue,
@@ -21,12 +22,74 @@ import {
   titleCase,
 } from "./billingLogic";
 import { BreakdownTable, Loaded, Panel } from "./parts";
+import { cycleLabel, readPlans, readScheduledCycle } from "./planLogic";
 import type { Checkout } from "./useCheckout";
 
 const useStatusQuery = () =>
   useQuery({ queryKey: ["billing", "status"], queryFn: subscriptionBillingService.getStatus });
 
-export function PlanCard() {
+/** Changes waiting for the next renewal, each with a way to cancel it. */
+function ScheduledChanges({ busy }: { busy: boolean }) {
+  const queryClient = useQueryClient();
+  const statusData = useStatusQuery().data;
+  const plansQuery = useQuery({
+    queryKey: ["billing", "plans"],
+    queryFn: subscriptionBillingService.getPlans,
+  });
+  const status = readStatus(statusData);
+  const { plans, scheduledPlanCode } = readPlans(plansQuery.data, statusData);
+  const cycle = readScheduledCycle(plansQuery.data, statusData);
+  const cancel = useMutation({
+    mutationFn: (kind: "plan" | "cycle") =>
+      kind === "plan"
+        ? subscriptionBillingService.cancelPlanChange()
+        : subscriptionBillingService.cancelCycleChange(),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["billing"] }),
+  });
+  if (!scheduledPlanCode && !cycle) return null;
+
+  const from = status.periodEnd ? `on ${formatDate(status.periodEnd)}` : "at the next renewal";
+  const planName = plans.find((p) => p.code === scheduledPlanCode)?.name ?? scheduledPlanCode;
+  const rows = [
+    scheduledPlanCode && {
+      kind: "plan" as const,
+      text: `Moving to the ${planName} plan ${from}.`,
+      action: "Cancel plan change",
+    },
+    cycle && {
+      kind: "cycle" as const,
+      text: `Switching to ${cycleLabel(cycle).toLowerCase()} payment ${from}.`,
+      action: "Cancel payment type change",
+    },
+  ].filter((row) => !!row);
+
+  return (
+    <div className="mt-3 space-y-2">
+      {rows.map((row) => (
+        <Alert key={row.kind} severity="info">
+          {row.text}
+          <div>
+            <Button
+              size="small"
+              color="inherit"
+              disabled={busy || cancel.isPending}
+              onClick={() => cancel.mutate(row.kind)}
+            >
+              {row.action}
+            </Button>
+          </div>
+        </Alert>
+      ))}
+      {cancel.isError && (
+        <Alert severity="error">
+          {errorMessage(cancel.error, "Unable to cancel the scheduled change.")}
+        </Alert>
+      )}
+    </div>
+  );
+}
+
+export function PlanCard({ busy, onChangePlan }: { busy: boolean; onChangePlan: () => void }) {
   const query = useStatusQuery();
   const status = readStatus(query.data);
   const days = status.daysLeft;
@@ -65,6 +128,10 @@ export function PlanCard() {
             Pay the amount due to restore it.
           </Alert>
         )}
+        <ScheduledChanges busy={busy} />
+        <Button size="small" variant="contained" className="!mt-3 !bg-primary" onClick={onChangePlan}>
+          Change plan or payment type
+        </Button>
       </Loaded>
     </Panel>
   );

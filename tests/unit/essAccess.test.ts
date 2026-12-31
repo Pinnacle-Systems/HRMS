@@ -48,12 +48,15 @@ describe("employee self-service access", () => {
       "My Info",
       "Attendance",
       "Leave",
+      "Permission Requests",
       "Payroll",
     ]);
     // Leave is one entry with tabs, not a dropdown
     const leave = menu.find((item) => item.text === "Leave");
     expect(leave?.children).toBeUndefined();
     expect(leave?.tabs?.map((tab) => tab.text)).not.toContain("Leave Delegation");
+    // Permission Requests is its own entry, not a Leave tab
+    expect(leave?.tabs?.map((tab) => tab.text)).not.toContain("Permission Requests");
     expect(paths(menu)).toContain("/leaves/permission-requests");
 
     expect(names(buildEssMenu({ ...user, permissions: [] }))).not.toContain(

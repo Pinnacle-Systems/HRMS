@@ -82,6 +82,12 @@ export const API_ENDPOINTS = {
     STATUS: "/subscription/status",
     ENTITLEMENTS: "/subscription/entitlements",
     USAGE: "/subscription/usage",
+    PLANS: "/subscription/plans",
+    CHANGE_PLAN_QUOTE: "/subscription/change-plan/quote",
+    CHANGE_PLAN: "/subscription/change-plan",
+    CHANGE_PLAN_PENDING: "/subscription/change-plan/pending",
+    CHANGE_CYCLE: "/subscription/change-cycle",
+    CHANGE_CYCLE_PENDING: "/subscription/change-cycle/pending",
   },
 
   BILLING: {

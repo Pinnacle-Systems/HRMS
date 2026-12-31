@@ -18,7 +18,7 @@ import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import SwapHorizOutlinedIcon from "@mui/icons-material/SwapHorizOutlined";
 
-const BLUE = "#1d63d8";
+// const BLUE = "#1d63d8";
 const BLUE_TINT = "rgba(29, 99, 216, 0.12)";
 /** Light gray (about #F1F2F4 on white) that stays readable in dark mode. */
 const ACTIVE_BG = "rgba(148, 163, 184, 0.14)";

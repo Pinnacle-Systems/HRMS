@@ -35,6 +35,7 @@ beforeEach(() => {
     paymentRequest: { id: 7, totalAmount: 1180, lines: [{ description: "Plan renewal", amount: 1000 }] },
   });
   vi.spyOn(api, "getBillingProfile").mockResolvedValue({ legalName: "Acme" });
+  vi.spyOn(api, "getPlans").mockResolvedValue({ plans: [] });
   vi.spyOn(api, "getUsage").mockResolvedValue({ staffSeats: { seatsUsed: 4, seatLimit: 5 } });
   vi.spyOn(api, "getEntitlements").mockResolvedValue({
     features: [{ key: "branches.max", name: "Branches", type: "LIMIT", limit: 3 }],

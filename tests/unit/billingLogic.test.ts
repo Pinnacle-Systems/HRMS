@@ -85,6 +85,35 @@ describe("documents and billing details", () => {
     ).toEqual([expect.objectContaining({ id: "3", number: "INV-3", amount: 50 })]);
   });
 
+  it("reads the document fields the backend sends", () => {
+    const [doc] = readDocuments([
+      {
+        id: 18,
+        docType: "PAYMENT_REQUEST",
+        number: "PR/26-27/00003",
+        status: "VOID",
+        issuedOn: "2026-12-30",
+        periodStart: "2026-12-30",
+        periodEnd: "2027-12-06",
+        currency: "INR",
+        subtotal: 33731.51,
+        discountTotal: 8432.51,
+        taxableTotal: 25299,
+        igst: 4553.82,
+        grandTotal: 29852.82,
+      },
+    ]);
+    expect(doc).toMatchObject({
+      id: "18",
+      number: "PR/26-27/00003",
+      kind: "Payment Request",
+      status: "Void",
+      date: "2026-12-30",
+      periodEnd: "2027-12-06",
+      amount: 29852.82,
+    });
+  });
+
   it("requires a legal name and a well-formed GSTIN", () => {
     const base = { legalName: "Acme", gstin: "", stateCode: "", address: "", billingEmail: "", mobile: "" };
     expect(validateProfile(base)).toEqual({});

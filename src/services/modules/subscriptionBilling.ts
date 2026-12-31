@@ -39,6 +39,30 @@ export const subscriptionBillingService = {
 
   getUsage: () => apiService.get<unknown>(API_ENDPOINTS.SUBSCRIPTION.USAGE),
 
+  getPlans: () => apiService.get<unknown>(API_ENDPOINTS.SUBSCRIPTION.PLANS),
+
+  getPlanQuote: (planCode: string) =>
+    apiService.get<unknown>(API_ENDPOINTS.SUBSCRIPTION.CHANGE_PLAN_QUOTE, {
+      params: { planCode },
+    }),
+
+  /** Upgrade returns a Razorpay order; downgrade only schedules the change. */
+  changePlan: (planCode: string, idempotencyKey?: string) =>
+    apiService.post<unknown>(
+      API_ENDPOINTS.SUBSCRIPTION.CHANGE_PLAN,
+      { planCode },
+      idempotencyKey ? idempotent(idempotencyKey) : undefined,
+    ),
+
+  cancelPlanChange: () =>
+    apiService.delete<unknown>(API_ENDPOINTS.SUBSCRIPTION.CHANGE_PLAN_PENDING),
+
+  changeCycle: (billingCycle: string) =>
+    apiService.post<unknown>(API_ENDPOINTS.SUBSCRIPTION.CHANGE_CYCLE, { billingCycle }),
+
+  cancelCycleChange: () =>
+    apiService.delete<unknown>(API_ENDPOINTS.SUBSCRIPTION.CHANGE_CYCLE_PENDING),
+
   getBillingProfile: () =>
     apiService.get<unknown>(API_ENDPOINTS.BILLING.PROFILE),
 

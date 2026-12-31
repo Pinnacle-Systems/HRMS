@@ -11,7 +11,7 @@ import {
 } from "./billingLogic";
 import { loadRazorpay, type RazorpayResult } from "./razorpay";
 
-export type Purpose = "due" | "branches";
+export type Purpose = "due" | "branches" | "plan";
 
 export type CheckoutRequest = {
   /** Identifies "the same request", so a retry reuses its Idempotency-Key. */
@@ -68,10 +68,11 @@ export function useCheckout() {
         purpose,
         requestKey,
         statusId: "",
-        message:
-          purpose === "branches"
-            ? "Payment confirmed. Your extra branch is ready to set up."
-            : "Payment confirmed. Thank you.",
+        message: {
+          due: "Payment confirmed. Thank you.",
+          branches: "Payment confirmed. Your extra branch is ready to set up.",
+          plan: "Payment confirmed. The new plan applies once the payment is captured; use Refresh if you still see the old one.",
+        }[purpose],
       });
       void queryClient.invalidateQueries({ queryKey: ["billing"] });
     },

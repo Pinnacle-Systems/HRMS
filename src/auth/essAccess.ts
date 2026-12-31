@@ -6,6 +6,7 @@ import { buildAccessModules, canAccessPath, isAccessDriven } from "./accessConfi
 import type { AuthUser, UserAccess } from "./authTypes";
 
 export const MY_ATTENDANCE_PATH = "/attendance/my-attendance";
+export const PERMISSION_REQUESTS_PATH = "/leaves/permission-requests";
 
 const STAFF_ROLES = ["ADMIN", "HR", "MANAGER"];
 
@@ -29,7 +30,7 @@ const ESS_PATHS = [
   "/leaves/my-dashboard",
   "/leaves/apply",
   "/leaves/my-requests",
-  "/leaves/permission-requests",
+  PERMISSION_REQUESTS_PATH,
   "/leaves/holiday-calendar",
   "/leaves/comp-offs",
   "/payroll/loan-advance-request",
@@ -111,11 +112,12 @@ const ESS_MENU: EssNavItem[] = [
       { text: "My Leave", path: "/leaves/my-dashboard" },
       { text: "Apply Leave", path: "/leaves/apply" },
       { text: "My Requests", path: "/leaves/my-requests" },
-      { text: "Permission Requests", path: "/leaves/permission-requests" },
       { text: "Holiday Calendar", path: "/leaves/holiday-calendar" },
       { text: "Comp Offs", path: "/leaves/comp-offs" },
     ],
   },
+  // Its own entry below Leave, not one of the Leave tabs
+  { text: "Permission Requests", path: PERMISSION_REQUESTS_PATH },
   {
     text: "Payroll",
     path: "/my-portal",
@@ -129,6 +131,17 @@ const ESS_MENU: EssNavItem[] = [
     ],
   },
 ];
+
+/** Whether a menu entry stays highlighted: anywhere under its path or section. */
+export function isMenuItemActive(
+  item: { path: string; section?: string },
+  pathname: string,
+): boolean {
+  if (pathname === item.path) return true;
+  // Permission Requests sits under /leaves but has its own menu entry
+  if (item.section && isUnder(pathname, PERMISSION_REQUESTS_PATH)) return false;
+  return pathname.startsWith(`${item.section ?? item.path}/`);
+}
 
 /**
  * The self-service menu, cut down to what the user's permissions and assigned

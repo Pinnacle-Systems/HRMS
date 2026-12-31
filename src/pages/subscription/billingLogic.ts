@@ -132,12 +132,13 @@ export type Breakdown = {
 };
 
 const SUMMARY: [string, string[]][] = [
-  ["Subtotal", ["subtotal", "subTotal", "taxableAmount"]],
-  ["Discount", ["discount", "discountAmount"]],
+  ["Difference for the days left", ["proratedDifference", "proratedAmount", "difference"]],
+  ["Subtotal", ["subtotal", "subTotal", "taxableTotal", "taxableAmount"]],
+  ["Discount", ["discountTotal", "discount", "discountAmount", "cycleDiscount", "cycleDiscountAmount"]],
   ["CGST", ["cgst", "cgstAmount"]],
   ["SGST", ["sgst", "sgstAmount"]],
   ["IGST", ["igst", "igstAmount"]],
-  ["Tax", ["tax", "taxAmount", "gstAmount"]],
+  ["Tax", ["tax", "taxAmount", "gstAmount", "gst"]],
 ];
 
 export const readBreakdown = (record: Json | null): Breakdown => {
@@ -245,7 +246,9 @@ export type BillingDocument = {
   id: string;
   number: string;
   kind: string;
-  date: string;
+  issuedOn: string;
+  periodStart: string;
+  periodEnd: string;
   amount: number | null;
   currency: string;
   status: string;
@@ -257,9 +260,11 @@ export const readDocuments = (value: unknown): BillingDocument[] =>
     number:
       text(record, "documentNumber", "invoiceNumber", "requestNumber", "number") ||
       `Document ${index + 1}`,
-    kind: titleCase(text(record, "type", "documentType", "kind")),
-    date: text(record, "date", "issuedAt", "invoiceDate", "createdAt"),
-    amount: num(record, "totalAmount", "amount", "total", "amountDue"),
+    kind: titleCase(text(record, "docType", "type", "documentType", "kind")),
+    issuedOn: text(record, "issuedOn", "date", "issuedAt", "invoiceDate", "createdAt"),
+    periodStart: text(record, "periodStart"),
+    periodEnd: text(record, "periodEnd"),
+    amount: num(record, "grandTotal", "totalAmount", "amount", "total", "amountDue"),
     currency: text(record, "currency") || "INR",
     status: titleCase(text(record, "status")),
   }));

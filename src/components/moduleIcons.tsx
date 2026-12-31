@@ -7,6 +7,7 @@ import DashboardOutlined from "@mui/icons-material/DashboardOutlined";
 import FingerprintOutlined from "@mui/icons-material/FingerprintOutlined";
 import HowToRegOutlined from "@mui/icons-material/HowToRegOutlined";
 import MeetingRoomOutlined from "@mui/icons-material/MeetingRoomOutlined";
+import MoreTimeOutlined from "@mui/icons-material/MoreTimeOutlined";
 import PeopleAltOutlined from "@mui/icons-material/PeopleAltOutlined";
 import PolicyOutlined from "@mui/icons-material/PolicyOutlined";
 import SupportAgentOutlined from "@mui/icons-material/SupportAgentOutlined";
@@ -21,6 +22,7 @@ const byName: Record<string, ReactNode> = {
   Employees: <PeopleAltOutlined />,
   Attendance: <FingerprintOutlined />,
   Leave: <BeachAccessOutlined />,
+  "Permission Requests": <MoreTimeOutlined />,
   Payroll: <AttachMoneyOutlined />,
   Onboarding: <HowToRegOutlined />,
   "Help Desk": <SupportAgentOutlined />,
