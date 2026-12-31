@@ -313,7 +313,7 @@ const getTabRouteLabel = (pathname: string, search: string, isAdmin: boolean) =>
   } else if (segments[0] === "insurance") {
     if (segments[1] === "add") return "Add Coverage";
     if (segments[1] === "edit") return "Edit Coverage";
-    if (!segments[1]) return "Insurance Dashboard";
+    if (!segments[1]) return "Document Dashboard";
     if (segments[1] === "insurance") return "Document Management";
     return "Insurance";
   }

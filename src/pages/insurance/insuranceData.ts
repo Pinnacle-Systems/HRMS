@@ -41,6 +41,14 @@ export interface InsuranceRecord {
   vehicleMasterId?: string;
   /** Number at the time of saving, shown if the vehicle is later deleted */
   vehicleNumber?: string;
+  /** Foreign key: `machineId` of a Machine Master record; blank or absent when no machine is chosen */
+  machineMasterId?: string;
+  /** Machine Number at the time of saving, shown if the machine is later deleted */
+  machineNumber?: string;
+  /** Foreign key: `propertyId` of a Property Master record; absent on documents saved before the field existed */
+  propertyMasterId?: string;
+  /** Property Name at the time of saving, shown if the property is later deleted */
+  propertyName?: string;
   /** Values of the fields configured for the coverage and category */
   fields?: SavedField[];
   /** Coverage period as "YYYY-MM-DD"; blank on records saved without it */
@@ -85,6 +93,10 @@ export interface InsuranceFormValues {
   coverageCategory: string;
   vehicleMasterId: string;
   vehicleNumber: string;
+  machineMasterId: string;
+  machineNumber: string;
+  propertyMasterId: string;
+  propertyName: string;
   insuranceCompany: string;
   policyNo: string;
   insuranceTypeId: string;
@@ -145,6 +157,10 @@ export const EMPTY_INSURANCE_FORM: InsuranceFormValues = {
   coverageCategory: "",
   vehicleMasterId: "",
   vehicleNumber: "",
+  machineMasterId: "",
+  machineNumber: "",
+  propertyMasterId: "",
+  propertyName: "",
   insuranceCompany: "",
   policyNo: "",
   insuranceTypeId: "",
@@ -264,6 +280,38 @@ export function expiryReminder(
   return { tone: "soon", text: `Expires on ${on} (${days} ${days === 1 ? "Day" : "Days"} Remaining)` };
 }
 
+// ─── Insured Subject ────────────────────────────────────────────────────────
+
+export type CoverageSubject = "vehicle" | "machine" | "property";
+
+/** The master record a coverage insures, going by its name; null for any other coverage. */
+export function coverageSubject(item: string): CoverageSubject | null {
+  const name = item.trim().toLowerCase();
+  return name === "vehicle" || name === "machine" || name === "property" ? name : null;
+}
+
+/** The Vehicle, Machine and Property selections, all empty. */
+export const NO_SUBJECT = {
+  vehicleMasterId: "",
+  vehicleNumber: "",
+  machineMasterId: "",
+  machineNumber: "",
+  propertyMasterId: "",
+  propertyName: "",
+};
+
+/** Keeps only the selection that belongs to the coverage. Other coverages are left as they are. */
+export function onlySubjectValues<T extends typeof NO_SUBJECT & { item: string }>(values: T): T {
+  const subject = coverageSubject(values.item);
+  if (!subject) return values;
+  return {
+    ...values,
+    ...(subject === "vehicle" ? {} : { vehicleMasterId: "", vehicleNumber: "" }),
+    ...(subject === "machine" ? {} : { machineMasterId: "", machineNumber: "" }),
+    ...(subject === "property" ? {} : { propertyMasterId: "", propertyName: "" }),
+  };
+}
+
 // ─── Validation & Mapping ───────────────────────────────────────────────────
 
 export function validateInsuranceForm(values: InsuranceFormValues): InsuranceFormErrors {
@@ -271,7 +319,9 @@ export function validateInsuranceForm(values: InsuranceFormValues): InsuranceFor
 
   if (!values.item) errors.item = "Select a coverage";
   if (!values.coverageCategoryId) errors.coverageCategoryId = "Select a coverage category";
-  if (!values.vehicleMasterId) errors.vehicleMasterId = "Select a vehicle";
+  const subject = coverageSubject(values.item);
+  if (subject === "vehicle" && !values.vehicleMasterId) errors.vehicleMasterId = "Select a vehicle";
+  if (subject === "property" && !values.propertyMasterId) errors.propertyMasterId = "Select a property";
   (["idv", "premium"] as const).forEach((key) => {
     const amount = values[key];
     if (amount && (!AMOUNT_INPUT.test(amount) || Number.isNaN(Number(amount)))) {
@@ -325,6 +375,10 @@ export function recordToForm(record: InsuranceRecord): InsuranceFormValues {
     coverageCategory: record.coverageCategory ?? "",
     vehicleMasterId: record.vehicleMasterId ?? "",
     vehicleNumber: record.vehicleNumber ?? "",
+    machineMasterId: record.machineMasterId ?? "",
+    machineNumber: record.machineNumber ?? "",
+    propertyMasterId: record.propertyMasterId ?? "",
+    propertyName: record.propertyName ?? "",
     insuranceCompany: record.insuranceCompany ?? "",
     policyNo: record.policyNo ?? "",
     insuranceTypeId: record.insuranceTypeId ?? "",

@@ -1,6 +1,7 @@
 import { apiService } from "../api/api.config";
 import { API_ENDPOINTS } from "../api/endpoints";
 import {
+  onlySubjectValues,
   INSURANCE_STORAGE_KEY,
   docIdPrefix,
   newInsuranceKey,
@@ -41,7 +42,7 @@ const toNumber = (value: string) => (value ? Number(value) : null);
 
 function toPayload(values: InsuranceFormValues): InsurancePayload {
   return {
-    ...values,
+    ...onlySubjectValues(values),
     remarks: values.remarks.trim(),
     insuranceCompany: values.insuranceCompany.trim(),
     policyNo: values.policyNo.trim(),

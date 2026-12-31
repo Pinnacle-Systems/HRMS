@@ -1610,6 +1610,7 @@ export const API_ENDPOINTS = {
   INSURANCE: {
     BASE: "/insurance",
     BY_ID: (id: string) => `/insurance/${id}`,
+    MASTER_LIST: (master: string) => `/insurance/masters/${master}`,
     VEHICLES: "/insurance/vehicles",
     VEHICLE_BY_ID: (id: string) => `/insurance/vehicles/${id}`,
     VEHICLE_IMAGE: (id: string) => `/insurance/vehicles/${id}/image`,

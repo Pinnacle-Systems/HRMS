@@ -39,15 +39,15 @@ export default function InsuranceDashboardPage() {
   const total = rows.length;
   const cards = [
     {
-      label: "Total Insurance",
+      label: "Total Document",
       value: total,
-      detail: "All insurance records",
+      detail: "All document records",
       icon: <DescriptionOutlinedIcon />,
       tone: "text-blue-700 bg-blue-50",
       bar: "bg-blue-600",
     },
     {
-      label: "Current Month Insurance",
+      label: "Current Month Document",
       value: rows.filter(isCurrentMonth).length,
       detail: `Policies starting in ${dayjs().format("MMMM YYYY")}`,
       icon: <CalendarMonthOutlinedIcon />,
@@ -55,7 +55,7 @@ export default function InsuranceDashboardPage() {
       bar: "bg-emerald-500",
     },
     {
-      label: "Expired Total Insurance",
+      label: "Expired Total Document",
       value: rows.filter(isExpired).length,
       detail: "Policy end date has passed",
       icon: <EventBusyOutlinedIcon />,
@@ -68,15 +68,15 @@ export default function InsuranceDashboardPage() {
     <Box className="p-1.5">
       {/* Right padding keeps the text clear of the floating Menu & Settings icon. */}
       <div className="mb-4 pr-10 md:pr-[68px]">
-        <div className="!font-bold !text-gray-800 text-[12px]">Insurance Dashboard</div>
+        <div className="!font-bold !text-gray-800 text-[12px]">Document Dashboard</div>
         <div className="text-gray-500 text-[12px]">
-          Overview of vehicle, machine, and company insurance policies.
+          Overview of vehicle, machine, and company document policies.
         </div>
       </div>
 
       {status === "error" ? (
         <Paper variant="outlined" className="!rounded-md !bg-white px-2 py-8 text-center">
-          <div className="text-[12px] text-gray-500 mb-2">Could not load insurance records.</div>
+          <div className="text-[12px] text-gray-500 mb-2">Could not load document records.</div>
           <Button
             size="small"
             variant="outlined"
@@ -127,7 +127,7 @@ export default function InsuranceDashboardPage() {
           {status === "ready" && total === 0 && (
             <Paper variant="outlined" className="!rounded-md !bg-white px-2 py-8 text-center">
               <div className="text-[12px] text-gray-500">
-                No insurance records yet. Add one from Transaction &gt; Document Management.
+                No document records yet. Add one from Transaction &gt; Document Management.
               </div>
             </Paper>
           )}
