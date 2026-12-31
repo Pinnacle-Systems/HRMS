@@ -38,14 +38,14 @@ const ENTRIES: MasterMenuEntry[] = [
   {
     id: "dashboard",
     label: "Dashboard",
-    icon: <DashboardOutlinedIcon fontSize="small" />,
+    icon: <DashboardOutlinedIcon fontSize="small" className="!w-3.5" />,
     path: "/insurance",
     children: [],
   },
   {
     id: "master-data",
     label: "Masters",
-    icon: <StorageOutlinedIcon fontSize="small" />,
+    icon: <StorageOutlinedIcon fontSize="small" className="!w-3.5" />,
     children: [
       { label: "Vehicle Master", path: "/insurance/vehicle-master" },
       { label: "Machine Master", path: "/insurance/machine-master" },
@@ -71,13 +71,13 @@ const ENTRIES: MasterMenuEntry[] = [
   {
     id: "transaction",
     label: "Transaction",
-    icon: <SwapHorizOutlinedIcon fontSize="small" />,
+    icon: <SwapHorizOutlinedIcon fontSize="small" className="!w-4" />,
     children: [{ label: "Document Management", path: "/insurance/insurance" }],
   },
   {
     id: "settings",
     label: "Configuration",
-    icon: <SettingsOutlinedIcon fontSize="small" />,
+    icon: <SettingsOutlinedIcon fontSize="small" className="!w-4" />,
     children: [
       { label: "Document Page Config", path: "/insurance/insurance-configuration" },
     ],
@@ -146,9 +146,14 @@ export default function MasterMenu() {
             width: 32,
             height: 32,
             color: "#fff",
-            bgcolor: BLUE,
-            boxShadow: "0 2px 8px rgba(29, 99, 216, 0.4)",
-            "&:hover": { bgcolor: "#174fae" },
+            background: "linear-gradient(135deg, #093aeb 0%, #826e95 50%, #e14b24 100%)",
+            boxShadow: "0 3px 10px rgba(225, 106, 61, 0.35)",
+            transition: "all 0.3s ease",
+            "&:hover": {
+              background: "linear-gradient(135deg, #093aeb 10%, #8645ff 50%, #e85a2c 100%)",
+              boxShadow: "0 4px 14px rgba(225, 106, 61, 0.5)",
+              transform: "translateY(-1px)",
+            },
           }}
         >
           {open ? <CloseIcon fontSize="small" /> : <SettingsOutlinedIcon fontSize="small" />}
@@ -215,7 +220,7 @@ export default function MasterMenu() {
                           <Box
                             component="span"
                             className={active ? "" : "text-gray-500"}
-                            sx={{ display: "flex", color: active ? BLUE : undefined }}
+                            sx={{ display: "flex", color: active ? "var(--color-primary)" : undefined }}
                           >
                             {entry.icon}
                           </Box>

@@ -32,6 +32,7 @@ import {
   ALL_FIELDS, STORAGE_KEY, deleteMachine, formatAmount, formatDate, getMachines, insuredMachineIds,
   type MachineFieldKey, type MachineRecord,
 } from "./machineData";
+import { Delete, Edit } from "@mui/icons-material";
 
 type View = "Active" | "Inactive" | "all";
 type ColumnKey = MachineFieldKey | "machineId";
@@ -517,17 +518,17 @@ export default function MachineMasterPage() {
                   <TableCell align="center" className="!whitespace-nowrap">
                     <Tooltip title="View">
                       <IconButton size="small" aria-label={`View ${r.machineCode}`} onClick={() => setViewFor(r)} className="!p-0.5 !text-blue-600">
-                        <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />
+                        <VisibilityOutlinedIcon className="!w-4 !text-primary" />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Edit">
                       <IconButton size="small" aria-label={`Edit ${r.machineCode}`} onClick={() => openForm(r)} className="!p-0.5 !text-amber-600">
-                        <EditOutlinedIcon sx={{ fontSize: 16 }} />
+                        <Edit className="!w-4 text-blue-500" />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Delete">
                       <IconButton size="small" aria-label={`Delete ${r.machineCode}`} onClick={() => handleDelete(r)} className="!p-0.5 !text-red-600">
-                        <DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} />
+                        <Delete className="!w-4" />
                       </IconButton>
                     </Tooltip>
                   </TableCell>
