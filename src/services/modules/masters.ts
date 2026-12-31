@@ -6,6 +6,11 @@ export const normalizeMasterData = <T>(response: any): T[] => {
 };
 
 export const masterService = {
+  /** The items of an insurance master, such as "fuel-type". */
+  async getInsuranceMaster(master: string, params?: Record<string, unknown>) {
+    return apiService.get(API_ENDPOINTS.INSURANCE.MASTER_LIST(master), { params });
+  },
+
   async getCities(params?: Record<string, unknown>) {
     return apiService.get(API_ENDPOINTS.MASTER.GET_CITY, { params });
   },

@@ -259,8 +259,8 @@ export default function InsuranceMonthChart({ records }: { records: InsuranceRec
 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div className="font-bold text-gray-800">Month-wise Insurance Overview</div>
-          <div className="text-[11px] text-gray-500">Monthly distribution of insurance policies</div>
+          <div className="font-bold text-gray-800">Month-wise Document Overview</div>
+          <div className="text-[11px] text-gray-500">Monthly distribution of document policies</div>
         </div>
         {!minimized && (
           <div className="flex flex-wrap items-center gap-2">

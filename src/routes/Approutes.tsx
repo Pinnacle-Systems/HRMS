@@ -130,7 +130,12 @@ const CoveragePageConfigPage = lazy(() => import("../pages/insurance/CoveragePag
 const CoverageMasterPage = lazy(() => import("../pages/insurance/CoverageMasterPage.tsx"));
 const CoverageCategoryMasterPage = lazy(() => import("../pages/insurance/CoverageCategoryMasterPage.tsx"));
 const VehicleMasterPage = lazy(() => import("../pages/insurance/vehicle-master/VehicleMasterPage.tsx"));
+const MachineMasterPage = lazy(() => import("../pages/insurance/machine-master/MachineMasterPage.tsx"));
+const PropertyMasterPage = lazy(() => import("../pages/insurance/property-master/PropertyMasterPage.tsx"));
 const VehicleMasterRedirect = lazy(() => import("../pages/insurance/VehicleMasterRedirect.tsx"));
+const ItemMasterRedirect = lazy(() =>
+  import("../pages/insurance/VehicleMasterRedirect.tsx").then((m) => ({ default: m.ItemMasterRedirect })),
+);
 // const FuelTokenSystem = lazy(() => import("../pages/modules/FuelTokenSystem.tsx"));
 // const GatePass = lazy(() => import("../pages/modules/GatePass.tsx"));
 // const Canteen = lazy(() => import("../pages/modules/Canteen.tsx"));
@@ -653,6 +658,60 @@ const routeConfigs: RouteConfig[] = [
     requiresWorkspace: true,
   },
   {
+    path: "insurance/property-type",
+    element: <ItemMasterRedirect master="propertyType" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/property-category",
+    element: <ItemMasterRedirect master="propertyCategory" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/property-usage",
+    element: <ItemMasterRedirect master="propertyUsage" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/machine-group",
+    element: <ItemMasterRedirect master="machineGroup" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/manufacturer",
+    element: <ItemMasterRedirect master="manufacturer" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/supplier",
+    element: <ItemMasterRedirect master="supplier" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/machine-category",
+    element: <ItemMasterRedirect master="machineCategory" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/capacity-unit",
+    element: <ItemMasterRedirect master="capacityUnit" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
+    path: "insurance/machine-type",
+    element: <ItemMasterRedirect master="machineType" />,
+    allowedRoles: ["ADMIN"],
+    requiresWorkspace: true,
+  },
+  {
     path: "insurance/insurance-type",
     element: <VehicleMasterRedirect master="insuranceType" />,
     allowedRoles: ["ADMIN"],
@@ -672,13 +731,13 @@ const routeConfigs: RouteConfig[] = [
   },
   {
     path: "insurance/machine-master",
-    element: <InsurancePlaceholderPage title="Machine Master" />,
+    element: <MachineMasterPage />,
     allowedRoles: ["ADMIN"],
     requiresWorkspace: true,
   },
   {
     path: "insurance/building-master",
-    element: <InsurancePlaceholderPage title="Building Master" />,
+    element: <PropertyMasterPage />,
     allowedRoles: ["ADMIN"],
     requiresWorkspace: true,
   },

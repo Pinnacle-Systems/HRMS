@@ -107,7 +107,7 @@ export const SAMPLE_COVERAGE_CATEGORIES: CodeRecord[] = [
 // ─── Coverage Master ────────────────────────────────────────────────────────
 
 export const SAMPLE_COVERAGES: CodeRecord[] = [
-  code("coverage", 1, "Company", "SMP-COM", SAMPLE_COVERAGE_CATEGORIES[0].id),
+  code("coverage", 1, "Property", "SMP-COM", SAMPLE_COVERAGE_CATEGORIES[0].id),
   code("coverage", 2, "Machine", "SMP-MAC", SAMPLE_COVERAGE_CATEGORIES[1].id),
   code("coverage", 3, "Vehicle", "SMP-VEH", SAMPLE_COVERAGE_CATEGORIES[2].id),
 ];

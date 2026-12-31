@@ -1,0 +1,88 @@
+import type { PropertyFormValues, PropertyRecord } from "./propertyData";
+
+/** Written to localStorage the first time Property Master opens. */
+const sample = (n: number, values: Partial<PropertyFormValues>): PropertyRecord => ({
+  // Every key is present; fields a sample does not use stay empty.
+  ...({
+    description: "", surveyNumber: "", latitude: "", longitude: "",
+    jointDetails: "", ownerContact: "", ownerEmail: "", purchaseDate: "", purchaseValue: "",
+    marketValue: "", registrationNumber: "", registrationDate: "", leaseStartDate: "",
+    leaseEndDate: "", monthlyRent: "", jointOwnerName: "", jointOwnerContact: "", jointOwnerShare: "",
+    builtUpArea: "", carpetArea: "", openArea: "", floors: "", rooms: "", constructionYear: "",
+    buildingStructure: "", constructionType: "", roofType: "", wallType: "", foundationType: "",
+    completionDate: "", buildingCondition: "",
+    attachments: [],
+    // The samples name their places; the form looks the ids up in the masters.
+    countryId: "", stateId: "", cityId: "",
+  } as unknown as PropertyFormValues),
+  country: "India",
+  state: "Tamil Nadu",
+  ...values,
+  propertyId: `PROP-${String(n).padStart(4, "0")}`,
+  createdAt: `2026-01-0${n}T09:00:00.000Z`,
+  updatedAt: `2026-01-0${n}T09:00:00.000Z`,
+});
+
+export const SAMPLE_PROPERTIES: PropertyRecord[] = [
+  sample(1, {
+    propertyName: "Main Manufacturing Factory", propertyType: "Industrial", propertyCategory: "Owned",
+    propertyUsage: "Manufacturing", propertyStatus: "Active",
+    description: "Primary production unit with machine shop and assembly lines.",
+    addressLine1: "Plot 24, SIDCO Industrial Estate",
+    city: "Coimbatore", postalCode: "641021", surveyNumber: "SF 214/2A",
+    latitude: "10.9379", longitude: "76.9675",
+    ownershipType: "Owned", ownerName: "Company Trust", ownerContact: "9840012345",
+    ownerEmail: "estates@example.com", purchaseDate: "2016-06-15", purchaseValue: "42500000",
+    marketValue: "78000000", registrationNumber: "DOC-4521/2016", registrationDate: "2016-06-20",
+    landArea: "3.5", areaUnit: "Acre", builtUpArea: "68000", carpetArea: "61000", openArea: "84000",
+    floors: "2", rooms: "14", constructionYear: "2017", buildingStructure: "Pre-Engineered Building",
+    constructionType: "Permanent", roofType: "Metal Sheet", wallType: "Brick and sheet cladding",
+    foundationType: "Isolated footing", completionDate: "2017-11-30", buildingCondition: "Good",
+  }),
+  sample(2, {
+    propertyName: "Corporate Office Building", propertyType: "Commercial", propertyCategory: "Owned",
+    propertyUsage: "Office", propertyStatus: "Active",
+    addressLine1: "118, Avinashi Road",
+    city: "Coimbatore", postalCode: "641004", surveyNumber: "TS 88/4",
+    ownershipType: "Owned", ownerName: "Company Trust", ownerContact: "9840012345",
+    ownerEmail: "estates@example.com", purchaseDate: "2019-02-11", purchaseValue: "36000000",
+    marketValue: "54000000", registrationNumber: "DOC-1187/2019", registrationDate: "2019-02-18",
+    landArea: "12000", areaUnit: "Sq. Ft", builtUpArea: "32000", carpetArea: "27500",
+    floors: "4", rooms: "36", constructionYear: "2018", buildingStructure: "RCC",
+    constructionType: "Permanent", roofType: "RCC", wallType: "Brick masonry",
+    foundationType: "Raft", completionDate: "2018-12-05", buildingCondition: "Excellent",
+  }),
+  sample(3, {
+    propertyName: "Raw Material Storage Warehouse", propertyType: "Industrial", propertyCategory: "Leased",
+    propertyUsage: "Storage", propertyStatus: "Active",
+    addressLine1: "SF 56, Perundurai SIPCOT", city: "Erode", postalCode: "638052",
+    ownershipType: "Leased", ownerName: "R. Subramanian", ownerContact: "9443216780",
+    ownerEmail: "subramanian@example.com", leaseStartDate: "2023-04-01", leaseEndDate: "2028-03-31",
+    monthlyRent: "185000", marketValue: "21000000",
+    landArea: "1.2", areaUnit: "Acre", builtUpArea: "22000", floors: "1", rooms: "3",
+    constructionYear: "2015", buildingStructure: "Steel Structure", constructionType: "Permanent",
+    roofType: "Metal Sheet", buildingCondition: "Good",
+  }),
+  sample(4, {
+    propertyName: "Residential Staff Quarters", propertyType: "Residential", propertyCategory: "Owned",
+    propertyUsage: "Residential", propertyStatus: "Under Maintenance",
+    addressLine1: "7, Kamaraj Nagar", city: "Tiruppur", postalCode: "641602",
+    ownershipType: "Owned", ownerName: "Company Trust", ownerContact: "9840012345",
+    purchaseDate: "2014-09-03", purchaseValue: "9800000", marketValue: "17500000",
+    registrationNumber: "DOC-3302/2014", registrationDate: "2014-09-10",
+    landArea: "20", areaUnit: "Cent", builtUpArea: "9600", floors: "3", rooms: "24",
+    constructionYear: "2012", buildingStructure: "Load Bearing", constructionType: "Permanent",
+    roofType: "RCC", buildingCondition: "Average",
+  }),
+  sample(5, {
+    propertyName: "Commercial Retail Building", propertyType: "Commercial", propertyCategory: "Rented",
+    propertyUsage: "Commercial", propertyStatus: "Inactive",
+    addressLine1: "42, Cherry Road", city: "Salem", postalCode: "636007",
+    ownershipType: "Rented", ownerName: "Meena Krishnan", ownerContact: "9791234560",
+    ownerEmail: "meena@example.com", leaseStartDate: "2022-07-01", leaseEndDate: "2027-06-30",
+    monthlyRent: "65000", marketValue: "12500000",
+    landArea: "2400", areaUnit: "Sq. Ft", builtUpArea: "4200", carpetArea: "3600", floors: "2",
+    rooms: "6", constructionYear: "2010", buildingStructure: "RCC", constructionType: "Permanent",
+    roofType: "RCC", buildingCondition: "Good",
+  }),
+];

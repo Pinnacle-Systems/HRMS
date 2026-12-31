@@ -7,6 +7,8 @@ export interface PlaceOption {
   name: string;
   /** Set on a state. */
   countryId?: string;
+  /** Set on a city. */
+  stateId?: string;
 }
 
 const PAGE_SIZE = 500;
@@ -23,7 +25,13 @@ export async function fetchPlaces(request: Request): Promise<PlaceOption[]> {
     const content: any[] = paged || response?.data || response || [];
     const before = places.size;
     content.forEach((c) => {
-      if (c.id && c.name) places.set(String(c.id), { id: String(c.id), name: c.name, countryId: c.countryId });
+      if (!c.id || !c.name) return;
+      places.set(String(c.id), {
+        id: String(c.id),
+        name: c.name,
+        countryId: c.countryId ?? c.country?.id,
+        stateId: c.stateId ?? c.state?.id,
+      });
     });
     const total: number | undefined = response?.data?.totalElements ?? response?.data?.total;
     const done = total === undefined ? content.length < PAGE_SIZE : places.size >= total;
@@ -69,6 +77,13 @@ function usePlaces(key: string, request: (key: string) => Request) {
 const countryRequest = (): Request => (params) => masterService.getCountries(params);
 const stateRequest = (countryId: string): Request => () => masterService.getStatesByCountry(countryId);
 const cityRequest = (stateId: string): Request => () => masterService.getCitiesByState(stateId);
+
+const allStatesRequest = (): Request => (params) => masterService.getStates(params);
+const allCitiesRequest = (): Request => (params) => masterService.getCities(params);
+
+/** The whole master, read once `wanted`; the caller keeps the entries under the chosen parent. */
+export const useAllStates = (wanted: boolean) => usePlaces(wanted ? "all-states" : "", allStatesRequest);
+export const useAllCities = (wanted: boolean) => usePlaces(wanted ? "all-cities" : "", allCitiesRequest);
 
 export const useCountries = () => usePlaces("countries", countryRequest);
 export const useStates = (countryId: string) => usePlaces(countryId, stateRequest);

@@ -65,8 +65,8 @@ const COLUMNS = [
   ["S.No", "5.3%"],
   ["Coverage", "11.3%"],
   ["Coverage Category", "22.1%"],
-  ["Field Label", "21.3%"],
-  ["Field Key (Internal Variable)", "21.2%"],
+  ["Field Label (e.g Vehicle Unit)", "21.3%"],
+  ["Field Key (e.g vehicle_unit)", "21.2%"],
   ["Input Type", "12.5%"],
   ["Action", "6.3%"],
 ];

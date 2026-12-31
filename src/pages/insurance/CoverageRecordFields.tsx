@@ -8,7 +8,9 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import AttachmentField from "./AttachmentField";
 import { loadConfiguredFields, type ConfiguredField } from "./coverageConfiguration";
 import { fieldGridSx, MULTILINE_SX } from "./fieldGridSx";
-import { AMOUNT_INPUT, INSURANCE_STATUSES, RENEWAL_FREQUENCIES, type InsuranceFormErrors, type InsuranceFormValues } from "./insuranceData";
+import { AMOUNT_INPUT, coverageSubject, NO_SUBJECT, INSURANCE_STATUSES, RENEWAL_FREQUENCIES, type InsuranceFormErrors, type InsuranceFormValues } from "./insuranceData";
+import { getMachines } from "./machine-master/machineData";
+import { getProperties } from "./property-master/propertyData";
 import { useCoverageOptions } from "./useCoverageOptions";
 import { listVehicles } from "./vehicle-master/vehicleApi";
 import { loadVehicles, type VehicleRecord } from "./vehicle-master/vehicleData";
@@ -17,6 +19,24 @@ import { loadVehicles, type VehicleRecord } from "./vehicle-master/vehicleData";
 function readVehicles() {
   try {
     return { rows: loadVehicles(), error: "" };
+  } catch (err) {
+    return { rows: [], error: (err as Error).message };
+  }
+}
+
+/** Machine Master records, or why they could not be read. */
+function readMachines() {
+  try {
+    return { rows: getMachines(), error: "" };
+  } catch (err) {
+    return { rows: [], error: (err as Error).message };
+  }
+}
+
+/** Property Master records, or why they could not be read. */
+function readProperties() {
+  try {
+    return { rows: getProperties(), error: "" };
   } catch (err) {
     return { rows: [], error: (err as Error).message };
   }
@@ -57,8 +77,8 @@ interface Props {
 }
 
 /**
- * Coverage, Coverage Category, Vehicle, the policy details, the coverage period and reminder, the
- * fields configured for the coverage and category, and Status.
+ * Coverage, Coverage Category, the Vehicle, Machine or Property that the coverage is for, the policy
+ * details, the coverage period and reminder, the fields configured for the coverage and category, and Status.
  * Mounted with the popup, so the masters are read afresh on every opening.
  */
 export default function CoverageRecordFields({ form, errors, onChange, recordId }: Props) {
@@ -92,6 +112,32 @@ export default function CoverageRecordFields({ form, errors, onChange, recordId 
         number: form.vehicleNumber,
       })
     : null;
+
+  const [machines] = useState(readMachines);
+  const machineOptions = machines.rows
+    // Inactive machines cannot be newly picked, but a saved one stays visible.
+    .filter((m) => m.activeStatus === "Active" || m.machineId === form.machineMasterId)
+    .map((m) => ({ id: m.machineId, number: m.machineCode }));
+  const machine = form.machineMasterId
+    ? (machineOptions.find((m) => m.id === form.machineMasterId) ?? {
+        id: form.machineMasterId,
+        number: form.machineNumber,
+      })
+    : null;
+
+  const [properties] = useState(readProperties);
+  const propertyOptions = properties.rows
+    // Inactive and sold properties cannot be newly picked, but a saved one stays visible.
+    .filter((p) => !["Inactive", "Sold"].includes(p.propertyStatus) || p.propertyId === form.propertyMasterId)
+    .map((p) => ({ id: p.propertyId, name: p.propertyName }));
+  const property = form.propertyMasterId
+    ? (propertyOptions.find((p) => p.id === form.propertyMasterId) ?? {
+        id: form.propertyMasterId,
+        name: form.propertyName,
+      })
+    : null;
+
+  const subject = coverageSubject(form.item);
 
   const configured = loadConfiguredFields(form.item, form.coverageCategoryId);
 
@@ -233,9 +279,10 @@ export default function CoverageRecordFields({ form, errors, onChange, recordId 
           options={coverageOptions}
           value={form.item || null}
           noOptionsText="No coverages found"
-          onChange={(_, v) =>
-            onChange({ item: v ?? "", coverageCategoryId: "", coverageCategory: "", fields: [] }, "item")
-          }
+          onChange={(_, v) => {
+            // A selection made for another coverage must not be saved with this one.
+            onChange({ ...NO_SUBJECT, item: v ?? "", coverageCategoryId: "", coverageCategory: "", fields: [] }, "item");
+          }}
           renderInput={(params) => (
             <TextField
               {...params}
@@ -274,33 +321,94 @@ export default function CoverageRecordFields({ form, errors, onChange, recordId 
           )}
         />
 
-        <Autocomplete
-          options={
-            vehicle && !vehicleOptions.some((v) => v.id === vehicle.id)
-              ? [...vehicleOptions, vehicle]
-              : vehicleOptions
-          }
-          value={vehicle}
-          getOptionKey={(v) => v.id}
-          getOptionLabel={(v) => v.number}
-          isOptionEqualToValue={(v, selectedVehicle) => v.id === selectedVehicle.id}
-          noOptionsText="No active vehicles in Vehicle Master"
-          onChange={(_, v) =>
-            onChange({ vehicleMasterId: v?.id ?? "", vehicleNumber: v?.number ?? "" }, "vehicleMasterId")
-          }
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              required
-              label="Vehicle"
-              placeholder="Select vehicle number"
-              error={Boolean(errors.vehicleMasterId || vehicles.error)}
-              helperText={
-                vehicles.error ? `Could not load Vehicle Master: ${vehicles.error}` : errors.vehicleMasterId
-              }
-            />
-          )}
-        />
+        {subject === "vehicle" && (
+          <Autocomplete
+            options={
+              vehicle && !vehicleOptions.some((v) => v.id === vehicle.id)
+                ? [...vehicleOptions, vehicle]
+                : vehicleOptions
+            }
+            value={vehicle}
+            getOptionKey={(v) => v.id}
+            getOptionLabel={(v) => v.number}
+            isOptionEqualToValue={(v, selectedVehicle) => v.id === selectedVehicle.id}
+            noOptionsText="No active vehicles in Vehicle Master"
+            onChange={(_, v) =>
+              onChange({ vehicleMasterId: v?.id ?? "", vehicleNumber: v?.number ?? "" }, "vehicleMasterId")
+            }
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                required
+                label="Vehicle"
+                placeholder="Select vehicle number"
+                error={Boolean(errors.vehicleMasterId || vehicles.error)}
+                helperText={
+                  vehicles.error ? `Could not load Vehicle Master: ${vehicles.error}` : errors.vehicleMasterId
+                }
+              />
+            )}
+          />
+        )}
+
+        {subject === "machine" && (
+          <Autocomplete
+            options={
+              machine && !machineOptions.some((m) => m.id === machine.id)
+                ? [...machineOptions, machine]
+                : machineOptions
+            }
+            value={machine}
+            getOptionKey={(m) => m.id}
+            getOptionLabel={(m) => m.number}
+            isOptionEqualToValue={(m, selectedMachine) => m.id === selectedMachine.id}
+            noOptionsText="No active machines in Machine Master"
+            onChange={(_, m) =>
+              onChange({ machineMasterId: m?.id ?? "", machineNumber: m?.number ?? "" }, "machineMasterId")
+            }
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Machine"
+                placeholder="Select machine number"
+                error={Boolean(machines.error)}
+                helperText={machines.error ? `Could not load Machine Master: ${machines.error}` : undefined}
+              />
+            )}
+          />
+        )}
+
+        {subject === "property" && (
+          <Autocomplete
+            options={
+              property && !propertyOptions.some((p) => p.id === property.id)
+                ? [...propertyOptions, property]
+                : propertyOptions
+            }
+            value={property}
+            getOptionKey={(p) => p.id}
+            getOptionLabel={(p) => p.name}
+            isOptionEqualToValue={(p, selectedProperty) => p.id === selectedProperty.id}
+            noOptionsText="No properties available"
+            onChange={(_, p) =>
+              onChange({ propertyMasterId: p?.id ?? "", propertyName: p?.name ?? "" }, "propertyMasterId")
+            }
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                required
+                label="Property"
+                placeholder="Select property"
+                error={Boolean(errors.propertyMasterId || properties.error)}
+                helperText={
+                  properties.error
+                    ? `Could not load Property Master: ${properties.error}`
+                    : errors.propertyMasterId
+                }
+              />
+            )}
+          />
+        )}
 
         {renderText("insuranceCompany", "Company")}
         {renderText("policyNo", "Policy Number")}

@@ -185,6 +185,11 @@ export async function updateVehicle(record: VehicleRecord, payload: VehiclePaylo
   return { ...saved, id: record.id };
 }
 
+/** `id` is the database key, not the readable Vehicle ID. */
+export async function removeVehicle(id: string): Promise<void> {
+  ensureSuccess(await apiService.delete(API_ENDPOINTS.INSURANCE.VEHICLE_BY_ID(encodeURIComponent(id))));
+}
+
 export async function listVehicles(): Promise<VehicleRecord[]> {
   const rows = new Map<string, VehicleRecord>();
   for (let page = 0; ; page++) {

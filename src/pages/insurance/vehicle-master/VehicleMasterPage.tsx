@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box, Button, Chip, CircularProgress, IconButton, Menu, MenuItem, Table, TableBody, TableCell,
@@ -26,7 +26,7 @@ import { operatorLabels } from "../../../types/filterOperators";
 import { getRowColor } from "../../const";
 import VehicleFormDialog from "./VehicleFormDialog";
 import VehicleViewDialog from "./VehicleViewDialog";
-import { apiErrorMessage, getVehicle, listVehicles, vehicleImageSrc } from "./vehicleApi";
+import { apiErrorMessage, getVehicle, listVehicles, vehicleImageSrc, removeVehicle } from "./vehicleApi";
 import {
   ALL_SECTIONS, formatDate, isInsuranceExpired, isInsured,
   type VehicleFieldKey, type VehicleRecord,
@@ -93,7 +93,7 @@ function matchesRule(record: VehicleRecord, rule: FilterRule): boolean {
 }
 
 export default function VehicleMasterPage() {
-  const { showSnackbar } = useUI();
+  const { showSnackbar, showConfirmDialog } = useUI();
   const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
@@ -152,8 +152,36 @@ export default function VehicleMasterPage() {
     masters.reload();
     setForm((prev) => ({ open: true, record, key: prev.key + 1 }));
   };
-  // There is no delete endpoint yet.
-  const notAvailable = () => showSnackbar("Deleting vehicles is not available yet.", "info");
+  // The ref blocks a second request at once; the state greys out the row's icon.
+  const deleteRequests = useRef(new Set<string>());
+  const [deletingIds, setDeletingIds] = useState<string[]>([]);
+
+  const deleteRow = async (row: VehicleRecord) => {
+    if (deleteRequests.current.has(row.id)) return;
+    deleteRequests.current.add(row.id);
+    setDeletingIds([...deleteRequests.current]);
+    try {
+      await removeVehicle(row.id);
+      // The table and the summary cards are both worked out from this list.
+      setServerRows((list) => list.filter((r) => r.id !== row.id));
+      showSnackbar("Vehicle deleted successfully.", "success");
+    } catch (err) {
+      showSnackbar(apiErrorMessage(err), "error");
+    } finally {
+      deleteRequests.current.delete(row.id);
+      setDeletingIds([...deleteRequests.current]);
+    }
+  };
+
+  const confirmDelete = (row: VehicleRecord) =>
+    showConfirmDialog({
+      title: "Delete Vehicle?",
+      message: "Are you sure you want to delete this vehicle?",
+      confirmText: "Delete",
+      cancelText: "Cancel",
+      variant: "danger",
+      onConfirm: () => void deleteRow(row),
+    });
 
   /** Reads the vehicle again by its Vehicle ID, so the popup shows what the server holds now. */
   const openWithDetails = async (row: VehicleRecord, mode: "view" | "edit") => {
@@ -503,8 +531,8 @@ export default function VehicleMasterPage() {
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Delete">
-                      <IconButton size="small" aria-label={`Delete ${r.vehicleNumber}`} onClick={notAvailable} className="!p-0.5 !text-red-600">
-                        <DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} />
+                      <IconButton size="small" aria-label={`Delete ${r.vehicleNumber}`} onClick={() => confirmDelete(r)} disabled={deletingIds.includes(r.id)} className="!p-0.5 !text-red-600">
+                        {deletingIds.includes(r.id) ? <CircularProgress size={14} /> : <DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} />}
                       </IconButton>
                     </Tooltip>
                   </TableCell>

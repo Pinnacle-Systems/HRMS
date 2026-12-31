@@ -28,6 +28,8 @@ import {
 } from "@mui/icons-material";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { categoryService } from "../../../services/modules/category";
+import { masterService } from "../../../services/modules/masters";
+import { matchesMaster } from "../../insurance/vehicle-master/vehicleMasters";
 import { useUI } from "../../../context/Snackbar";
 import { GlobalPagination } from "../../../components/GlobalPagination";
 import { getRowColor, handleEnterAsTab } from "../../const";
@@ -43,7 +45,38 @@ interface CategoryItem {
 interface Category {
   id: string;
   categoryName: string;
+  categoryKey?: string;
   enabled: boolean;
+}
+
+/**
+ * One page of the Fuel Type list. The server may page it itself; when it returns the whole
+ * list, searching and paging are done here.
+ */
+async function loadFuelTypes(page: number, size: number, search: string) {
+  const response: any = await masterService.getInsuranceMaster("fuel-type", {
+    page,
+    size,
+    ...(search ? { search } : {}),
+  });
+  if (response?.success === false) throw new Error(response.message || "Failed to load fuel types");
+  const data = response?.data ?? response;
+  const paged = Array.isArray(data?.content);
+  const rows = paged ? data.content : data;
+  if (!Array.isArray(rows)) throw new Error("Unexpected response while loading fuel types");
+  const items: CategoryItem[] = rows.map((row: any) => ({
+    id: String(row.id ?? ""),
+    code: row.code ?? "",
+    name: row.name ?? "",
+    active: row.active ?? row.isActive ?? String(row.status ?? "").toLowerCase() === "active",
+  }));
+  if (paged) return { items, total: data.totalElements ?? data.total ?? items.length };
+
+  const q = search.trim().toLowerCase();
+  const found = q ? items.filter((i) => `${i.code} ${i.name}`.toLowerCase().includes(q)) : items;
+  // A page emptied by a delete or a search falls back to the last one that has rows.
+  const start = Math.min(page, Math.max(0, Math.ceil(found.length / size) - 1)) * size;
+  return { items: found.slice(start, start + size), total: found.length };
 }
 
 const MAX_BULK_DELETE_ITEMS = 200;
@@ -81,6 +114,19 @@ export default function CategoryItems() {
     if (!category?.id) return;
     showSpinner();
     try {
+      if (matchesMaster("fuelType", category.categoryKey) || matchesMaster("fuelType", category.categoryName)) {
+        try {
+          const list = await loadFuelTypes(page, limit, searchTerm);
+          setItems(list.items);
+          setTotal(list.total);
+        } catch (error: any) {
+          // Rows from an earlier load would pass for the current list.
+          setItems([]);
+          setTotal(0);
+          showSnackbar(error?.response?.data?.message || error.message || "Failed to load fuel types", "error");
+        }
+        return;
+      }
       const params: any = {
         page: page,
         size: limit,
