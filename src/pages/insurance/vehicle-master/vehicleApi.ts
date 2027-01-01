@@ -97,13 +97,12 @@ export function vehicleImageSrc(url: string): string {
   }
 }
 
-/** Stores or replaces the picture and returns its address. Sent as `file`, like logos and employee photos. */
+/** Stores the picture and returns its address. `vehicleId` is the readable one, such as VEH-0001. */
 export async function uploadVehicleImage(vehicleId: string, file: File): Promise<string> {
   const formData = new FormData();
   formData.append("file", file);
-  const response: any = ensureSuccess(
-    await apiService.post(API_ENDPOINTS.INSURANCE.VEHICLE_IMAGE(encodeURIComponent(vehicleId)), formData),
-  );
+  formData.append("vehicleId", vehicleId);
+  const response: any = ensureSuccess(await apiService.post(API_ENDPOINTS.INSURANCE.VEHICLE_IMAGE, formData));
   const data = response?.data;
   const url =
     typeof data === "string" ? data : (data?.vehicleImageUrl ?? data?.vehicle_image_url ?? data?.imageUrl ?? data?.url);
@@ -171,15 +170,26 @@ export async function getVehicle(vehicleId: string): Promise<VehicleRecord> {
     await apiService.get(API_ENDPOINTS.INSURANCE.VEHICLE_BY_ID(encodeURIComponent(vehicleId))),
   );
   const row = response?.data ?? response;
+  console.log("vehicle edit data", row);
   if (!row || !(row.id ?? row.vehicleId ?? row.vehicle_id)) throw new Error("Vehicle not found");
   const [record] = await withPlaceNames([toRecord(row)]);
   return record;
 }
 
-/** Sends every field of the form, the same as for a new vehicle. */
+/** Which vehicle an edit is for. A value the server never gave is left out. */
+function identity({ id, vehicleId, vehicleNumber, createdAt, updatedAt }: VehicleRecord) {
+  // `toRecord` puts the number in place of a missing database key.
+  const known = { id: id === vehicleNumber ? "" : id, vehicleId, createdAt, updatedAt };
+  return Object.fromEntries(Object.entries(known).filter(([, value]) => value));
+}
+
+/** Sends every field of the form, the same as for a new vehicle, and the record's identity. */
 export async function updateVehicle(record: VehicleRecord, payload: VehiclePayload): Promise<VehicleRecord> {
   const response: any = ensureSuccess(
-    await apiService.put(API_ENDPOINTS.INSURANCE.VEHICLE_BY_ID(encodeURIComponent(record.vehicleId)), payload),
+    await apiService.put(API_ENDPOINTS.INSURANCE.VEHICLE_BY_ID(encodeURIComponent(record.vehicleId)), {
+      ...payload,
+      ...identity(record),
+    }),
   );
   const [saved] = await withPlaceNames([toRecord({ ...record, ...payload, ...response?.data })]);
   return { ...saved, id: record.id };

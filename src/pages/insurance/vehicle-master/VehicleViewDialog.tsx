@@ -2,6 +2,8 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconBut
 import CloseIcon from "@mui/icons-material/Close";
 
 import { InfoRow, SectionTitle } from "../InsuranceShared";
+import MachineAttachments from "../machine-master/MachineAttachments";
+import { loadVehicleDocuments } from "./vehicleAttachments";
 import { vehicleImageSrc } from "./vehicleApi";
 import { ALL_SECTIONS, formatDate, type VehicleRecord } from "./vehicleData";
 
@@ -46,6 +48,12 @@ export default function VehicleViewDialog({ record, onClose, onEdit }: Props) {
                 </div>
               </div>
             ))}
+            <div>
+              <SectionTitle>Supporting Documents</SectionTitle>
+              <div className="mt-2">
+                <MachineAttachments value={loadVehicleDocuments(record.id).attachments} />
+              </div>
+            </div>
           </div>
         )}
       </DialogContent>

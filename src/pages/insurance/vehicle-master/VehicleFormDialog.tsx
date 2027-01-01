@@ -22,9 +22,11 @@ import {
   MASTER_FIELDS, MASTER_FIELD_KEYS, isMasterField, type useVehicleMasters,
 } from "./vehicleMasters";
 import {
-  apiErrorMessage, createVehicle, toVehiclePayload, updateVehicle, uploadVehicleImage, withImageUrl,
+  apiErrorMessage, createVehicle, getVehicle, toVehiclePayload, updateVehicle, uploadVehicleImage, withImageUrl,
 } from "./vehicleApi";
-import VehicleImageUpload from "./VehicleImageUpload";
+import MachineAttachments from "../machine-master/MachineAttachments";
+import { readAttachment } from "../attachmentStore";
+import { loadVehicleDocuments, saveVehicleDocuments } from "./vehicleAttachments";
 import { useCities, useCountries, useStates, type PlaceOption } from "./useCities";
 
 interface Props {
@@ -38,6 +40,9 @@ interface Props {
   /** Given the record as added or updated. */
   onSaved: (saved: VehicleRecord) => void;
 }
+
+/** What a vehicle's supporting documents may be. */
+const DOCUMENT_EXTENSIONS = ["pdf", "jpg", "jpeg", "png"];
 
 /** Several fields per row inside each half, so the desktop form fits without scrolling. */
 const sectionGridSx = {
@@ -68,8 +73,8 @@ export default function VehicleFormDialog({ open, record, vehicles, masters, onC
   const [form, setForm] = useState<VehicleFormValues>(initialForm);
   const [errors, setErrors] = useState<VehicleFormErrors>({});
   const [saving, setSaving] = useState(false);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imageRemoved, setImageRemoved] = useState(false);
+  const [documents] = useState(() => loadVehicleDocuments(record?.id));
+  const [attachments, setAttachments] = useState(documents.attachments);
   const countries = useCountries();
   // Records saved while these were text boxes have only names, so the id is looked up by name.
   const idOf = (options: PlaceOption[], id: string, name: string) =>
@@ -131,36 +136,68 @@ export default function VehicleFormDialog({ open, record, vehicles, masters, onC
       setSaving(true);
       // Ownership type has no field on this form, so an edit sends back what the record had.
       const base = record ? { ...record, ...values } : values;
-      // A new vehicle has no picture yet. An edit leaves an address it does not know out, so as not to clear it.
-      let imageUrl = !record || imageRemoved ? "" : record.vehicleImageUrl || undefined;
+      // The server holds one picture, so the first image among the documents is sent as that.
+      const image = attachments.find((a) => a.type.startsWith("image/"));
+      let imageId = documents.imageId;
       let imageError = "";
-      // The picture is stored against a Vehicle ID. An edit has one, so its address goes with the changes.
-      if (record && imageFile) {
-        try {
-          imageUrl = await uploadVehicleImage(record.vehicleId, imageFile);
-        } catch (err) {
-          imageError = apiErrorMessage(err);
-        }
+      let imageSent = false;
+
+      // const uploadNewImage = async (NewvehicleId: string) => {
+      //   if(image1) return undefined;
+      //   return url;
+      // };
+      
+      const uploadImage = async (vehicleId: string) => {
+        if (!image) return undefined;
+        const blob = image.file ?? (await readAttachment(image.id));
+        if (!blob) throw new Error("The image is not available in this browser");
+        const url = await uploadVehicleImage(vehicleId, new File([blob], image.name, { type: image.type }));
+        imageId = image.id;
+        return url;
+      };
+      // A new vehicle has no picture yet. An edit leaves an address it does not know out, so as not to
+      // clear it, unless the picture sent from here has been removed along with every other image.
+      let imageUrl = !record ? "" : record.vehicleImageUrl || undefined;
+      if (record && !image && imageId) {
+        imageUrl = "";
+        imageId = "";
       }
       const payload = toVehiclePayload(base, imageUrl);
       let saved = record ? await updateVehicle(record, payload) : await createVehicle(payload);
-      // A new vehicle gets its ID by being saved, so the picture follows and is then recorded on it.
-      if (!record && imageFile) {
+      // The picture follows the save, which gives a new vehicle its ID, and is then recorded on it.
+      if (image && image.id !== imageId) {
         try {
           if (!saved.vehicleId) throw new Error("The server returned no Vehicle ID");
-          const url = await uploadVehicleImage(saved.vehicleId, imageFile);
-          saved = await updateVehicle(saved, withImageUrl(payload, url));
+          const url = await uploadImage(saved.vehicleId);
+          saved = await updateVehicle(saved, withImageUrl(payload, url ?? ""));
+          imageSent = true;
         } catch (err) {
+          // Not recorded on the vehicle, so the next save sends it again.
+          imageId = documents.imageId;
           imageError = apiErrorMessage(err);
         }
       }
+      let documentError = "";
+      try {
+        // A reply without the database key leaves the number in its place, so the key is read back.
+        const { id } = attachments.length && saved.id === saved.vehicleNumber && saved.vehicleId
+          ? await getVehicle(saved.vehicleId)
+          : saved;
+        await saveVehicleDocuments(id, { attachments, imageId });
+      } catch (err) {
+        documentError = apiErrorMessage(err);
+      }
       const done = record ? "Vehicle updated" : "Vehicle added";
       // The vehicle is stored either way, so the popup closes: saving again would add it twice.
+      const problems = [
+        imageError && `the image was not uploaded: ${imageError}`,
+        documentError && `the documents were not saved: ${documentError}`,
+      ].filter(Boolean);
       showSnackbar(
-        imageError
-          ? `${done}, but the image was not uploaded: ${imageError}. The details are saved; use Edit to add the image again.`
-          : `${done} successfully`,
-        imageError ? "error" : "success",
+        problems.length
+          ? `${done}, but ${problems.join("; ")}. The details are saved; use Edit to add the files again.`
+          : `${done}${imageSent ? " and image uploaded" : ""} successfully`,
+        problems.length ? "error" : "success",
       );
       onSaved(saved);
     } catch (err) {
@@ -369,17 +406,11 @@ export default function VehicleFormDialog({ open, record, vehicles, masters, onC
               {renderSection(
                 BASIC_SECTION,
                 <>
-                  <VehicleImageUpload
-                    file={imageFile}
-                    savedUrl={imageRemoved ? "" : (record?.vehicleImageUrl ?? "")}
-                    onSelect={(file) => {
-                      setImageFile(file);
-                      setImageRemoved(false);
-                    }}
-                    onRemove={() => {
-                      setImageFile(null);
-                      setImageRemoved(true);
-                    }}
+                  <MachineAttachments
+                    value={attachments}
+                    onChange={setAttachments}
+                    extensions={DOCUMENT_EXTENSIONS}
+                    checkMimeType
                   />
                   <TextField label="Vehicle ID (Auto Generated)" value={previewId} disabled />
                 </>,
@@ -401,8 +432,7 @@ export default function VehicleFormDialog({ open, record, vehicles, masters, onC
           onClick={() => {
             setForm(initialForm());
             setErrors({});
-            setImageFile(null);
-            setImageRemoved(false);
+            setAttachments(documents.attachments);
           }}
         >
           {record ? "Reset Changes" : "Clear Form"}

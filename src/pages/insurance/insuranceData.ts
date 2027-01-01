@@ -24,6 +24,8 @@ export interface InsuranceAttachment {
   size: number;
   /** A newly chosen file that has not been saved yet; never part of a record */
   file?: File;
+  /** Where the server holds the file, for one that is not kept in this browser */
+  url?: string;
 }
 
 export interface InsuranceRecord {

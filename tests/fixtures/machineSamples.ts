@@ -1,6 +1,6 @@
-import type { MachineRecord } from "./machineData";
+import type { MachineRecord } from "../../src/pages/insurance/machine-master/machineData";
 
-/** Written to localStorage the first time Machine Master opens. */
+/** Machines for the tests to start from. */
 const sample = (
   n: number,
   values: Omit<MachineRecord, "machineId" | "createdAt" | "updatedAt" | "attachments">,
@@ -8,8 +8,8 @@ const sample = (
   ...values,
   machineId: `MAC-${String(n).padStart(4, "0")}`,
   attachments: [],
-  createdAt: `2026-01-0${n}T09:00:00.000Z`,
-  updatedAt: `2026-01-0${n}T09:00:00.000Z`,
+  createdAt: `2026-01-0${n}T10:00:00.000Z`,
+  updatedAt: `2026-01-0${n}T10:00:00.000Z`,
 });
 
 export const SAMPLE_MACHINES: MachineRecord[] = [

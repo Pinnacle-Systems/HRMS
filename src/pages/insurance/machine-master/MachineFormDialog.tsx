@@ -13,11 +13,13 @@ import { SectionTitle } from "../InsuranceShared";
 import { fieldGridSx, VERTICAL_GAP } from "../fieldGridSx";
 import {
   ADDITIONAL_SECTION, BASIC_SECTION, DECIMAL_INPUT, PURCHASE_SECTION, TECHNICAL_SECTION,
-  emptyMachineForm, nextMachineId, recordToForm, saveMachine, validateMachine,
+  emptyMachineForm, nextMachineId, recordToForm, validateMachine,
   type MachineField, type MachineFieldKey, type MachineFormErrors, type MachineFormValues,
   type MachineRecord, type MachineSection,
 } from "./machineData";
 import MachineAttachments from "./MachineAttachments";
+import { apiErrorMessage } from "../vehicle-master/vehicleApi";
+import { createMachine, updateMachine } from "./machineApi";
 import { isMasterKey, useMachineMasters } from "./useMachineMasters";
 
 interface Props {
@@ -74,11 +76,12 @@ export default function MachineFormDialog({ open, record, machines, onClose, onS
     }
     setSaving(true);
     try {
-      await saveMachine(form, record);
+      if (record) await updateMachine(record, form);
+      else await createMachine(form);
       showSnackbar(`Machine ${record ? "updated" : "added"} successfully`, "success");
       onSaved();
     } catch (err) {
-      showSnackbar(`Could not save machine: ${(err as Error).message}`, "error");
+      showSnackbar(`Could not save machine: ${apiErrorMessage(err)}`, "error");
     } finally {
       setSaving(false);
     }

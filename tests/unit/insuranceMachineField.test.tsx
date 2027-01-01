@@ -5,7 +5,8 @@ import userEvent from "@testing-library/user-event";
 
 import CoverageRecordFields from "../../src/pages/insurance/CoverageRecordFields";
 import { EMPTY_INSURANCE_FORM, recordToForm } from "../../src/pages/insurance/insuranceData";
-import { getMachines } from "../../src/pages/insurance/machine-master/machineData";
+import { STORAGE_KEY, getMachines } from "../../src/pages/insurance/machine-master/machineData";
+import { SAMPLE_MACHINES } from "../fixtures/machineSamples";
 import { insuranceService } from "../../src/services/modules/insurance";
 import { renderWithProviders } from "../helpers/render";
 
@@ -35,6 +36,7 @@ beforeEach(() => localStorage.clear());
 describe("Machine field on insurance documents", () => {
   it("offers only active Machine Numbers, stores the machine ID and survives save and edit", async () => {
     const user = userEvent.setup();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(SAMPLE_MACHINES));
     const machines = getMachines();
     const view = renderWithProviders(<Fields initial={{ ...EMPTY_INSURANCE_FORM, item: "Machine" }} />);
 

@@ -307,7 +307,7 @@ export default function PropertyMasterPage() {
             <ChevronLeftIcon sx={{ fontSize: 20 }} />
           </IconButton>
           <div>
-            <div className="font-semibold text-gray-800">Property Master</div>
+            <div className="font-semibold text-gray-800 text-[13px]">Property Master</div>
             <div className="text-gray-500 text-[12px]">
               Maintain property details, location, ownership and area measurements.
             </div>
