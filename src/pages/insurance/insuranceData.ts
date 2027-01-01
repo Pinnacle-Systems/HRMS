@@ -5,7 +5,7 @@ export { getInitials };
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-export type InsuranceItem = "Vehicle" | "Machine" | "Company";
+export type InsuranceItem = "Vehicle" | "Machine" | "Property";
 export type InsuranceStatus = "Active" | "Inactive" | "Pending";
 
 export interface SavedField {
@@ -147,7 +147,7 @@ export const AMOUNT_INPUT = /^\d{0,12}(\.\d{0,2})?$/;
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-export const INSURANCE_ITEMS: InsuranceItem[] = ["Vehicle", "Machine", "Company"];
+export const INSURANCE_ITEMS: InsuranceItem[] = ["Vehicle", "Machine", "Property"];
 
 export const INSURANCE_STATUSES: InsuranceStatus[] = ["Active", "Inactive", "Pending"];
 

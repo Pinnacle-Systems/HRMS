@@ -10,6 +10,8 @@ export interface Block {
   /** Kept to show the choice while loading, or after it leaves the master. */
   categoryName: string;
   fields: Field[];
+  /** The Coverage record of a group read from the server. */
+  coverageId?: string;
 }
 
 interface Props {

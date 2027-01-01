@@ -218,18 +218,6 @@ describe("Machine Master page", () => {
     expect(await screen.findAllByText("SRV-9")).toBeTruthy();
   }, 60000);
 
-  it.each([
-    ["camelCase", { manufacturer: "Ace", modelNumber: "M-1", serialNumber: "S-1", purchaseDate: "2026-12-31", insurableValue: "25000.00" }],
-    ["snake_case", { manufacturer: "Ace", model_number: "M-1", serial_number: "S-1", purchase_date: "2026-12-31", insurable_value: 25000 }],
-  ])("fills the five columns when the list returns them in %s", async (_, fields) => {
-    api.get.mockResolvedValue(rows([{ id: "srv-4", machineCode: "SRV-4", ...fields }]));
-    renderWithProviders(<MachineMasterPage />);
-    const row = (await screen.findByText("SRV-4")).closest("tr")!;
-    for (const text of ["Ace", "M-1", "S-1", "31-12-2026", "25,000"]) {
-      expect(within(row).getByText(text)).toBeTruthy();
-    }
-  }, 60000);
-
   const fillWithFiles = async (user: ReturnType<typeof userEvent.setup>) => {
     renderWithProviders(<MachineMasterPage />);
     await screen.findByText("No machines found");

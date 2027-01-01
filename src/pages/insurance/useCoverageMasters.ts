@@ -1,25 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { categoryService } from "../../services/modules/category";
+import { masterService } from "../../services/modules/masters";
 import type { CodeRecord, CodeValues } from "./CodeMasterPage";
 
 /**
- * Both coverage masters are items of an "Other Category" (Settings > Employee > Other Category),
- * which the backend stores with a name, code and active flag.
+ * Coverages are items of an "Other Category" (Settings > Employee > Other Category). Coverage
+ * Categories belong to a coverage, and have their own API under it.
  */
-interface Master {
-  /** Name of the Other Category that holds the records. */
-  name: string;
-  pattern: RegExp;
-  plural: string;
-}
-
-const COVERAGE_CATEGORIES: Master = {
-  name: "Coverage Category",
-  pattern: /^coverage[\s_-]*(category|group)$/i,
-  plural: "coverage categories",
-};
-const COVERAGES: Master = { name: "Coverage", pattern: /^coverage$/i, plural: "coverages" };
+const COVERAGES = { name: "Coverage", pattern: /^coverage$/i };
 const PAGE_SIZE = 100;
 
 interface Category {
@@ -33,30 +22,8 @@ interface Item {
   name: string;
   code?: string;
   active?: boolean;
-  /** A coverage's Coverage Category. Sent with each save; kept only if the backend supports it. */
+  /** A coverage's Coverage Category, if the backend keeps it. */
   coverageCategoryId?: string;
-}
-
-/**
- * Mock save of each coverage's category, for a backend that does not keep `coverageCategoryId`.
- * It stays in this browser only; a value returned by the server takes priority.
- */
-const LINKS_KEY = "hrms-coverage-category-links-v1";
-
-function readLinks(): Record<string, string> {
-  try {
-    return JSON.parse(localStorage.getItem(LINKS_KEY) || "{}") ?? {};
-  } catch {
-    return {};
-  }
-}
-
-/** Removes the link when `categoryId` is not given. */
-function writeLink(coverageId: string, categoryId?: string) {
-  const links = readLinks();
-  if (categoryId) links[coverageId] = categoryId;
-  else delete links[coverageId];
-  localStorage.setItem(LINKS_KEY, JSON.stringify(links));
 }
 
 const ensureSuccess = (response: any) => {
@@ -65,44 +32,79 @@ const ensureSuccess = (response: any) => {
 };
 
 /** IDs differ per company, so the category is looked up by name. */
-async function findCategoryId({ pattern }: Master): Promise<string | undefined> {
+async function findCategoryId(): Promise<string | undefined> {
   const response: any = ensureSuccess(await categoryService.getCategories());
   const list: Category[] = response?.data?.content || response?.data || [];
   return list.find((c) =>
-    [c.categoryKey, c.categoryName].some((value) => pattern.test((value ?? "").trim())),
+    [c.categoryKey, c.categoryName].some((value) => COVERAGES.pattern.test((value ?? "").trim())),
   )?.id;
 }
 
 /** Reads every page, so the counts and the unique-code check cover all records. */
-async function fetchRows(master: Master): Promise<CodeRecord[]> {
-  const categoryId = await findCategoryId(master);
-  if (!categoryId) return [];
-
-  const items = new Map<string, Item>();
+async function fetchAll<T extends { id: string }>(request: (params: { page: number; size: number }) => Promise<unknown>) {
+  const items = new Map<string, T>();
   for (let page = 0; ; page++) {
-    const response: any = ensureSuccess(
-      await categoryService.getCategoryItems(categoryId, { page, size: PAGE_SIZE }),
-    );
-    const paged: Item[] | undefined = response?.data?.content;
-    const content: Item[] = paged || response?.data || [];
+    const response: any = ensureSuccess(await request({ page, size: PAGE_SIZE }));
+    const data = response?.data ?? response;
+    const paged = Array.isArray(data?.content);
+    const content: T[] = paged ? data.content : data;
+    if (!Array.isArray(content)) throw new Error("Unexpected response from the server");
     const before = items.size;
     content.forEach((item) => items.set(item.id, item));
-    const total: number | undefined = response?.data?.totalElements ?? response?.data?.total;
+    const total: number | undefined = data?.totalElements ?? data?.total;
     const done = total === undefined ? content.length < PAGE_SIZE : items.size >= total;
     if (!paged || done || items.size === before) break;
   }
+  return [...items.values()];
+}
 
-  const links = readLinks();
-  return [...items.values()].map(({ id, name, code, active, coverageCategoryId }) => ({
-    id,
-    name,
-    code: code ?? "",
-    status: active ? "Active" : "Inactive",
-    categoryId: coverageCategoryId ?? links[id],
+async function fetchCoverages(): Promise<CodeRecord[]> {
+  const categoryId = await findCategoryId();
+  if (!categoryId) return [];
+  const items = await fetchAll<Item>((params) => categoryService.getCategoryItems(categoryId, params));
+  return items.map((item) => ({
+    id: item.id,
+    name: item.name,
+    code: item.code ?? "",
+    status: item.active ? "Active" : "Inactive",
+    categoryId: item.coverageCategoryId,
   }));
 }
 
-function useMaster(master: Master) {
+interface CoverageCategoryItem {
+  id: string;
+  name: string;
+  code?: string;
+  active?: boolean;
+  isActive?: boolean;
+  status?: string;
+  coverageId?: string;
+}
+
+const toStatus = (item: CoverageCategoryItem) =>
+  (item.active ?? item.isActive ?? item.status?.toLowerCase() === "active") ? "Active" : "Inactive";
+
+/** The API lists one coverage at a time. Each record keeps the ID it is listed under. */
+async function fetchCoverageCategories(): Promise<CodeRecord[]> {
+  const lists = await Promise.all(
+    (await fetchCoverages()).map(async (coverage) => {
+      const items = await fetchAll<CoverageCategoryItem>((params) =>
+        masterService.getCoverageCategories(coverage.id, params),
+      );
+      return items.map((item): CodeRecord => ({
+        id: item.id,
+        name: item.name,
+        code: item.code ?? "",
+        status: toStatus(item),
+        coverageId: coverage.id,
+      }));
+    }),
+  );
+  const rows = new Map(lists.flat().map((row) => [row.id, row]));
+  return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function useRows(fetchRows: () => Promise<CodeRecord[]>, plural: string) {
   const [state, setState] = useState<{ rows: CodeRecord[]; loading: boolean; error: string }>({
     rows: [],
     loading: true,
@@ -112,18 +114,18 @@ function useMaster(master: Master) {
   /** Resolves with the latest records; a failure is shown through `error`. */
   const reload = useCallback(
     () =>
-      fetchRows(master).then(
+      fetchRows().then(
         (rows) => {
           setState({ rows, loading: false, error: "" });
           return rows;
         },
         (err: unknown) => {
-          const error = (err as Error)?.message || `Failed to load ${master.plural}`;
+          const error = (err as Error)?.message || `Failed to load ${plural}`;
           setState({ rows: [], loading: false, error });
           return [] as CodeRecord[];
         },
       ),
-    [master],
+    [fetchRows, plural],
   );
 
   useEffect(() => {
@@ -135,13 +137,68 @@ function useMaster(master: Master) {
     void reload();
   };
 
+  return { ...state, retry, reload };
+}
+
+export function useCoverageCategories() {
+  const { rows, loading, error, retry, reload } = useRows(fetchCoverageCategories, "coverage categories");
+
+  const find = (id: string) => {
+    const row = rows.find((r) => r.id === id);
+    if (!row?.coverageId) throw new Error("This coverage category is no longer listed. Reload the page.");
+    return { ...row, coverageId: row.coverageId };
+  };
+
+  /** The latest details of one record, for the edit form. */
+  const load = async (id: string): Promise<CodeValues> => {
+    const { coverageId } = find(id);
+    const response: any = ensureSuccess(await masterService.getCoverageCategory(coverageId, id));
+    const item: CoverageCategoryItem | undefined = response?.data ?? response;
+    if (!item?.name) throw new Error("Unexpected response from the server");
+    return {
+      name: item.name,
+      code: item.code ?? "",
+      status: toStatus(item),
+      coverageId: item.coverageId || coverageId,
+    };
+  };
+
+  const save = async (values: CodeValues, id?: string) => {
+    const current = id ? find(id) : undefined;
+    const wanted = (values.coverageId ?? "").trim().toLowerCase();
+    const coverages = (await fetchCoverages()).filter((c) => c.name.trim().toLowerCase() === wanted);
+    // Several coverages may share a name, so an unchanged one keeps its ID.
+    const coverageId = (
+      coverages.find((c) => c.id === current?.coverageId) ?? coverages.find((c) => c.status === "Active")
+    )?.id;
+    if (!coverageId) throw new Error("The selected coverage is no longer active. Choose another.");
+    const payload = { name: values.name, code: values.code, active: values.status === "Active", coverageId };
+    ensureSuccess(
+      current
+        ? await masterService.updateCoverageCategory(current.coverageId, current.id, { id: current.id, ...payload })
+        : await masterService.createCoverageCategory(coverageId, payload),
+    );
+    return reload();
+  };
+
+  const remove = async (id: string) => {
+    ensureSuccess(await masterService.deleteCoverageCategory(find(id).coverageId, id));
+    await reload();
+  };
+
+  return { rows, loading, error, retry, load, save, remove };
+}
+
+export function useCoverages() {
+  const { rows, loading, error, retry, reload } = useRows(fetchCoverages, "coverages");
+
   const save = async ({ name, code, status, categoryId: link }: CodeValues, id?: string) => {
-    let categoryId = await findCategoryId(master);
+    let categoryId = await findCategoryId();
     if (!categoryId) {
       // First record for this company: create the category that holds them.
-      ensureSuccess(await categoryService.createCategory({ categoryName: master.name, enabled: true }));
-      categoryId = await findCategoryId(master);
-      if (!categoryId) throw new Error(`Could not create the "${master.name}" category`);
+      ensureSuccess(await categoryService.createCategory({ categoryName: COVERAGES.name, enabled: true }));
+      categoryId = await findCategoryId();
+      if (!categoryId) throw new Error(`Could not create the "${COVERAGES.name}" category`);
     }
     const payload = { name, code, active: status === "Active", ...(link && { coverageCategoryId: link }) };
     ensureSuccess(
@@ -149,27 +206,15 @@ function useMaster(master: Master) {
         ? await categoryService.updateCategoryItem(id, categoryId, payload)
         : await categoryService.createCategoryItem(categoryId, payload),
     );
-    if (id && link) writeLink(id, link);
-    const rows = await reload();
-    // A new record's id is only known after reading it back; its code is unique.
-    const created = !id && link ? rows.find((r) => r.code === code) : undefined;
-    if (!created) return rows;
-    writeLink(created.id, link);
-    const linked = rows.map((r) => (r.id === created.id ? { ...r, categoryId: r.categoryId ?? link } : r));
-    setState({ rows: linked, loading: false, error: "" });
-    return linked;
+    return reload();
   };
 
   const remove = async (id: string) => {
-    const categoryId = await findCategoryId(master);
-    if (!categoryId) throw new Error(`The "${master.name}" category no longer exists`);
+    const categoryId = await findCategoryId();
+    if (!categoryId) throw new Error(`The "${COVERAGES.name}" category no longer exists`);
     ensureSuccess(await categoryService.deleteCategoryItem(id, categoryId));
-    writeLink(id);
     await reload();
   };
 
-  return { ...state, retry, save, remove };
+  return { rows, loading, error, retry, save, remove };
 }
-
-export const useCoverageCategories = () => useMaster(COVERAGE_CATEGORIES);
-export const useCoverages = () => useMaster(COVERAGES);
