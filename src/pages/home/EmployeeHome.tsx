@@ -13,7 +13,13 @@ import {
   CircularProgress,
   Typography,
 } from "@mui/material";
+import { canAccessPath } from "../../auth/accessConfig";
 import { useAuth } from "../../auth/authContext";
+import {
+  EmployeeOverview,
+  OnboardingReminder,
+  UpcomingHolidayList,
+} from "./EmployeeOverview";
 import { resolveEmployeeIdFromProfile } from "../../auth/sessionIdentity";
 import { useUI } from "../../context/Snackbar";
 import { attendanceService } from "../../services/modules/attendance";
@@ -550,6 +556,10 @@ export default function EmployeeHome() {
         </div>
       </div>
 
+      <OnboardingReminder />
+
+      <EmployeeOverview attendance={attendance} />
+
       {/* ================= CARD GRID ================= */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
         {/* -------- Column 1: Review + IT Declaration -------- */}
@@ -809,9 +819,7 @@ export default function EmployeeHome() {
             <div className="mb-3 text-sm font-semibold text-gray-800">
               Upcoming Holidays
             </div>
-            <p className="px-4 text-[12px] text-gray-500">
-              Uh oh! No holidays to show.
-            </p>
+            <UpcomingHolidayList />
           </div>
         </div>
 
@@ -841,6 +849,11 @@ export default function EmployeeHome() {
                 Uh oh! Your Payslip will show up here after the release of
                 Payroll.
               </p>
+              {canAccessPath(session?.access, "/my-portal") !== false && (
+                <Button size="small" onClick={() => navigate("/my-portal")} className="!mt-1 !text-[12px]">
+                  View payslips
+                </Button>
+              )}
             </div>
           </div>
 

@@ -22,6 +22,9 @@ import TrackChangesOutlined from "@mui/icons-material/TrackChanges";
 import PolicyOutlined from "@mui/icons-material/PolicyOutlined";
 import KeyboardReturnOutlined from "@mui/icons-material/KeyboardReturnOutlined";
 import { AdjustOutlined, BalanceOutlined, BarChartOutlined, CalendarMonthOutlined, CalendarTodayOutlined, CalendarViewDayOutlined, CardGiftcardOutlined, CategoryOutlined, EditDocument, EventBusyOutlined, EventOutlined, FingerprintOutlined, LockOutlined, MonetizationOnOutlined, PasswordOutlined, PostAddOutlined, ReceiptLong, RemoveCircleOutlined, ReportOutlined, RequestQuoteOutlined, ReviewsOutlined, SummarizeOutlined } from "@mui/icons-material";
+import { buildEssMenu, isEssUser } from "../auth/essAccess";
+import type { AuthUser, UserAccess } from "../auth/authTypes";
+import { getModuleIcon } from "./moduleIcons";
 import { canAccessPath } from "../auth/accessConfig";
 import { useAuth } from "../auth/authContext";
 import {
@@ -601,6 +604,15 @@ const ALL_ITEMS: SearchItem[] = [
     roles: ["ADMIN", "HR"],
   },
   {
+    label: "Reports",
+    description: "Employee, attendance, leave, salary and statutory reports",
+    path: "/reports",
+    category: "Reports",
+    icon: <SecurityOutlinedIcon fontSize="small" />,
+    keywords: ["report", "salary statement", "muster", "challan", "download"],
+    roles: ["ADMIN", "HR", "MANAGER"],
+  },
+  {
     label: "Statutory Compliance",
     description: "PF, ESI, TDS, filing, reports",
     path: "/payroll/compliance",
@@ -802,6 +814,24 @@ const ALL_ITEMS: SearchItem[] = [
   },
 ];
 
+/** A self-service login searches its own portal menu, nothing else. */
+function essSearchItems(user: AuthUser, access?: UserAccess): SearchItem[] {
+  return buildEssMenu(user, access).flatMap((group) =>
+    (group.children ?? group.tabs ?? [group]).map((item) => {
+      const known = ALL_ITEMS.find((entry) => entry.path === item.path);
+      return {
+        label: item.text,
+        description: known?.description,
+        path: item.path,
+        category: group.text,
+        icon: getModuleIcon(group.text),
+        keywords: known?.keywords,
+        roles: [],
+      };
+    }),
+  );
+}
+
 const CATEGORY_COLORS: Record<string, string> = {
   Navigation: "#0288d1",
   Leave: "#2e7d32",
@@ -837,23 +867,25 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
       return;
     }
     const lower = q.toLowerCase();
-    const filtered = ALL_ITEMS.filter(
-      (item) => {
-        const hasAccess =
-          canAccessPath(session?.access, item.path.split("?")[0]) ??
-          userRole.some((role: string) => item.roles.includes(role));
-        const matchesSearch =
-          item.label.toLowerCase().includes(lower) ||
-          item.description?.toLowerCase().includes(lower) ||
-          item.category.toLowerCase().includes(lower) ||
-          item.keywords?.some((k) => k.includes(lower));
-
-        return hasAccess && matchesSearch;
-      }
+    const user = session?.user;
+    const allowed =
+      user && isEssUser(user)
+        ? essSearchItems(user, session?.access)
+        : ALL_ITEMS.filter(
+          (item) =>
+            canAccessPath(session?.access, item.path.split("?")[0]) ??
+            userRole.some((role: string) => item.roles.includes(role)),
+        );
+    const filtered = allowed.filter(
+      (item) =>
+        item.label.toLowerCase().includes(lower) ||
+        item.description?.toLowerCase().includes(lower) ||
+        item.category.toLowerCase().includes(lower) ||
+        item.keywords?.some((k) => k.includes(lower)),
     );
     setResults(filtered);
     setActiveIndex(0);
-  }, [userRole, session?.access]);
+  }, [userRole, session?.user, session?.access]);
 
   useEffect(() => {
     search(query);

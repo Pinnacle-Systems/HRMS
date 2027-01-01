@@ -162,6 +162,14 @@ export interface CreateFormLayoutPayload {
   columns: FormField[];
 }
 
+/** Register type -> { fieldKey: label } */
+export type FormFieldCatalog = Record<string, Record<string, string>>;
+
+export interface ApprovalPayload {
+  effectiveFrom: string;
+  note?: string;
+}
+
 export interface FormExportParams {
   type: FormReportType;
   year?: number;
@@ -228,9 +236,9 @@ export interface RosterCheckResult {
 }
 
 export interface WagePaymentStatusRow {
-  runId: string;
-  year: number;
-  month: number;
+  runId?: string;
+  year?: number;
+  month?: number;
   paidOn?: string;
   reference?: string;
   mode?: "BANK" | "CHEQUE" | "CASH";
@@ -250,5 +258,8 @@ export interface ReportParams {
   month?: number;
   departmentId?: string;
   state?: StateCode;
+  date?: string;
+  view?: "daily" | "summary";
+  holdRepeated?: boolean;
   format?: ReportFormat;
 }

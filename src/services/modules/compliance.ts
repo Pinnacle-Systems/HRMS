@@ -1,14 +1,15 @@
 import { apiService } from "../api/api.config";
 import { API_ENDPOINTS } from "../api/endpoints";
 import type {
+  ApprovalPayload,
   ApproveRulePayload,
   CreateFormLayoutPayload,
   CreatePfEsiDecisionPayload,
   CreateStateRatePayload,
   DashboardData,
   FormExportParams,
+  FormFieldCatalog,
   FormLayout,
-  FormReportType,
   HeadroomParams,
   HeadroomRow,
   ListRulesParams,
@@ -165,15 +166,44 @@ export const normalizeOtPolicyFinding = (p: any): OtPolicyFinding => ({
 });
 
 export const normalizeWagePaymentStatus = (r: any): WagePaymentStatusRow => ({
-  runId: String(r.runId),
-  year: num(r.year),
-  month: num(r.month),
+  runId: r.runId != null ? String(r.runId) : undefined,
+  year: r.year != null ? num(r.year) : undefined,
+  month: r.month != null ? num(r.month) : undefined,
   paidOn: r.paidOn,
   reference: r.reference,
   mode: r.mode,
   status: r.status ?? "PENDING",
   daysLate: r.daysLate != null ? num(r.daysLate) : undefined,
 });
+
+/** The status endpoint is documented as one object; a list of runs is accepted too. */
+export const toWagePaymentRows = (payload: any): WagePaymentStatusRow[] => {
+  const list = asArray<any>(payload, ["rows", "runs"]);
+  if (list.length) return list.map(normalizeWagePaymentStatus);
+  return payload?.status ? [normalizeWagePaymentStatus(payload)] : [];
+};
+
+/** `{ TYPE: { fieldKey: label } }`; also tolerates a list of fields per type. */
+export const normalizeFieldCatalog = (payload: any): FormFieldCatalog =>
+  Object.fromEntries(
+    Object.entries(payload ?? {}).map(([type, fields]) => [
+      type,
+      Array.isArray(fields)
+        ? Object.fromEntries(
+            fields.map((f: any) =>
+              typeof f === "string" ? [f, f] : [f.field, f.heading ?? f.label ?? f.field],
+            ),
+          )
+        : (fields as Record<string, string>),
+    ]),
+  );
+
+/** One policy object or a list of them. */
+export const toPolicyFindings = (payload: any): OtPolicyFinding[] => {
+  const list = asArray<any>(payload, ["policies"]);
+  if (list.length) return list.map(normalizeOtPolicyFinding);
+  return payload?.policyName || payload?.findings ? [normalizeOtPolicyFinding(payload)] : [];
+};
 
 /* ============================================================
  * Blob / download helpers
@@ -300,7 +330,7 @@ class ComplianceService {
 
   async approveStateRate(
     id: string,
-    payload: { effectiveFrom?: string; note?: string } = {},
+    payload: ApprovalPayload,
   ): Promise<StateRate> {
     const res = await apiService.post(
       API_ENDPOINTS.COMPLIANCE.STATE_RATES.APPROVE(String(id)),
@@ -312,14 +342,13 @@ class ComplianceService {
   async approveAllStateRates(
     state: StateCode,
     kind: StateRateKind,
-    payload: { effectiveFrom?: string; note?: string } = {},
-  ): Promise<StateRate[]> {
-    const res = await apiService.post(
+    payload: ApprovalPayload,
+  ): Promise<void> {
+    await apiService.post(
       API_ENDPOINTS.COMPLIANCE.STATE_RATES.APPROVE_ALL,
       payload,
       { params: { state, kind } },
     );
-    return asArray<any>(unwrap(res)).map(normalizeStateRate);
   }
 
   async deleteStateRate(id: string): Promise<void> {
@@ -356,18 +385,9 @@ class ComplianceService {
   }
 
   /* ---------------- Forms ---------------- */
-  async getFormFields(reportType: FormReportType): Promise<string[]> {
-    const res = await apiService.get(
-      API_ENDPOINTS.COMPLIANCE.FORMS.FIELDS,
-      { params: { reportType } },
-    );
-    const payload = unwrap<any>(res);
-    if (Array.isArray(payload)) {
-      return payload.map((f: any) => (typeof f === "string" ? f : f.field));
-    }
-    return (payload?.fields ?? []).map((f: any) =>
-      typeof f === "string" ? f : f.field,
-    );
+  async getFormFields(): Promise<FormFieldCatalog> {
+    const res = await apiService.get(API_ENDPOINTS.COMPLIANCE.FORMS.FIELDS);
+    return normalizeFieldCatalog(unwrap(res));
   }
 
   async getForms(state?: StateCode): Promise<FormLayout[]> {
@@ -389,7 +409,7 @@ class ComplianceService {
 
   async updateForm(
     id: string,
-    payload: Partial<FormLayout>,
+    payload: CreateFormLayoutPayload,
   ): Promise<FormLayout> {
     const res = await apiService.put(
       API_ENDPOINTS.COMPLIANCE.FORMS.UPDATE(String(id)),
@@ -400,7 +420,7 @@ class ComplianceService {
 
   async approveForm(
     id: string,
-    payload: { effectiveFrom: string },
+    payload: ApprovalPayload,
   ): Promise<FormLayout> {
     const res = await apiService.post(
       API_ENDPOINTS.COMPLIANCE.FORMS.APPROVE(String(id)),
@@ -438,9 +458,7 @@ class ComplianceService {
       API_ENDPOINTS.COMPLIANCE.CONTROLS.OT_POLICY_CHECK,
       { params },
     );
-    return asArray<any>(unwrap(res), ["policies"]).map(
-      normalizeOtPolicyFinding,
-    );
+    return toPolicyFindings(unwrap(res));
   }
 
   async getDashboard(year: number, state?: StateCode): Promise<DashboardData> {
@@ -472,9 +490,7 @@ class ComplianceService {
       API_ENDPOINTS.COMPLIANCE.CONTROLS.WAGE_PAYMENT_STATUS,
       { params: { year, month, ...(state ? { state } : {}) } },
     );
-    return asArray<any>(unwrap(res), ["rows", "runs"]).map(
-      normalizeWagePaymentStatus,
-    );
+    return toWagePaymentRows(unwrap(res));
   }
 
   async recordWagePayment(

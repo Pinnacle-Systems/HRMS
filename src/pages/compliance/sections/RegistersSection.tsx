@@ -1,258 +1,256 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from "@mui/material";
 
-import { useComplianceCtx } from "../ComplianceContext";
-import { Card, Empty, ErrorBox, StatusBadge } from "../UI";
-import { useToast } from "../Toast";
-import type { FormReportType } from "../../../services/api/compliance.types";
+import type { FormField, FormLayout, FormReportType } from "../../../services/api/compliance.types";
 import { complianceService } from "../../../services/modules/compliance";
+import ApproveDialog from "../ApproveDialog";
+import { useComplianceCtx } from "../ComplianceContext";
+import { REGISTER_TYPES, registerLabel, registersWithoutApprovedLayout } from "../logic";
+import { useLayouts } from "../queries";
+import { useToast } from "../Toast";
+import { Card, FormDialog, QueryView, StatusBadge, errorText } from "../UI";
 
-const TYPES: FormReportType[] = [
-  "WORKERS_REGISTER",
-  "MUSTER_ROLL",
-  "WAGE_REGISTER",
-];
+export default function RegistersSection() {
+  const { canManage } = useComplianceCtx();
+  const qc = useQueryClient();
+  const { notify } = useToast();
+  const layouts = useLayouts();
+  const [editing, setEditing] = useState<FormLayout | "new" | null>(null);
+  const [approving, setApproving] = useState<FormLayout | null>(null);
+  const [deleting, setDeleting] = useState<FormLayout | null>(null);
 
-export default function RegistersSection({
-  isAdmin,
-}: {
-  isAdmin: boolean;
-}) {
+  const remove = useMutation({
+    mutationFn: (id: string) => complianceService.deleteForm(id),
+    onSuccess: () => {
+      notify("Draft layout deleted", "success");
+      qc.invalidateQueries({ queryKey: ["compliance"] });
+      setDeleting(null);
+    },
+    onError: (e) => notify(errorText(e), "error"),
+  });
+
+  const missing = layouts.data ? registersWithoutApprovedLayout(layouts.data) : [];
+
+  return (
+    <Card
+      title="Register layouts"
+      subtitle="Form number, title and column order as prescribed by the state."
+      right={
+        canManage && (
+          <Button size="small" variant="outlined" className="!text-primary !border-primary" onClick={() => setEditing("new")}>
+            New layout
+          </Button>
+        )
+      }
+    >
+      {missing.length > 0 && (
+        <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 mb-2">
+          No approved layout: {missing.map((m) => m.label).join(", ")}.
+        </p>
+      )}
+      <QueryView query={layouts} isEmpty={(d) => d.length === 0} emptyTitle="No layouts defined for this state.">
+        {(rows) => (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[11px]">
+              <thead className="text-left text-gray-500">
+                <tr>
+                  <th className="py-1">Register</th>
+                  <th>Form no.</th>
+                  <th>Title</th>
+                  <th>Columns</th>
+                  <th>Status</th>
+                  <th>Effective from</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((l) => (
+                  <tr key={l.id} className="border-t border-gray-100">
+                    <td className="py-1.5">{registerLabel(l.reportType)}</td>
+                    <td>{l.formNumber ?? "-"}</td>
+                    <td className="font-medium">{l.title}</td>
+                    <td>{l.columns.length}</td>
+                    <td><StatusBadge status={l.status} /></td>
+                    <td>{l.effectiveFrom ?? "-"}</td>
+                    <td className="text-right whitespace-nowrap">
+                      {canManage && (
+                        <>
+                          <Button size="small" onClick={() => setEditing(l)}>Edit</Button>
+                          {l.status === "DRAFT" && (
+                            <>
+                              <Button size="small" color="success" onClick={() => setApproving(l)}>Approve</Button>
+                              <Button size="small" color="error" onClick={() => setDeleting(l)}>Delete</Button>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </QueryView>
+
+      {editing && <LayoutDialog layout={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {approving && (
+        <ApproveDialog
+          title={`Approve ${approving.title}`}
+          summary={`${registerLabel(approving.reportType)}: ${approving.columns.map((c) => c.heading).join(", ")}. Preview it under Registers & returns before approving.`}
+          approve={(payload) => complianceService.approveForm(approving.id, payload)}
+          onClose={() => setApproving(null)}
+        />
+      )}
+      {deleting && (
+        <FormDialog
+          title="Delete draft layout"
+          onClose={() => setDeleting(null)}
+          onSubmit={() => remove.mutate(deleting.id)}
+          submitLabel="Delete"
+          submitColor="error"
+          disabled={remove.isPending}
+        >
+          <p className="text-[12px]">Delete the draft layout "{deleting.title}"?</p>
+        </FormDialog>
+      )}
+    </Card>
+  );
+}
+
+function LayoutDialog({ layout, onClose }: { layout: FormLayout | null; onClose: () => void }) {
   const { state } = useComplianceCtx();
   const qc = useQueryClient();
   const { notify } = useToast();
+  const [reportType, setReportType] = useState<FormReportType>(layout?.reportType ?? "MUSTER_ROLL");
+  const [formNumber, setFormNumber] = useState(layout?.formNumber ?? "");
+  const [title, setTitle] = useState(layout?.title ?? "");
+  const [columns, setColumns] = useState<FormField[]>(layout?.columns ?? []);
 
-  const [reportType, setReportType] =
-    useState<FormReportType>("MUSTER_ROLL");
-  const [formNumber, setFormNumber] = useState("");
-  const [title, setTitle] = useState("");
-  const [columns, setColumns] = useState<{ field: string; heading: string }[]>(
-    [],
-  );
-
-  const fields = useQuery({
-    queryKey: ["form-fields", reportType],
-    queryFn: () => complianceService.getFormFields(reportType),
+  const catalog = useQuery({
+    queryKey: ["compliance", "form-fields"],
+    queryFn: () => complianceService.getFormFields(),
   });
 
-  const layouts = useQuery({
-    queryKey: ["forms", state],
-    queryFn: () => complianceService.getForms(state),
-  });
-
-  const createMut = useMutation({
-    mutationFn: () =>
-      complianceService.createForm({
+  const save = useMutation({
+    mutationFn: () => {
+      const payload = {
         stateCode: state,
         reportType,
-        formNumber: formNumber || undefined,
-        title,
+        formNumber: formNumber.trim() || undefined,
+        title: title.trim(),
         columns,
-      }),
-    onSuccess: () => {
-      notify("Layout saved as DRAFT", "success");
-      qc.invalidateQueries({ queryKey: ["forms"] });
-      setTitle("");
-      setColumns([]);
-      setFormNumber("");
+      };
+      return layout ? complianceService.updateForm(layout.id, payload) : complianceService.createForm(payload);
     },
-    onError: (e: any) => notify(e?.message ?? "Failed", "error"),
-  });
-
-  const approveMut = useMutation({
-    mutationFn: (id: string) =>
-      complianceService.approveForm(id, {
-        effectiveFrom: new Date().toISOString().slice(0, 10),
-      }),
     onSuccess: () => {
-      notify("Layout approved", "success");
-      qc.invalidateQueries({ queryKey: ["forms"] });
+      notify("Layout saved as draft. It needs approval.", "success");
+      qc.invalidateQueries({ queryKey: ["compliance"] });
+      onClose();
     },
-    onError: (e: any) => notify(e?.message ?? "Failed", "error"),
+    onError: (e) => notify(errorText(e), "error"),
   });
-
-  const deleteMut = useMutation({
-    mutationFn: (id: string) => complianceService.deleteForm(id),
-    onSuccess: () => {
-      notify("Deleted", "success");
-      qc.invalidateQueries({ queryKey: ["forms"] });
-    },
-    onError: (e: any) => notify(e?.message ?? "Failed", "error"),
-  });
-
-  const addField = (f: string) =>
-    setColumns((c) =>
-      c.some((x) => x.field === f) ? c : [...c, { field: f, heading: f }],
-    );
 
   const move = (i: number, dir: -1 | 1) =>
-    setColumns((c) => {
-      const n = [...c];
+    setColumns((cols) => {
       const j = i + dir;
-      if (j < 0 || j >= n.length) return c;
-      [n[i], n[j]] = [n[j], n[i]];
-      return n;
+      if (j < 0 || j >= cols.length) return cols;
+      const next = [...cols];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
     });
 
   return (
-    <Card title={`Form layouts — ${state}`} className="!rounded-md">
-      {layouts.isLoading ? (
-        <Empty>Loading…</Empty>
-      ) : layouts.error ? (
-        <ErrorBox message={(layouts.error as Error).message} />
-      ) : !layouts.data?.length ? (
-        <Empty>No layouts defined.</Empty>
-      ) : (
-        <div className="max-h-40 overflow-auto mb-2">
-          <table className="w-full text-[11px]">
-            <thead className="text-left text-slate-500 sticky top-0 bg-white">
-              <tr>
-                <th className="py-1">Type</th>
-                <th>Form #</th>
-                <th>Title</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {layouts.data.map((l) => (
-                <tr key={l.id} className="border-t border-slate-100">
-                  <td className="py-1">{l.reportType}</td>
-                  <td>{l.formNumber ?? "—"}</td>
-                  <td>{l.title}</td>
-                  <td>
-                    <StatusBadge status={l.status} />
-                  </td>
-                  <td className="text-right space-x-1.5 whitespace-nowrap">
-                    <button
-                      disabled={!isAdmin}
-                      onClick={() => approveMut.mutate(l.id)}
-                      className="text-emerald-600 disabled:opacity-40"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      disabled={!isAdmin || l.status !== "DRAFT"}
-                      onClick={() => deleteMut.mutate(l.id)}
-                      className="text-rose-600 disabled:opacity-40"
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {isAdmin && (
-        <div className="border-t border-slate-100 pt-2">
-          <div className="text-[11px] font-semibold text-slate-600 mb-1">
-            New layout (DRAFT)
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-1.5 mb-2">
-            <select
-              value={reportType}
-              onChange={(e) => {
-                setReportType(e.target.value as FormReportType);
-                setColumns([]);
-              }}
-              className="border rounded px-2 py-1 text-[11px]"
-            >
-              {TYPES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-            <input
-              placeholder="Form number"
-              value={formNumber}
-              onChange={(e) => setFormNumber(e.target.value)}
-              className="border rounded px-2 py-1 text-[11px]"
-            />
-            <input
-              placeholder="Title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="border rounded px-2 py-1 text-[11px]"
-            />
-            <button
-              disabled={!title || createMut.isPending}
-              onClick={() => createMut.mutate()}
-              className="px-2 py-1 text-[11px] bg-indigo-600 text-white rounded disabled:opacity-40"
-            >
-              Save DRAFT
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <div>
-              <div className="text-[10px] font-semibold text-slate-600 mb-1">
-                Available fields
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {(fields.data ?? []).map((f) => (
-                  <button
-                    key={f}
-                    onClick={() => addField(f)}
-                    className="px-1.5 py-0.5 text-[10px] bg-slate-100 rounded hover:bg-slate-200"
-                  >
-                    {f}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold text-slate-600 mb-1">
-                Columns (order)
-              </div>
-              <ul className="space-y-1 max-h-32 overflow-auto">
-                {columns.map((c, i) => (
-                  <li key={i} className="flex items-center gap-1 text-[11px]">
-                    <input
-                      value={c.heading}
-                      onChange={(e) =>
-                        setColumns((cols) =>
-                          cols.map((x, k) =>
-                            k === i ? { ...x, heading: e.target.value } : x,
-                          ),
-                        )
-                      }
-                      className="border rounded px-2 py-0.5 flex-1 text-[11px]"
-                    />
-                    <button
-                      onClick={() => move(i, -1)}
-                      className="text-[10px] px-1"
-                    >
-                      ↑
-                    </button>
-                    <button
-                      onClick={() => move(i, 1)}
-                      className="text-[10px] px-1"
-                    >
-                      ↓
-                    </button>
-                    <button
-                      onClick={() =>
-                        setColumns((cols) =>
-                          cols.filter((_, k) => k !== i),
-                        )
-                      }
-                      className="text-rose-600 text-[10px]"
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          <p className="text-[10px] text-slate-500 mt-1">
-            Field <code>DAYS</code> expands to one column per day (P, A, L, H,
-            WO, HD, OD, MP).
+    <Dialog open onClose={onClose} maxWidth="md" fullWidth>
+      <DialogTitle className="!text-[12px] !font-semibold !border-b !border-gray-200">
+        {layout ? "Edit layout" : "New layout"} ({state})
+      </DialogTitle>
+      <DialogContent className="!pt-6">
+        {layout?.status === "APPROVED" && (
+          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 mb-3">
+            Saving returns this approved layout to draft until it is approved again.
           </p>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
+          <TextField
+            select
+            label="Register"
+            value={reportType}
+            disabled={!!layout}
+            onChange={(e) => {
+              setReportType(e.target.value as FormReportType);
+              setColumns([]);
+            }}
+          >
+            {REGISTER_TYPES.map((t) => (
+              <MenuItem key={t.type} value={t.type}>{t.label}</MenuItem>
+            ))}
+          </TextField>
+          <TextField label="Form number" value={formNumber} onChange={(e) => setFormNumber(e.target.value)} />
+          <TextField label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-      )}
-    </Card>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <h4 className="text-[11px] font-semibold text-gray-600 mb-1">Available fields</h4>
+            <QueryView query={catalog} isEmpty={(d) => !d[reportType]} emptyTitle="No fields for this register.">
+              {(data) => (
+                <div className="flex flex-wrap gap-1">
+                  {Object.entries(data[reportType]).map(([field, label]) => (
+                    <button
+                      key={field}
+                      type="button"
+                      disabled={columns.some((c) => c.field === field)}
+                      onClick={() => setColumns((cols) => [...cols, { field, heading: label }])}
+                      className="px-2 py-0.5 text-[11px] rounded border border-gray-200 bg-gray-50 hover:bg-gray-100 disabled:opacity-40"
+                    >
+                      + {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </QueryView>
+            <p className="text-[10px] text-gray-500 mt-2">
+              On the muster roll, the days field prints as one column per day.
+            </p>
+          </div>
+          <div>
+            <h4 className="text-[11px] font-semibold text-gray-600 mb-1">Columns in print order</h4>
+            {columns.length === 0 && <p className="text-[11px] text-gray-500">Add fields from the left.</p>}
+            <ol className="space-y-1">
+              {columns.map((c, i) => (
+                <li key={c.field} className="flex items-center gap-1">
+                  <span className="text-[10px] text-gray-400 w-4">{i + 1}</span>
+                  <input
+                    aria-label={`Heading for ${c.field}`}
+                    value={c.heading}
+                    onChange={(e) =>
+                      setColumns((cols) => cols.map((x, k) => (k === i ? { ...x, heading: e.target.value } : x)))
+                    }
+                    className="border border-gray-200 bg-white rounded px-2 py-0.5 flex-1 text-[11px]"
+                  />
+                  <button type="button" aria-label={`Move ${c.field} up`} onClick={() => move(i, -1)} className="px-1 text-[12px]">↑</button>
+                  <button type="button" aria-label={`Move ${c.field} down`} onClick={() => move(i, 1)} className="px-1 text-[12px]">↓</button>
+                  <button type="button" aria-label={`Remove ${c.field}`} onClick={() => setColumns((cols) => cols.filter((_, k) => k !== i))} className="px-1 text-rose-600">×</button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </DialogContent>
+      <DialogActions className="!border-t !border-gray-200">
+        <Button size="small" onClick={onClose} variant="outlined" className="!text-gray-800 !border-gray-200">Cancel</Button>
+        <Button
+          size="small"
+          variant="contained"
+          onClick={() => save.mutate()}
+          className="!bg-primary"
+          disabled={!title.trim() || columns.length === 0 || columns.some((c) => !c.heading.trim()) || save.isPending}
+        >
+          Save as draft
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }

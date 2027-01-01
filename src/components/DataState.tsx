@@ -43,7 +43,7 @@ export default function DataState({
         {type === "loading" && (
           <CircularProgress size={compact ? 18 : 22} color="inherit" />
         )}
-        <div className="text-gray-400">{displayTitle}</div>
+        <div className="text-gray-400 text-[12px]">{displayTitle}</div>
         {message && <div className="text-[12px] opacity-80">{message}</div>}
         {action && <div className="mt-1">{action}</div>}
       </div>

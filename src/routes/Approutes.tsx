@@ -121,6 +121,7 @@ const MusterSettings = lazy(() => import("../pages/settings/attendance/MusterSet
 const IncrementLetter = lazy(() => import("../pages/payroll/operations/IncrementLetter.tsx"));
 const RevisionTemplates = lazy(() => import("../pages/payroll/configuration/RevisionTemplates.tsx"));
 const SalaryHistory = lazy(() => import("../pages/payroll/advanced-feature/SalaryHistory.tsx"));
+const AllReportsPage = lazy(() => import("../pages/reports/ReportsPage.tsx"));
 const ComplianceShell = lazy(() => import("../pages/compliance/ComplianceShell.tsx"));
 const InsuranceDashboardPage = lazy(() => import("../pages/insurance/InsuranceDashboardPage.tsx"));
 const InsuranceListPage = lazy(() => import("../pages/insurance/InsuranceListPage.tsx"));
@@ -328,6 +329,13 @@ const routeConfigs: RouteConfig[] = [
     element: <AttendanceRecords />,
     allowedRoles: ["ADMIN", "HR"],
     requiredPermissions: [PERMISSIONS.ATTENDANCE_READ],
+    requiresWorkspace: true,
+  },
+  {
+    path: "attendance/my-attendance",
+    element: <AttendanceRecords selfOnly />,
+    allowedRoles: ["HR", "MANAGER", "EMPLOYEE", "ESS"],
+    requiredPermissions: [PERMISSIONS.PROFILE_READ],
     requiresWorkspace: true,
   },
   {
@@ -576,15 +584,14 @@ const routeConfigs: RouteConfig[] = [
   },
   // ===================== COMPLIANCE =====================
   {
-    path: "compliance",
-    element: <ComplianceShell role="ADMIN" />,
+    path: "reports",
+    element: <AllReportsPage />,
     allowedRoles: ["ADMIN", "HR", "MANAGER"],
-    requiredPermissions: [PERMISSIONS.PAYROLL_READ],
     requiresWorkspace: true,
   },
   {
-    path: "compliance/reports",
-    element: <ComplianceShell role="ADMIN" />,
+    path: "compliance/:tab?",
+    element: <ComplianceShell />,
     allowedRoles: ["ADMIN", "HR", "MANAGER"],
     requiredPermissions: [PERMISSIONS.PAYROLL_READ],
     requiresWorkspace: true,

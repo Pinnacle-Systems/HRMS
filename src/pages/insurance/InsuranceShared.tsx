@@ -52,7 +52,7 @@ export function SectionTitle({
   right?: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-gray-800 uppercase tracking-wide border-b border-gray-200 pb-1">
+    <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-primary border-b border-gray-200 pb-1">
       <span>{children}</span>
       {right}
     </div>

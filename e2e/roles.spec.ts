@@ -29,6 +29,7 @@ type ProtectedRoute = {
 
 const ALL_NAV_ITEMS = [
   "Home",
+  "Dashboard",
   "Employees",
   "Leave",
   "Attendance",
@@ -116,6 +117,11 @@ function getVisibleNavigation(roles: E2ERole[]): string[] {
       "Payroll",
       "Settings",
     ];
+  }
+
+  // An employee-only login gets the self-service portal menu
+  if (highestRole === "EMPLOYEE" || highestRole === "ESS") {
+    return ["Dashboard", "Attendance", "Leave", "Payroll"];
   }
 
   return ["Home", "Leave"];
@@ -541,12 +547,12 @@ async function openNavigation(
   });
 
   const homeLink = page.getByRole("link", {
-    name: "Home",
+    name: /^(Home|Dashboard)$/,
     exact: true,
   });
 
   const homeButton = page.getByRole("button", {
-    name: "Home",
+    name: /^(Home|Dashboard)$/,
     exact: true,
   });
 

@@ -22,7 +22,6 @@ import Popover from "@mui/material/Popover";
 import MenuIcon from "@mui/icons-material/Menu";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
-import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import AttachMoneyOutlinedIcon from "@mui/icons-material/AttachMoneyOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNoneOutlined";
@@ -41,12 +40,13 @@ import {
 } from "../auth/authMapper";
 import type { NavItem } from "../auth/authTypes";
 import { buildAccessModules, canAccessPath, isAccessDriven } from "../auth/accessConfig";
+import { buildEssMenu, isEssPath, isEssUser, isMenuItemActive } from "../auth/essAccess";
+import { getModuleIcon } from "./moduleIcons";
 import logo from "../assets/logo.jpg";
 import {
   CloseOutlined,
   DarkModeOutlined,
   HistoryOutlined as HistoryOutlinedIcon,
-  InfoOutlined,
   LightModeOutlined,
   PolicyOutlined,
   PowerSettingsNewOutlined,
@@ -75,6 +75,8 @@ import {
   PostAddOutlined,
   VerifiedUserOutlined,
   AppsOutlined,
+  RouteOutlined,
+  SummarizeOutlined,
 } from "@mui/icons-material";
 import Collapse from "@mui/material/Collapse";
 import ExpandLess from "@mui/icons-material/ExpandLess";
@@ -102,11 +104,6 @@ import SwapHorizOutlined from "@mui/icons-material/SwapHorizOutlined";
 
 const drawerWidth = 200;
 
-const moduleIcons: Record<string, React.ReactNode> = {
-  Employee: <PeopleAltOutlinedIcon />,
-  Payroll: <AttachMoneyOutlinedIcon />,
-  Leave: <AssignmentOutlinedIcon />,
-};
 const guidedTourStorageKey = "hrms-guided-tour-completed";
 
 interface PreviousPage {
@@ -269,7 +266,7 @@ const getTabRouteLabel = (pathname: string, search: string, isAdmin: boolean) =>
     routeKey = "bi-workspace";
     tab =
       segments[1] === "builder" ? segments[2] ?? "builder" : segments[1] ?? null;
-  } else if (segments[0] === "my-portal") {
+  } else if (segments[0] === "my-portal" && isAdmin) {
     routeKey = "payroll/employee-portal";
     tab = "employees";
   } else if (segments[0] === "payroll") {
@@ -808,7 +805,7 @@ export default function Layout() {
     },
     {
       text: "My Info",
-      icon: <InfoOutlined />,
+      icon: getModuleIcon("My Info"),
       path: "/my-info",
       roles: ["EMPLOYEE", "MANAGER", "HR"],
     },
@@ -821,7 +818,7 @@ export default function Layout() {
     },
     {
       text: "Leave",
-      icon: <AssignmentOutlinedIcon />,
+      icon: getModuleIcon("Leave"),
       path: user?.roles.includes("ADMIN")
         ? "/leaves/approvals"
         : "/leaves/my-dashboard",
@@ -851,7 +848,7 @@ export default function Layout() {
     },
     {
       text: "Attendance",
-      icon: <TrackChangesOutlined />,
+      icon: getModuleIcon("Attendance"),
       path: "/attendance",
       roles: ["HR", "ADMIN"],
       children: [
@@ -894,6 +891,12 @@ export default function Layout() {
       ],
     },
     {
+      text: "Reports",
+      icon: <SummarizeOutlined />,
+      path: "/reports",
+      roles: ["HR", "ADMIN", "MANAGER"],
+    },
+    {
       text: "Compliance",
       icon: <VerifiedUserOutlined />,
       path: "/compliance",
@@ -930,7 +933,7 @@ export default function Layout() {
   const moduleItems: NavItem[] = isAccessDriven(access)
     ? buildAccessModules(access, user?.employeeId).map(({ module, items }) => ({
       text: module,
-      icon: moduleIcons[module] ?? <CategoryOutlined />,
+      icon: getModuleIcon(module, items[0].code),
       path: items[0].path,
       roles: [],
       children: items,
@@ -940,13 +943,26 @@ export default function Layout() {
   const roleMenuItems = user
     ? menuItems.filter((item) => canShowNavItem(user, item))
     : [];
-  const visibleMenuItems = isAccessDriven(access)
+  // An employee-only login gets the self-service portal menu
+  const essItems: NavItem[] | null =
+    user && isEssUser(user)
+      ? buildEssMenu(user, access).map((item) => ({
+        text: item.text,
+        path: item.path,
+        children: item.children,
+        section: item.section,
+        icon: getModuleIcon(item.text),
+        roles: [],
+        isModule: Boolean(item.children),
+      }))
+      : null;
+  const visibleMenuItems = essItems ?? (isAccessDriven(access)
     ? [
       // Personal pages are not part of the access catalogue
       ...roleMenuItems.filter((item) => ["Home", "My Info"].includes(item.text)),
       ...moduleItems,
     ]
-    : roleMenuItems;
+    : roleMenuItems);
   const visibleBottomMenuItems = user
     ? menuBottomItems.filter(
       (item) =>
@@ -960,7 +976,8 @@ export default function Layout() {
   const routeLabels = useMemo(
     () => [
       ...visibleMenuItems.flatMap((item) => [
-        { path: item.path, label: item.text },
+        // A module opens on its first screen, so that screen's name wins
+        ...(item.isModule ? [] : [{ path: item.path, label: item.text }]),
         ...(item.children || []).map((child) => ({
           path: child.path,
           label: child.text,
@@ -1021,9 +1038,14 @@ export default function Layout() {
     { text: "Ticketing System", path: "/ticketing-system", color: "#ef4444" },
   ];
 
-  const visibleExtraModules = isAccessDriven(access)
-    ? extraModules.filter((mod) => canAccessPath(access, mod.path) === true)
-    : extraModules;
+  const visibleExtraModules =
+    user && isEssUser(user)
+      ? extraModules.filter(
+        (mod) => canAccessPath(access, mod.path) ?? isEssPath(user, mod.path),
+      )
+      : isAccessDriven(access)
+        ? extraModules.filter((mod) => canAccessPath(access, mod.path) === true)
+        : extraModules;
 
   const [openModule, setOpenModule] = useState<string | null>(null);
 
@@ -1394,7 +1416,7 @@ export default function Layout() {
                       className="!p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
                       data-tour="start-tour"
                     >
-                      <HelpOutlineTwoTone className="!w-4 !h-4" />
+                      <RouteOutlined className="!w-3.5 !h-4" />
                     </IconButton>
                   </Tooltip>
 
@@ -2465,8 +2487,7 @@ export default function Layout() {
                         className="block whitespace-nowrap"
                       >
                         <ListItemButton
-                          className={`min-h-[30px] px-2.5 !py-1 text-[12px] ${location.pathname === item.path ||
-                            location.pathname.startsWith(`${item.path}/`)
+                          className={`min-h-[30px] px-2.5 !py-1 text-[12px] ${isMenuItemActive(item, location.pathname)
                             ? "text-primary !bg-primary-50"
                             : "text-gray-400"
                             } ${open ? "justify-start" : "justify-center"

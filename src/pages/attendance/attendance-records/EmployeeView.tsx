@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   CircularProgress,
@@ -23,9 +23,13 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import LoginOutlined from "@mui/icons-material/LoginOutlined";
 import { getRowColor } from "../../const";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../../auth/authContext";
+import { resolveEmployeeIdFromProfile } from "../../../auth/sessionIdentity";
+import { authService } from "../../../services/modules/auth";
 
-export function EmployeeView() {
+export function EmployeeView({ selfOnly = false }: { selfOnly?: boolean }) {
   const { showSnackbar } = useUI();
+  const { session } = useAuth();
 
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
   const [fromDate, setFromDate] = useState(dayjs().startOf("month").format("YYYY-MM-DD"));
@@ -66,6 +70,26 @@ export function EmployeeView() {
     }
   }
 
+  // Self view: the employee is always the signed-in user, loaded on open.
+  useEffect(() => {
+    if (!selfOnly) return;
+    let cancelled = false;
+    void (async () => {
+      const id =
+        session?.user.employeeId ||
+        (await resolveEmployeeIdFromProfile(session, authService));
+      if (!cancelled && id) setSelectedEmployee({ id });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selfOnly, session]);
+
+  useEffect(() => {
+    if (selfOnly && selectedEmployee) void loadEmployeeData();
+    // Later date changes are applied with the Load button
+  }, [selfOnly, selectedEmployee]);
+
   // Computed summary from loaded records
   const summary = records.length > 0 ? {
     present: records.filter(r => ["present", "checked_in", "checked_out"].includes(r.status)).length,
@@ -100,6 +124,7 @@ export function EmployeeView() {
       {/* Search Panel */}
       <div className="bg-white-50 border border-gray-200 rounded-lg p-4 pt-6">
         <div className="flex flex-wrap items-end gap-3">
+          {!selfOnly && (
           <div className="w-[260px]">
             <EmployeeSelector
               value={selectedEmployee}
@@ -107,6 +132,7 @@ export function EmployeeView() {
               label="Select Employee"
             />
           </div>
+          )}
           <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="en-gb">
             <DatePicker
               label="From"
@@ -250,7 +276,7 @@ export function EmployeeView() {
               <div className="ml-auto">
                 <button
                   type="button"
-                  onClick={() => navigate('/leaves/approvals')}
+                  onClick={() => navigate(selfOnly ? '/leaves/my-requests' : '/leaves/approvals')}
                   aria-live="polite"
                   className="flex items-center gap-2 bg-violet-50 border border-violet-200/60 rounded-full px-3 py-1.5 cursor-pointer hover:bg-violet-100 focus:outline-none focus:ring-2 focus:ring-violet-400 transition-colors"
                 >
@@ -259,7 +285,7 @@ export function EmployeeView() {
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
                   </span>
                   <span className="text-xs font-medium text-violet-700">
-                    {attendanceInfo.pendingLeaves} leave approval{attendanceInfo.pendingLeaves > 1 ? "s" : ""} pending
+                    {attendanceInfo.pendingLeaves} {selfOnly ? "leave request" : "leave approval"}{attendanceInfo.pendingLeaves > 1 ? "s" : ""} pending
                   </span>
                 </button>
               </div>
@@ -371,8 +397,14 @@ export function EmployeeView() {
         </div>
       )}
 
+      {selfOnly && !loading && records.length === 0 && (
+        <div className="py-10 text-center text-sm text-gray-400">
+          No attendance records for these dates.
+        </div>
+      )}
+
       {/* Empty state */}
-      {!selectedEmployee && (
+      {!selfOnly && !selectedEmployee && (
         <div className="flex flex-col items-center justify-center py-16 text-gray-400">
           <PersonOutlined fontSize="large" />
           <div className="mt-2 text-sm">Select an employee to view their attendance</div>

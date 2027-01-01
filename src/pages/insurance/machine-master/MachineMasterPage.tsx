@@ -13,8 +13,8 @@ import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutlineOutlin
 import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
+// import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+// import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import dayjs from "dayjs";
 import * as XLSX from "xlsx";
 
@@ -34,6 +34,7 @@ import {
   ALL_FIELDS, formatAmount, formatDate, insuredMachineIds,
   type MachineFieldKey, type MachineRecord,
 } from "./machineData";
+import { Delete, Edit } from "@mui/icons-material";
 
 type View = "Active" | "Inactive" | "all";
 type ColumnKey = MachineFieldKey | "machineId";
@@ -545,22 +546,18 @@ export default function MachineMasterPage() {
                   <TableCell align="center" className="!whitespace-nowrap">
                     <Tooltip title="View">
                       <IconButton size="small" aria-label={`View ${r.machineCode}`} onClick={() => setViewFor(r)} className="!p-0.5 !text-blue-600">
-                        <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />
+                        <VisibilityOutlinedIcon className="!w-4 !text-primary" />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Edit">
-                        <IconButton size="small" aria-label={`Edit ${r.machineCode}`} onClick={() => void openEdit(r)} disabled={Boolean(fetchingId)} className="!p-0.5 !text-amber-600">
-                          {fetchingId === r.machineId ? (
-                            <CircularProgress size={16} color="inherit" />
-                          ) : (
-                            <EditOutlinedIcon sx={{ fontSize: 16 }} />
-                          )}
-                        </IconButton>
+                      <IconButton size="small" aria-label={`Edit ${r.machineCode}`} onClick={() => openForm(r)} className="!p-0.5 !text-amber-600">
+                        <Edit className="!w-4 text-blue-500" />
+                      </IconButton>
                     </Tooltip>
                     <Tooltip title="Delete">
-                        <IconButton size="small" aria-label={`Delete ${r.machineCode}`} onClick={() => handleDelete(r)} className="!p-0.5 !text-red-600">
-                          <DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
+                      <IconButton size="small" aria-label={`Delete ${r.machineCode}`} onClick={() => handleDelete(r)} className="!p-0.5 !text-red-600">
+                        <Delete className="!w-4" />
+                      </IconButton>
                     </Tooltip>
                   </TableCell>
                 </TableRow>

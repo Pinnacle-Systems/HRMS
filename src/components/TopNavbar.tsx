@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { isMenuItemActive } from "../auth/essAccess";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
     AppBar,
@@ -577,8 +578,8 @@ export default function TopNavBar({
                     fontSize: 11,
                     lineHeight: 1.4,
                     textTransform: "none",
-                    fontWeight: isActive(item.path) ? 600 : 400,
-                    color: isActive(item.path) ? "var(--color-primary)" : "var(--text-primary)",
+                    fontWeight: isMenuItemActive(item, location.pathname) ? 600 : 400,
+                    color: isMenuItemActive(item, location.pathname) ? "var(--color-primary)" : "var(--text-primary)",
                     whiteSpace: "nowrap",
                     flexShrink: 0,
                 }}
@@ -759,7 +760,7 @@ export default function TopNavBar({
                                             <MenuItem
                                                 key={item.path}
                                                 dense
-                                                selected={isActive(item.path)}
+                                                selected={isMenuItemActive(item, location.pathname)}
                                                 onClick={() => {
                                                     navigate(item.path);
                                                     handleClose("__more__");
