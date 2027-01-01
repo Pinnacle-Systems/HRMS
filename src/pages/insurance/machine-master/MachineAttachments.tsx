@@ -8,6 +8,7 @@ import FileUploadOutlinedIcon from "@mui/icons-material/FileUploadOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 
 import { useUI } from "../../../context/Snackbar";
+import { apiService } from "../../../services/api/api.config";
 import { AttachmentPreview } from "../AttachmentField";
 import { readAttachment } from "../attachmentStore";
 import { newInsuranceKey, type InsuranceAttachment } from "../insuranceData";
@@ -21,22 +22,30 @@ const TYPES: Record<string, string> = {
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
-const ACCEPT = Object.keys(TYPES).map((extension) => `.${extension}`).join(",");
-const FORMATS = "PDF, JPG, JPEG, PNG, DOC, DOCX · 5MB";
+const ALL_EXTENSIONS = Object.keys(TYPES);
 
 const extensionOf = (name: string) => name.split(".").pop()?.toLowerCase() ?? "";
 const fileSize = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 /** The browser can show these itself; Word documents can only be downloaded. */
-const canPreview = (a: InsuranceAttachment) => a.type === "application/pdf" || a.type.startsWith("image/");
+/** A file listed by the server comes without a type, so it is read from the name. */
+const typeOf = (a: InsuranceAttachment) => a.type || (TYPES[extensionOf(a.name)] ?? "");
+const canPreview = (a: InsuranceAttachment) => typeOf(a) === "application/pdf" || typeOf(a).startsWith("image/");
 
 interface Props {
   value: InsuranceAttachment[];
   /** Left out where the files are read-only. */
   onChange?: (value: InsuranceAttachment[]) => void;
+  /** Also rejects a file whose MIME type does not belong to its extension. */
+  checkMimeType?: boolean;
+  /** The file types that may be picked, where fewer than all are allowed. */
+  extensions?: string[];
 }
 
-export default function MachineAttachments({ value, onChange }: Props) {
+export default function MachineAttachments({ value, onChange, checkMimeType, extensions = ALL_EXTENSIONS }: Props) {
+  const accept = extensions.map((extension) => `.${extension}`).join(",");
+  const allowed = extensions.map((extension) => extension.toUpperCase());
+  const formats = `${allowed.join(", ")} · 5MB`;
   const { showSnackbar } = useUI();
   const inputRef = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -47,8 +56,15 @@ export default function MachineAttachments({ value, onChange }: Props) {
     const rejected: string[] = [];
     const added: InsuranceAttachment[] = [];
     files.forEach((file) => {
-      const type = TYPES[extensionOf(file.name)];
-      if (!type) rejected.push(`${file.name}: only PDF, JPG, JPEG, PNG, DOC and DOCX files are allowed`);
+      const extension = extensionOf(file.name);
+      const type = extensions.includes(extension) ? TYPES[extension] : undefined;
+      if (!type) {
+        rejected.push(`${file.name}: only ${allowed.slice(0, -1).join(", ")} and ${allowed.at(-1)} files are allowed`);
+      }
+      // A browser that does not know the type, as for Word files on some computers, leaves it blank.
+      else if (checkMimeType && file.type && file.type !== "application/octet-stream" && file.type !== type) {
+        rejected.push(`${file.name}: the file's type does not match its extension`);
+      }
       else if (file.size === 0) rejected.push(`${file.name}: the file is empty`);
       else if (file.size > MAX_BYTES) rejected.push(`${file.name}: the file must be 5 MB or smaller`);
       else added.push({ id: newInsuranceKey(), name: file.name, type, size: file.size, file });
@@ -57,11 +73,30 @@ export default function MachineAttachments({ value, onChange }: Props) {
     if (added.length) onChange?.([...value, ...added]);
   };
 
+  /** A new file is still in the form; a saved one is on the server, or in this browser. */
+  const contentOf = (a: InsuranceAttachment): Promise<Blob | undefined> =>
+    a.file
+      ? Promise.resolve(a.file)
+      : a.url
+        ? apiService.get<Blob>(a.url, { responseType: "blob" })
+        : readAttachment(a.id);
+
+  const view = async (attachment: InsuranceAttachment) => {
+    if (!attachment.url) return setPreviewing(attachment);
+    try {
+      const blob = (await contentOf(attachment))!;
+      const type = typeOf(attachment);
+      setPreviewing({ ...attachment, type, file: new File([blob], attachment.name, { type }) });
+    } catch {
+      showSnackbar("Could not open the file.", "error");
+    }
+  };
+
   const download = async (attachment: InsuranceAttachment) => {
     try {
-      const blob = attachment.file ?? (await readAttachment(attachment.id));
+      const blob = await contentOf(attachment);
       if (!blob) return showSnackbar("This file is not available in this browser.", "error");
-      const url = URL.createObjectURL(new Blob([blob], { type: attachment.type }));
+      const url = URL.createObjectURL(new Blob([blob], { type: typeOf(attachment) }));
       const link = document.createElement("a");
       link.href = url;
       link.download = attachment.name;
@@ -81,12 +116,13 @@ export default function MachineAttachments({ value, onChange }: Props) {
           <div className="min-w-0 flex-1">
             <div className="truncate text-[11px] text-gray-800" title={a.name}>{a.name}</div>
             <div className="text-[10px] uppercase text-gray-500">
-              {extensionOf(a.name)} · {fileSize(a.size)}
+              {extensionOf(a.name)}
+              {a.size > 0 && ` · ${fileSize(a.size)}`}
             </div>
           </div>
           {canPreview(a) ? (
             <Tooltip title="View">
-              <IconButton size="small" aria-label={`View ${a.name}`} onClick={() => setPreviewing(a)}>
+              <IconButton size="small" aria-label={`View ${a.name}`} onClick={() => void view(a)}>
                 <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
@@ -150,8 +186,8 @@ export default function MachineAttachments({ value, onChange }: Props) {
               {chosen}
             </button>
           )}
-          <div className="truncate text-[8px] tracking-tight text-gray-500" title={FORMATS}>
-            {FORMATS}
+          <div className="truncate text-[8px] tracking-tight text-gray-500" title={formats}>
+            {formats}
           </div>
         </div>
         <Tooltip title="Choose Files">
@@ -168,7 +204,7 @@ export default function MachineAttachments({ value, onChange }: Props) {
           ref={inputRef}
           type="file"
           multiple
-          accept={ACCEPT}
+          accept={accept}
           aria-label="Supporting Documents"
           hidden
           onChange={(e) => {

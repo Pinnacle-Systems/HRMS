@@ -1,12 +1,10 @@
 import dayjs from "dayjs";
 
-import { deleteAttachment, saveAttachment } from "../attachmentStore";
 import type { InsuranceAttachment, InsuranceRecord } from "../insuranceData";
-import { SAMPLE_MACHINES } from "./machineSamples";
 
 /**
- * Machine Master is frontend only: records live in this browser's localStorage, and the
- * supporting document files in its IndexedDB (see attachmentStore.ts).
+ * Machine Master works from the API (see machineApi.ts). Machines saved in this browser before that
+ * are only read, by the Machine field of insurance documents.
  */
 export const STORAGE_KEY = "machineMasterData";
 const SEQUENCE_KEY = "machineMasterSequence";
@@ -37,6 +35,8 @@ export type MachineRecord = MachineFormValues & {
   machineId: string;
   createdAt: string;
   updatedAt: string;
+  /** Held on the server rather than in this browser. */
+  remote?: boolean;
 };
 
 export type MachineFormErrors = Partial<Record<MachineFieldKey, string>>;
@@ -207,15 +207,22 @@ const store = (records: MachineRecord[]) => {
 };
 
 /**
- * Reads the saved machines, writing the sample records on first use only.
+ * A sample record that earlier versions wrote on first use, and that nobody has edited since:
+ * MAC-000n still stamped 09:00 on n January 2026.
+ */
+const isUntouchedSample = ({ machineId, createdAt, updatedAt }: MachineRecord) => {
+  const n = /^MAC-000([1-6])$/.exec(machineId)?.[1];
+  const stamp = `2026-01-0${n}T09:00:00.000Z`;
+  return Boolean(n) && createdAt === stamp && updatedAt === stamp;
+};
+
+/**
+ * Reads the machines kept in this browser, removing any sample records left there.
  * Throws on unreadable data, so a save can never overwrite it.
  */
 export function getMachines(): MachineRecord[] {
   const raw = localStorage.getItem(STORAGE_KEY);
-  if (raw === null) {
-    store(SAMPLE_MACHINES);
-    return SAMPLE_MACHINES;
-  }
+  if (raw === null) return [];
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -228,7 +235,11 @@ export function getMachines(): MachineRecord[] {
   if (!readable) throw new Error(`Saved machine data is not readable (localStorage key "${STORAGE_KEY}")`);
 
   // Fills anything a record lacks, so the screens can rely on every field being there.
-  return (parsed as Partial<MachineRecord>[]).map((r) => {
+  const all = parsed as MachineRecord[];
+  const kept = all.filter((r) => !isUntouchedSample(r));
+  if (kept.length < all.length) store(kept);
+
+  return (kept as Partial<MachineRecord>[]).map((r) => {
     const record = { ...emptyMachineForm(), createdAt: "", updatedAt: "", ...r } as MachineRecord;
     ALL_FIELDS.forEach(({ key }) => {
       record[key] = String(record[key] ?? "");
@@ -245,62 +256,6 @@ export function nextMachineId(records: MachineRecord[]): string {
     Number(localStorage.getItem(SEQUENCE_KEY)) || 0,
   );
   return `MAC-${String(highest + 1).padStart(4, "0")}`;
-}
-
-/** Trimmed values, with only the reference of each attachment. */
-const clean = (form: MachineFormValues): MachineFormValues => ({
-  ...(Object.fromEntries(ALL_FIELDS.map(({ key }) => [key, form[key].trim()])) as Record<MachineFieldKey, string>),
-  attachments: form.attachments.map(({ id, name, type, size }) => ({ id, name, type, size })),
-});
-
-export function addMachine(form: MachineFormValues): MachineRecord {
-  const records = getMachines();
-  const now = new Date().toISOString();
-  const created = { ...clean(form), machineId: nextMachineId(records), createdAt: now, updatedAt: now };
-  store([...records, created]);
-  localStorage.setItem(SEQUENCE_KEY, String(Number(created.machineId.replace(/\D/g, ""))));
-  return created;
-}
-
-export function updateMachine(machineId: string, form: MachineFormValues): MachineRecord {
-  const records = getMachines();
-  const existing = records.find((r) => r.machineId === machineId);
-  if (!existing) throw new Error("This machine no longer exists");
-  const updated = { ...existing, ...clean(form), updatedAt: new Date().toISOString() };
-  store(records.map((r) => (r.machineId === machineId ? updated : r)));
-  return updated;
-}
-
-export function deleteMachine(machineId: string) {
-  const records = getMachines();
-  const existing = records.find((r) => r.machineId === machineId);
-  // Remembered before removal, so the ID of the newest machine is not handed out again.
-  localStorage.setItem(SEQUENCE_KEY, String(Number(nextMachineId(records).replace(/\D/g, "")) - 1));
-  store(records.filter((r) => r.machineId !== machineId));
-  existing?.attachments.forEach((a) => void deleteAttachment(a.id));
-}
-
-/**
- * Adds, or updates the machine `editing`. New files are stored first, so no saved record
- * points at a file that is missing; files taken off the record are removed afterwards.
- */
-export async function saveMachine(form: MachineFormValues, editing?: MachineRecord): Promise<MachineRecord> {
-  const stored: string[] = [];
-  try {
-    for (const { id, file } of form.attachments) {
-      if (!file) continue;
-      await saveAttachment(id, file);
-      stored.push(id);
-    }
-    const saved = editing ? updateMachine(editing.machineId, form) : addMachine(form);
-    editing?.attachments
-      .filter((old) => !saved.attachments.some((a) => a.id === old.id))
-      .forEach((old) => void deleteAttachment(old.id));
-    return saved;
-  } catch (err) {
-    await Promise.all(stored.map(deleteAttachment));
-    throw err;
-  }
 }
 
 /**

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Box, Button, Chip, IconButton, Menu, MenuItem, Table, TableBody, TableCell, TableContainer,
+  Box, Button, Chip, CircularProgress, IconButton, Menu, MenuItem, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TableSortLabel, TextField, Tooltip, Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -28,8 +28,10 @@ import { getRowColor } from "../../const";
 import type { InsuranceRecord } from "../insuranceData";
 import MachineFormDialog from "./MachineFormDialog";
 import MachineViewDialog from "./MachineViewDialog";
+import { getMachine, listMachines, removeMachine } from "./machineApi";
+import { apiErrorMessage } from "../vehicle-master/vehicleApi";
 import {
-  ALL_FIELDS, STORAGE_KEY, deleteMachine, formatAmount, formatDate, getMachines, insuredMachineIds,
+  ALL_FIELDS, formatAmount, formatDate, insuredMachineIds,
   type MachineFieldKey, type MachineRecord,
 } from "./machineData";
 import { Delete, Edit } from "@mui/icons-material";
@@ -127,22 +129,34 @@ function compare(a: MachineRecord, b: MachineRecord, { key, direction }: NonNull
   return direction === "asc" ? result : -result;
 }
 
-/** The saved machines, or why they could not be read. */
-const readMachines = () => {
-  try {
-    return { records: getMachines(), error: "" };
-  } catch (err) {
-    return { records: [] as MachineRecord[], error: (err as Error).message };
-  }
-};
-
 export default function MachineMasterPage() {
   const { showSnackbar, showConfirmDialog } = useUI();
   const navigate = useNavigate();
 
-  const [data, setData] = useState(readMachines);
-  const reload = () => setData(readMachines());
-  const { records, error } = data;
+  const [records, setRecords] = useState<MachineRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = () =>
+    listMachines()
+      .then(
+        (rows) => {
+          setRecords(rows);
+          setError("");
+        },
+        (err) => setError(apiErrorMessage(err)),
+      )
+      .finally(() => setLoading(false));
+  useEffect(() => {
+    void load();
+    // Read once; a save or delete reads it again.
+  }, []);
+  const retry = () => {
+    setLoading(true);
+    void load();
+  };
+  /** The cards have nothing to count until a list has arrived. */
+  const unread = loading || (Boolean(error) && records.length === 0);
 
   const [search, setSearch] = useState("");
   const [view, setView] = useState<View>("all");
@@ -169,20 +183,35 @@ export default function MachineMasterPage() {
   const openForm = (record?: MachineRecord) =>
     setForm((prev) => ({ open: true, record, key: prev.key + 1 }));
 
+  /** The machine being fetched for editing. */
+  const [fetchingId, setFetchingId] = useState("");
+  const openEdit = async ({ machineId }: MachineRecord) => {
+    if (fetchingId) return;
+    setFetchingId(machineId);
+    try {
+      openForm(await getMachine(machineId));
+    } catch (err) {
+      showSnackbar(`Could not load machine details: ${apiErrorMessage(err)}`, "error");
+    } finally {
+      setFetchingId("");
+    }
+  };
+
   const handleDelete = (record: MachineRecord) =>
     showConfirmDialog({
       title: "Delete Machine",
       message: `Delete machine ${record.machineCode} — ${record.machineName}? This cannot be undone.`,
       confirmText: "Delete",
       variant: "danger",
-      onConfirm: () => {
+      onConfirm: async () => {
         try {
-          deleteMachine(record.machineId);
+          await removeMachine(record);
+          setRecords((prev) => prev.filter((r) => r.machineId !== record.machineId));
           showSnackbar("Machine deleted successfully", "success");
         } catch (err) {
-          showSnackbar(`Could not delete machine: ${(err as Error).message}`, "error");
+          showSnackbar(`Could not delete machine: ${apiErrorMessage(err)}`, "error");
         }
-        reload();
+        await load();
       },
     });
 
@@ -338,7 +367,7 @@ export default function MachineMasterPage() {
           variant="contained"
           startIcon={<AddIcon fontSize="small" />}
           onClick={() => openForm()}
-          disabled={Boolean(error)}
+          disabled={loading}
           className="!bg-primary !whitespace-nowrap shrink-0"
         >
           Add Machine
@@ -388,7 +417,7 @@ export default function MachineMasterPage() {
               <div className="min-w-0">
                 <div className="font-medium text-gray-500 truncate">{card.label}</div>
                 <div className="text-xl font-semibold tracking-tight text-gray-900">
-                  {error || card.unknown ? "—" : card.value}
+                  {unread || card.unknown ? "—" : card.value}
                 </div>
               </div>
               <div className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg ${card.tone}`}>
@@ -493,13 +522,12 @@ export default function MachineMasterPage() {
             {pageRows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={COLUMN_COUNT} align="center">
-                  {error ? (
+                  {loading ? (
+                    <Typography className="!text-[12px] !text-gray-500 py-6">Loading machines...</Typography>
+                  ) : error ? (
                     <Box className="py-6">
                       <Typography className="!text-[12px] !text-red-600">Could not load machines: {error}</Typography>
-                      <Typography className="!text-[11px] !text-gray-500">
-                        Nothing has been overwritten. Correct or remove "{STORAGE_KEY}" in browser storage, then retry.
-                      </Typography>
-                      <Button size="small" className="!text-[11px]" onClick={reload}>Retry</Button>
+                      <Button size="small" className="!text-[11px]" onClick={retry}>Retry</Button>
                     </Box>
                   ) : (
                     <Typography className="!text-[12px] !text-gray-500 py-6">No machines found</Typography>
@@ -576,7 +604,7 @@ export default function MachineMasterPage() {
           machines={records}
           onClose={() => setForm((prev) => ({ ...prev, open: false }))}
           onSaved={() => {
-            reload();
+            void load();
             if (!form.record) setPage(1);
             setForm((prev) => ({ ...prev, open: false }));
           }}
@@ -588,7 +616,7 @@ export default function MachineMasterPage() {
         onClose={() => setViewFor(null)}
         onEdit={(r) => {
           setViewFor(null);
-          openForm(r);
+          void openEdit(r);
         }}
       />
     </Box>

@@ -49,21 +49,28 @@ interface Category {
   enabled: boolean;
 }
 
+/** The masters listed from `GET /insurance/masters/{master}`, by their name in that address. */
+const INSURANCE_MASTERS = [
+  { field: "fuelType", master: "fuel-type" },
+  { field: "ownerType", master: "owner-type" },
+  { field: "vehicleCategory", master: "vehicle-category" },
+] as const;
+
 /**
- * One page of the Fuel Type list. The server may page it itself; when it returns the whole
- * list, searching and paging are done here.
+ * One page of an insurance master's list. The server may page it itself; when it returns the
+ * whole list, searching and paging are done here.
  */
-async function loadFuelTypes(page: number, size: number, search: string) {
-  const response: any = await masterService.getInsuranceMaster("fuel-type", {
+async function loadInsuranceMaster(master: string, label: string, page: number, size: number, search: string) {
+  const response: any = await masterService.getInsuranceMaster(master, {
     page,
     size,
     ...(search ? { search } : {}),
   });
-  if (response?.success === false) throw new Error(response.message || "Failed to load fuel types");
+  if (response?.success === false) throw new Error(response.message || `Failed to load ${label}`);
   const data = response?.data ?? response;
   const paged = Array.isArray(data?.content);
   const rows = paged ? data.content : data;
-  if (!Array.isArray(rows)) throw new Error("Unexpected response while loading fuel types");
+  if (!Array.isArray(rows)) throw new Error(`Unexpected response while loading ${label}`);
   const items: CategoryItem[] = rows.map((row: any) => ({
     id: String(row.id ?? ""),
     code: row.code ?? "",
@@ -114,16 +121,20 @@ export default function CategoryItems() {
     if (!category?.id) return;
     showSpinner();
     try {
-      if (matchesMaster("fuelType", category.categoryKey) || matchesMaster("fuelType", category.categoryName)) {
+      const listed = INSURANCE_MASTERS.find(
+        ({ field }) => matchesMaster(field, category.categoryKey) || 
+        matchesMaster(field, category.categoryName),
+      );
+      if (listed) {
         try {
-          const list = await loadFuelTypes(page, limit, searchTerm);
+          const list = await loadInsuranceMaster(listed.master, category.categoryName, page, limit, searchTerm);
           setItems(list.items);
           setTotal(list.total);
         } catch (error: any) {
           // Rows from an earlier load would pass for the current list.
           setItems([]);
           setTotal(0);
-          showSnackbar(error?.response?.data?.message || error.message || "Failed to load fuel types", "error");
+          showSnackbar(error?.response?.data?.message || error.message || `Failed to load ${category.categoryName}`, "error");
         }
         return;
       }

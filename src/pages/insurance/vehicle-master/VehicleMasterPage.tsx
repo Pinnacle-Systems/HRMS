@@ -26,6 +26,7 @@ import { operatorLabels } from "../../../types/filterOperators";
 import { getRowColor } from "../../const";
 import VehicleFormDialog from "./VehicleFormDialog";
 import VehicleViewDialog from "./VehicleViewDialog";
+import { deleteVehicleDocuments } from "./vehicleAttachments";
 import { apiErrorMessage, getVehicle, listVehicles, vehicleImageSrc, removeVehicle } from "./vehicleApi";
 import {
   ALL_SECTIONS, formatDate, isInsuranceExpired, isInsured,
@@ -147,6 +148,7 @@ export default function VehicleMasterPage() {
       }),
     [serverRows, masters.options],
   );
+
   /** Opens Add, or Edit when a record is given. */
   const openForm = (record?: VehicleRecord) => {
     masters.reload();
@@ -162,6 +164,7 @@ export default function VehicleMasterPage() {
     setDeletingIds([...deleteRequests.current]);
     try {
       await removeVehicle(row.id);
+      deleteVehicleDocuments(row.id);
       // The table and the summary cards are both worked out from this list.
       setServerRows((list) => list.filter((r) => r.id !== row.id));
       showSnackbar("Vehicle deleted successfully.", "success");
@@ -170,6 +173,8 @@ export default function VehicleMasterPage() {
     } finally {
       deleteRequests.current.delete(row.id);
       setDeletingIds([...deleteRequests.current]);
+
+      console.log("set deleting ID's", setDeletingIds);
     }
   };
 
@@ -459,8 +464,8 @@ export default function VehicleMasterPage() {
             <TableRow>
               {[
                 "S.No", "Vehicle ID", "Vehicle Number", "Vehicle Type", "Make / Manufacturer",
-                "Model", "Manufacturing Year", "Owner Name", "Mobile Number", "Insurance Company",
-                "Policy Expiry Date", "Vehicle Status", "Action",
+                "Model", "Manufacturing Year", "Owner Name", "Mobile Number", "Vehicle Status",
+                "Action",
               ].map((h) => (
                 <TableCell key={h} align={h === "Action" ? "center" : "left"} className="!font-bold !whitespace-nowrap">
                   {h}
@@ -471,7 +476,7 @@ export default function VehicleMasterPage() {
           <TableBody>
             {unavailable ? (
               <TableRow>
-                <TableCell colSpan={13} align="center" className="!py-8">
+                <TableCell colSpan={11} align="center" className="!py-8">
                   {loading ? (
                     <CircularProgress size={18} />
                   ) : (
@@ -484,7 +489,7 @@ export default function VehicleMasterPage() {
               </TableRow>
             ) : pageRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={13} align="center">
+                <TableCell colSpan={11} align="center">
                   <Typography className="!text-[12px] !text-gray-500 py-6">
                     No vehicles found
                   </Typography>
@@ -495,23 +500,20 @@ export default function VehicleMasterPage() {
                 <TableRow key={r.id} sx={getRowColor(i)}>
                   {[
                     (safePage - 1) * limit + i + 1, r.vehicleId, r.vehicleNumber, r.vehicleType, r.make,
-                    r.model, r.manufacturingYear, r.ownerName, r.mobile, r.insuranceCompany,
+                    r.model, r.manufacturingYear, r.ownerName, r.mobile,
                   ].map((value, col) => (
                     <TableCell key={col} className="!text-[11px] !text-gray-700 !whitespace-nowrap">
                       {/* The picture sits beside the Vehicle Number. */}
-                      {col === 2 && r.vehicleImageUrl && (
+                      {/* {col === 2 && r.vehicleImageUrl && (
                         <img
                           src={vehicleImageSrc(r.vehicleImageUrl)}
                           alt=""
                           className="mr-1.5 inline-block h-6 w-8 rounded border border-gray-200 object-cover align-middle"
                         />
-                      )}
+                      )} */}
                       {value || "—"}
                     </TableCell>
                   ))}
-                  <TableCell className={`!text-[11px] !whitespace-nowrap ${isInsuranceExpired(r) ? "!text-red-600 !font-semibold" : "!text-gray-700"}`}>
-                    {formatDate(r.policyExpiryDate)}
-                  </TableCell>
                   <TableCell>
                     <span
                       className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase ${r.status === "Active" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}

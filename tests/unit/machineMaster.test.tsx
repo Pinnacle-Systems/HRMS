@@ -4,11 +4,14 @@ import userEvent from "@testing-library/user-event";
 
 import MachineMasterPage from "../../src/pages/insurance/machine-master/MachineMasterPage";
 import {
-  STORAGE_KEY, addMachine, deleteMachine, emptyMachineForm, getMachines, insuredMachineIds,
-  recordToForm, updateMachine, validateMachine,
+  STORAGE_KEY, emptyMachineForm, getMachines, insuredMachineIds, validateMachine,
 } from "../../src/pages/insurance/machine-master/machineData";
 import type { InsuranceRecord } from "../../src/pages/insurance/insuranceData";
+import { SAMPLE_MACHINES } from "../fixtures/machineSamples";
 import { renderWithProviders } from "../helpers/render";
+
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }));
+vi.mock("../../src/services/api/api.config", () => ({ apiService: api }));
 
 vi.mock("../../src/services/modules/department", () => ({
   departmentService: { getActiveDepartments: () => Promise.reject(new Error("offline")) },
@@ -29,35 +32,31 @@ const newForm = () => ({
   machineType: "Manual", manufacturer: "Godrej", serialNumber: "SN-TEST-1",
 });
 
-beforeEach(() => localStorage.clear());
+const seed = (records = SAMPLE_MACHINES) => localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+const rows = (data: unknown[]) => ({ success: true, data });
+
+beforeEach(() => {
+  localStorage.clear();
+  seed();
+  vi.clearAllMocks();
+  api.get.mockResolvedValue(rows(SAMPLE_MACHINES));
+});
 
 describe("machine storage", () => {
-  it("seeds the samples once, with unique IDs, codes and serial numbers", () => {
-    const seeded = getMachines();
-    expect(seeded.length).toBeGreaterThanOrEqual(5);
-    for (const key of ["machineId", "machineCode", "serialNumber"] as const) {
-      expect(new Set(seeded.map((m) => m[key])).size).toBe(seeded.length);
-    }
-    seeded.forEach((m) => expect(validateMachine(recordToForm(m), seeded, m.machineId)).toEqual({}));
-  });
-
-  it("adds, updates and deletes without reseeding or reusing IDs", () => {
-    getMachines();
-    const added = addMachine(newForm());
-    expect(added.machineId).toBe("MAC-0007");
-    updateMachine(added.machineId, { ...newForm(), machineName: "Renamed" });
-    expect(getMachines()).toHaveLength(7);
-    expect(getMachines().find((m) => m.machineId === added.machineId)?.machineName).toBe("Renamed");
-    deleteMachine(added.machineId);
-    expect(addMachine(newForm()).machineId).toBe("MAC-0008");
-    getMachines().forEach((m) => deleteMachine(m.machineId));
+  it("starts empty, and removes only the samples nobody edited", () => {
+    localStorage.clear();
     expect(getMachines()).toEqual([]);
+    const stamp = "2026-01-01T09:00:00.000Z";
+    const untouched = { ...SAMPLE_MACHINES[0], createdAt: stamp, updatedAt: stamp };
+    const edited = { ...SAMPLE_MACHINES[1], createdAt: "2026-01-02T09:00:00.000Z" };
+    seed([untouched, edited]);
+    expect(getMachines().map((m) => m.machineId)).toEqual(["MAC-0002"]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toHaveLength(1);
   });
 
   it("never overwrites unreadable data", () => {
     localStorage.setItem(STORAGE_KEY, "{broken");
     expect(() => getMachines()).toThrow(/not readable/);
-    expect(() => addMachine(newForm())).toThrow();
     expect(localStorage.getItem(STORAGE_KEY)).toBe("{broken");
   });
 
@@ -106,9 +105,10 @@ describe("Machine Master page", () => {
   const bodyRows = () => screen.getAllByRole("row").slice(1);
   const card = (name: string) => screen.getByRole("button", { name });
 
-  it("lists, searches, filters, sorts and paginates the saved machines", async () => {
+  it("lists, searches, filters, sorts and paginates the server's machines", async () => {
     const user = userEvent.setup();
     renderWithProviders(<MachineMasterPage />);
+    await screen.findByText("MAC-0001");
     expect(bodyRows()).toHaveLength(6);
     expect(within(card("Total Machines")).getByText("6")).toBeTruthy();
     expect(within(card("Inactive Machines")).getByText("1")).toBeTruthy();
@@ -134,9 +134,31 @@ describe("Machine Master page", () => {
     expect(bodyRows()).toHaveLength(1);
   });
 
-  it("adds with an attachment-free form, views, edits and deletes", async () => {
+  it("adds, views, edits and deletes through the API, ignoring browser records", async () => {
     const user = userEvent.setup();
+    let saved: Record<string, unknown>[] = [];
+    api.get.mockImplementation(() => Promise.resolve(rows(saved)));
+    api.post.mockImplementation((_url: string, body: object) => {
+      saved = [{ ...body, id: "srv-1", machineId: "MAC-0001" }];
+      return Promise.resolve({ success: true, data: saved[0] });
+    });
+    const listed = api.get.getMockImplementation()!;
+    api.get.mockImplementation((url: string) =>
+      url === "/org/machines/MAC-0001"
+        ? Promise.resolve({ success: true, data: { ...saved[0], remarks: "From the detail API" } })
+        : listed(url),
+    );
+    api.put.mockImplementation((_url: string, body: object) => {
+      saved = [{ ...saved[0], ...body }];
+      return Promise.resolve({ success: true });
+    });
+    api.delete.mockImplementation(() => {
+      saved = [];
+      return Promise.resolve({ success: true });
+    });
     renderWithProviders(<MachineMasterPage />);
+    // The samples in localStorage are not listed.
+    expect(await screen.findByText("No machines found")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Add Machine" }));
     let dialog = screen.getByRole("dialog");
@@ -155,9 +177,9 @@ describe("Machine Master page", () => {
     await choose(/Machine Type/, "Manual");
     await choose(/Manufacturer/, "Godrej");
     await user.click(within(dialog).getByRole("button", { name: "Save Machine" }));
-    await waitFor(() => expect(getMachines()).toHaveLength(7));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(within(card("Total Machines")).getByText("7")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "View TST-001" })).toBeTruthy();
+    expect(within(card("Total Machines")).getByText("1")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "View TST-001" }));
     expect(within(screen.getByRole("dialog")).getByText("Test Machine")).toBeTruthy();
@@ -165,18 +187,136 @@ describe("Machine Master page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     await user.click(screen.getByRole("button", { name: "Edit TST-001" }));
-    dialog = screen.getByRole("dialog");
+    dialog = await screen.findByRole("dialog");
+    expect(api.get).toHaveBeenCalledWith("/org/machines/MAC-0001");
+    expect(within(dialog).getByRole<HTMLTextAreaElement>("textbox", { name: "Remarks" }).value).toBe("From the detail API");
     type(/Machine Name/, "Renamed Machine");
     await user.click(within(dialog).getByRole("button", { name: "Update Machine" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(getMachines()).toHaveLength(7);
-    expect(screen.getByText("Renamed Machine")).toBeTruthy();
+    expect(await screen.findByText("Renamed Machine")).toBeTruthy();
+    const [url, body] = api.put.mock.calls[0];
+    expect(url).toBe("/org/machines/MAC-0001");
+    expect(body.machineName).toBe("Renamed Machine");
+    // Every field is replaced, and unchanged files are left out.
+    expect(body.modelNumber).toBe("");
+    expect(body).not.toHaveProperty("attachments");
 
     await user.click(screen.getByRole("button", { name: "Delete TST-001" }));
-    dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain("TST-001 — Renamed Machine");
-    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
-    expect(getMachines()).toHaveLength(6);
-    expect(screen.queryByText("Renamed Machine")).toBeNull();
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("No machines found")).toBeTruthy();
+    expect(api.delete).toHaveBeenCalledWith("/org/machines/MAC-0001");
+  }, 60000);
+
+  it("shows loading, then the error, and reads again on Retry", async () => {
+    const user = userEvent.setup();
+    api.get.mockRejectedValueOnce(new Error("down"));
+    renderWithProviders(<MachineMasterPage />);
+    expect(screen.getByText("Loading machines...")).toBeTruthy();
+    expect(await screen.findByText("Could not load machines: down")).toBeTruthy();
+    api.get.mockResolvedValue(rows([{ id: "srv-2", machineCode: "SRV-9" }]));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findAllByText("SRV-9")).toBeTruthy();
+  }, 60000);
+
+  it.each([
+    ["camelCase", { manufacturer: "Ace", modelNumber: "M-1", serialNumber: "S-1", purchaseDate: "2026-12-31", insurableValue: "25000.00" }],
+    ["snake_case", { manufacturer: "Ace", model_number: "M-1", serial_number: "S-1", purchase_date: "2026-12-31", insurable_value: 25000 }],
+  ])("fills the five columns when the list returns them in %s", async (_, fields) => {
+    api.get.mockResolvedValue(rows([{ id: "srv-4", machineCode: "SRV-4", ...fields }]));
+    renderWithProviders(<MachineMasterPage />);
+    const row = (await screen.findByText("SRV-4")).closest("tr")!;
+    for (const text of ["Ace", "M-1", "S-1", "31-12-2026", "25,000"]) {
+      expect(within(row).getByText(text)).toBeTruthy();
+    }
+  }, 60000);
+
+  const fillWithFiles = async (user: ReturnType<typeof userEvent.setup>) => {
+    renderWithProviders(<MachineMasterPage />);
+    await screen.findByText("No machines found");
+    await user.click(screen.getByRole("button", { name: "Add Machine" }));
+    const dialog = screen.getByRole("dialog");
+    for (const [label, value] of [[/Machine Number/, "TST-009"], [/Machine Name/, "With files"]] as const) {
+      fireEvent.change(within(dialog).getByRole("textbox", { name: label }), { target: { value } });
+    }
+    for (const [label, option] of [[/Machine Category/, "Utility"], [/Machine Type/, "Manual"], [/Manufacturer/, "Godrej"]] as const) {
+      await user.click(within(dialog).getByRole("combobox", { name: label }));
+      await user.click(await screen.findByRole("option", { name: option }));
+    }
+    const files = ["a.pdf", "b.png"].map((name) => new File(["x"], name, { type: name.endsWith("pdf") ? "application/pdf" : "image/png" }));
+    fireEvent.change(within(dialog).getByLabelText("Supporting Documents", { selector: "input" }), { target: { files } });
+    return dialog;
+  };
+  it("sends the files with the machine, as base64", async () => {
+    const user = userEvent.setup();
+    api.get.mockResolvedValue(rows([]));
+    api.post.mockResolvedValue({ success: true });
+    const dialog = await fillWithFiles(user);
+    await user.click(within(dialog).getByRole("button", { name: "Save Machine" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.post).toHaveBeenCalledTimes(1);
+    const [url, body] = api.post.mock.calls[0];
+    expect(url).toBe("/org/machines");
+    expect(body.attachments).toEqual([
+      { name: "a.pdf", type: "application/pdf", size: 1, content: "eA==" },
+      { name: "b.png", type: "image/png", size: 1, content: "eA==" },
+    ]);
+  }, 60000);
+
+  it("keeps the form and its files when the server refuses", async () => {
+    const user = userEvent.setup();
+    api.get.mockResolvedValue(rows([]));
+    api.post.mockResolvedValue({ success: false, message: "Validation failed", errors: { attachments: "Too large" } });
+    const dialog = await fillWithFiles(user);
+    await user.click(within(dialog).getByRole("button", { name: "Save Machine" }));
+    expect(await screen.findByText("Could not save machine: Validation failed: Too large")).toBeTruthy();
+    expect(within(dialog).getByText("2 files selected")).toBeTruthy();
+  }, 60000);
+
+  it("lists the server's files, keeps them on edit and adds new ones", async () => {
+    const user = userEvent.setup();
+    const machine = {
+      machineId: "MAC-0002", machineCode: "SRV-2", machineName: "Held", machineCategory: "Utility",
+      machineType: "Manual", manufacturer: "Godrej", attachments: [{ id: "f-1", file_name: "old.pdf", url: "x" }],
+    };
+    api.get.mockImplementation((url: string) =>
+      Promise.resolve(url === "/org/machines" ? rows([machine]) : { success: true, data: machine }),
+    );
+    api.put.mockResolvedValue({ success: true });
+    renderWithProviders(<MachineMasterPage />);
+    await user.click(await screen.findByRole("button", { name: "Edit SRV-2" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("old.pdf")).toBeTruthy();
+    const file = new File(["x"], "new.png", { type: "image/png" });
+    fireEvent.change(within(dialog).getByLabelText("Supporting Documents", { selector: "input" }), { target: { files: [file] } });
+    await user.click(within(dialog).getByRole("button", { name: "Update Machine" }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    expect(api.put.mock.calls[0][1].attachments).toEqual([
+      { id: "f-1" },
+      { name: "new.png", type: "image/png", size: 1, content: "eA==" },
+    ]);
+  }, 60000);
+
+  it("does not open the form when the details cannot be loaded", async () => {
+    const user = userEvent.setup();
+    api.get.mockImplementation((url: string) =>
+      url === "/org/machines"
+        ? Promise.resolve(rows([{ id: "srv-3", machineId: "MAC-0003", machineCode: "SRV-3" }]))
+        : Promise.reject(new Error("gone")),
+    );
+    renderWithProviders(<MachineMasterPage />);
+    await user.click(await screen.findByRole("button", { name: "Edit SRV-3" }));
+    expect(await screen.findByText("Could not load machine details: gone")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }, 60000);
+
+  it("keeps a server machine when its delete is refused", async () => {
+    const user = userEvent.setup();
+    api.get.mockResolvedValue(rows([{ id: "srv-2", machineCode: "SRV-9", activeStatus: "Active" }]));
+    api.delete.mockRejectedValue(new Error("nope"));
+    renderWithProviders(<MachineMasterPage />);
+    await user.click(await screen.findByRole("button", { name: "Delete SRV-9" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Could not delete machine: nope")).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete SRV-9" })).toBeTruthy());
   }, 60000);
 });
