@@ -1,9 +1,9 @@
 import CodeMasterPage from "./CodeMasterPage";
-import { SAMPLE_COVERAGE_CATEGORIES } from "./sampleData";
-import { useCoverageCategories } from "./useCoverageMasters";
+import { useCoverageCategories, useCoverages } from "./useCoverageMasters";
 
 export default function CoverageCategoryMasterPage() {
-  const { rows, loading, error, retry, save, remove } = useCoverageCategories();
+  const { rows, loading, error, retry, load, save, remove } = useCoverageCategories();
+  const coverages = useCoverages();
 
   return (
     <CodeMasterPage
@@ -12,12 +12,13 @@ export default function CoverageCategoryMasterPage() {
       cardNoun="Categories"
       description="Manage the coverage categories and their codes."
       rows={rows}
-      sampleRows={SAMPLE_COVERAGE_CATEGORIES}
       loading={loading}
       error={error}
       onRetry={retry}
+      onLoad={load}
       onSave={save}
       onDelete={remove}
+      coverages={coverages}
     />
   );
 }

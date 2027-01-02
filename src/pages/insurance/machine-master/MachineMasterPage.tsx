@@ -31,7 +31,7 @@ import MachineViewDialog from "./MachineViewDialog";
 import { getMachine, listMachines, removeMachine } from "./machineApi";
 import { apiErrorMessage } from "../vehicle-master/vehicleApi";
 import {
-  ALL_FIELDS, formatAmount, formatDate, insuredMachineIds,
+  ALL_FIELDS, formatDate, insuredMachineIds,
   type MachineFieldKey, type MachineRecord,
 } from "./machineData";
 import { Delete, Edit } from "@mui/icons-material";
@@ -45,12 +45,7 @@ const COLUMNS: { key: ColumnKey; label: string }[] = [
   { key: "machineCode", label: "Machine Number" },
   { key: "machineName", label: "Machine Name" },
   { key: "machineCategory", label: "Machine Category" },
-  { key: "manufacturer", label: "Manufacturer" },
-  { key: "modelNumber", label: "Model Number" },
-  { key: "serialNumber", label: "Serial Number" },
   { key: "department", label: "Department" },
-  { key: "purchaseDate", label: "Purchase Date" },
-  { key: "insurableValue", label: "Insurable Value" },
   { key: "operationalStatus", label: "Operational Status" },
   { key: "activeStatus", label: "Active Status" },
 ];
@@ -124,8 +119,7 @@ function matchesRule(record: MachineRecord, rule: FilterRule): boolean {
 function compare(a: MachineRecord, b: MachineRecord, { key, direction }: NonNullable<Sort>): number {
   const [x, y] = [a[key], b[key]];
   if (!x || !y) return x ? -1 : y ? 1 : 0;
-  const result =
-    key === "insurableValue" ? Number(x) - Number(y) : x.localeCompare(y, undefined, { numeric: true });
+  const result = x.localeCompare(y, undefined, { numeric: true });
   return direction === "asc" ? result : -result;
 }
 
@@ -329,8 +323,6 @@ export default function MachineMasterPage() {
   };
 
   const renderCell = (r: MachineRecord, key: ColumnKey) => {
-    if (key === "purchaseDate") return formatDate(r[key]);
-    if (key === "insurableValue") return formatAmount(r[key]) || "—";
     if ((key === "operationalStatus" || key === "activeStatus") && r[key]) {
       return (
         <span
@@ -362,12 +354,13 @@ export default function MachineMasterPage() {
               Maintain machine details, purchase information, technical specifications and operational status.
             </div>
           </div>
+
         </div>
         <Button
           variant="contained"
           startIcon={<AddIcon fontSize="small" />}
           onClick={() => openForm()}
-          disabled={loading}
+          disabled={loading || Boolean(fetchingId)}
           className="!bg-primary !whitespace-nowrap shrink-0"
         >
           Add Machine
@@ -489,8 +482,8 @@ export default function MachineMasterPage() {
           size="small"
           stickyHeader
           sx={{
-            // Narrower than Vehicle Master's cells allow for, so all fourteen columns fit a laptop screen.
-            minWidth: 1180,
+            // Wide enough for the nine columns without crowding.
+            minWidth: 900,
             "& .MuiTableCell-head": { padding: "10px 4px !important" },
             "& .MuiTableCell-body": { padding: "4px 4px !important" },
             // The sort arrow takes room only on the sorted column; headings may wrap onto two lines.
@@ -515,7 +508,7 @@ export default function MachineMasterPage() {
                   </TableSortLabel>
                 </TableCell>
               ))}
-              <TableCell align="center" className="!font-bold !whitespace-nowrap">Action</TableCell>
+              <TableCell align="center" className="!font-bold !whitespace-nowrap">Action New One</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -550,8 +543,12 @@ export default function MachineMasterPage() {
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Edit">
-                      <IconButton size="small" aria-label={`Edit ${r.machineCode}`} onClick={() => openForm(r)} className="!p-0.5 !text-amber-600">
-                        <Edit className="!w-4 text-blue-500" />
+                      <IconButton size="small" aria-label={`Edit ${r.machineCode}`} onClick={() => void openEdit(r)} disabled={Boolean(fetchingId)} className="!p-0.5 !text-amber-600">
+                        {fetchingId === r.machineId ? (
+                          <CircularProgress size={14} aria-label="Loading machine details" />
+                        ) : (
+                          <Edit className="!w-4 text-blue-500" />
+                        )}
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Delete">

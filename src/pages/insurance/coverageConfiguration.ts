@@ -1,11 +1,9 @@
 import dayjs from "dayjs";
 
 /**
- * Mock of the `coverage_configuration` table, held in this browser until the backend has one.
- * One record per coverage, with that coverage's fields in `fieldSchema`.
+ * A copy of the configuration last read from the server, which the document form reads.
+ * The Coverage Page Config screen itself always reads the server.
  */
-const TABLE_KEY = "hrms-mock-coverage_configuration";
-/** The rows of the Coverage Page Config screen, which also record each row's category. */
 export const CONFIG_ROWS_KEY = "hrms-coverage-page-config-v1";
 
 export interface ConfiguredField {
@@ -38,75 +36,127 @@ export function loadConfiguredFields(coverage: string, categoryId: string): Conf
 
 export interface FieldSchema {
   id: number;
+  categoryId: string;
+  categoryName: string;
+  label: string;
   /** The Field Key. */
   name: string;
   type: string;
-  label: string;
   /** Dropdown choices; empty because the screen has nowhere to enter them yet. */
   options: string;
 }
 
-export interface CoverageConfiguration {
+/** Body of `POST /coverage-configuration`: one coverage category and its fields. */
+export interface CoverageConfigurationRequest {
+  /** 0 for a configuration the server has not given an id. */
   id: number;
-  /** Coverage name. */
+  /** The server rejects a request without one. Nothing on screen asks for it. */
   name: string;
+  coverageId: string;
+  coverageCategoryId: string;
   fieldSchema: FieldSchema[];
   created_at: string;
   updated_at: string;
-  created_by: string | null;
-  updated_by: string | null;
+  created_by?: string;
+  updated_by?: string;
 }
 
 export interface ConfiguredBlock {
-  coverage: string;
+  categoryId: string;
+  categoryName: string;
+  fields: { id: number; label: string; key: string; inputType: string }[];
+  /** What the server holds this group as, once saved. */
+  recordId?: number;
+  createdAt?: string;
+  createdBy?: string;
+}
+
+export function toConfigurationRequest(
+  block: ConfiguredBlock,
+  coverageId: string,
+  userId: string | undefined,
+): CoverageConfigurationRequest {
+  const now = dayjs().format("YYYY-MM-DDTHH:mm:ss");
+  return {
+    id: block.recordId ?? 0,
+    // The category's name, cut to the column's length.
+    name: block.categoryName.slice(0, 150),
+    coverageId,
+    coverageCategoryId: block.categoryId,
+    fieldSchema: block.fields.map((f) => ({
+      id: f.id,
+      categoryId: block.categoryId,
+      categoryName: block.categoryName,
+      label: f.label.trim(),
+      name: f.key.trim(),
+      type: f.inputType.toLowerCase(),
+      options: "",
+    })),
+    created_at: block.createdAt ?? now,
+    updated_at: now,
+    created_by: block.createdBy ?? userId,
+    updated_by: userId,
+  };
+}
+
+/** One coverage category's configuration as the server holds it. */
+export interface StoredConfiguration {
+  recordId: number;
+  coverageId: string;
+  categoryId: string;
+  categoryName: string;
+  createdAt?: string;
+  createdBy?: string;
   fields: { id: number; label: string; key: string; inputType: string }[];
 }
 
-function readTable(): CoverageConfiguration[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(TABLE_KEY) ?? "[]");
-    return Array.isArray(saved) ? (saved as CoverageConfiguration[]) : [];
-  } catch {
-    return [];
-  }
-}
+const unexpected = () => new Error("Unexpected coverage configuration response from the server");
 
-/** Updates the record of each coverage, adds new ones and drops coverages no longer configured. */
-export function saveCoverageConfigurations(
-  blocks: ConfiguredBlock[],
-  userId: string | null,
-): CoverageConfiguration[] {
-  const schemas = new Map<string, FieldSchema[]>();
-  blocks.forEach(({ coverage, fields }) => {
-    const schema = schemas.get(coverage) ?? [];
-    fields.forEach((f) =>
-      schema.push({
-        id: f.id,
-        name: f.key.trim(),
-        type: f.inputType.toLowerCase(),
-        label: f.label.trim(),
-        options: "",
-      }),
-    );
-    schemas.set(coverage, schema);
-  });
+/** "number" as stored is "Number" on the screen. */
+const toInputType = (type = "") => type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
 
-  const existing = readTable();
-  let lastId = Math.max(0, ...existing.map((r) => r.id));
-  const now = dayjs().format("YYYY-MM-DDTHH:mm:ss");
+/**
+ * Reads the list response. Each category keeps its newest record only; one whose fields were all
+ * deleted is still returned, with none, so that it can be filled again.
+ */
+export function readConfigurations(data: any): StoredConfiguration[] {
+  const list = Array.isArray(data) ? data : (data?.content ?? (data?.fieldSchema ? [data] : undefined));
+  if (!Array.isArray(list)) throw unexpected();
 
-  const records = [...schemas].map(([name, fieldSchema]) => {
-    const record = existing.find((r) => r.name === name);
-    if (!record) {
-      return {
-        id: ++lastId, name, fieldSchema,
-        created_at: now, updated_at: now, created_by: userId, updated_by: userId,
-      };
-    }
-    if (JSON.stringify(record.fieldSchema) === JSON.stringify(fieldSchema)) return record;
-    return { ...record, fieldSchema, updated_at: now, updated_by: userId };
-  });
+  const byCategory = new Map<string, StoredConfiguration>();
+  [...list]
+    .sort((a, b) => Number(a.id) - Number(b.id))
+    .forEach((record) => {
+      let schema = record.fieldSchema ?? record.field_schema;
+      // The column is text, so the schema may arrive as JSON text.
+      if (typeof schema === "string") schema = JSON.parse(schema || "[]");
+      if (!Array.isArray(schema)) throw unexpected();
 
-  localStorage.setItem(TABLE_KEY, JSON.stringify(records));
-  return records;
+      const own: string | undefined = record.coverageCategoryId ?? record.coverage_category_id ?? record.coverage_category;
+      const ids = new Set<string>(schema.map((f: any) => f.categoryId ?? own));
+      if (ids.size === 0 && own) ids.add(own);
+
+      let recordId = Number(record.id) || 0;
+      ids.forEach((categoryId) => {
+        if (!categoryId) throw unexpected();
+        const fields = schema.filter((f: any) => (f.categoryId ?? own) === categoryId);
+        byCategory.set(categoryId, {
+          recordId,
+          coverageId: record.coverageId ?? record.coverage_id ?? "",
+          categoryId,
+          categoryName: fields[0]?.categoryName ?? record.name ?? "",
+          createdAt: record.created_at ?? record.createdAt ?? undefined,
+          createdBy: record.created_by ?? record.createdBy ?? undefined,
+          fields: fields.map((f: any, index: number) => ({
+            id: Number(f.id) || recordId * 1000 + index + 1,
+            label: f.label ?? "",
+            key: f.name ?? "",
+            inputType: toInputType(f.type),
+          })),
+        });
+        // A record listing several categories is kept by the first; the others are saved anew.
+        recordId = 0;
+      });
+    });
+  return [...byCategory.values()];
 }

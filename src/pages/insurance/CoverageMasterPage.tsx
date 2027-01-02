@@ -1,5 +1,4 @@
 import CodeMasterPage from "./CodeMasterPage";
-import { SAMPLE_COVERAGE_CATEGORIES, SAMPLE_COVERAGES } from "./sampleData";
 import { useCoverageCategories, useCoverages } from "./useCoverageMasters";
 
 export default function CoverageMasterPage() {
@@ -12,9 +11,8 @@ export default function CoverageMasterPage() {
       plural="coverages"
       description="Manage the coverages and their codes."
       cardNoun="Coverages"
+      viewable
       rows={rows}
-      sampleRows={SAMPLE_COVERAGES}
-      sampleCategories={SAMPLE_COVERAGE_CATEGORIES}
       loading={loading}
       error={error}
       onRetry={retry}

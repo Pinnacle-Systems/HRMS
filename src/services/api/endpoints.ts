@@ -1621,6 +1621,11 @@ export const API_ENDPOINTS = {
     BASE: "/insurance",
     BY_ID: (id: string) => `/insurance/${id}`,
     MASTER_LIST: (master: string) => `/insurance/masters/${master}`,
+    COVERAGE_CONFIGURATION: "/coverage-configuration",
+    COVERAGE_CONFIGURATION_BY_ID: (id: number) => `/coverage-configuration/${id}`,
+    COVERAGE_CATEGORY_ITEMS: (coverageId: string) => `/org/coveragecategory/${coverageId}/items`,
+    COVERAGE_CATEGORY_ITEM: (coverageId: string, itemId: string) =>
+      `/org/coveragecategory/${coverageId}/items/${itemId}`,
     MACHINES: "/org/machines",
     MACHINE_BY_ID: (id: string) => `/org/machines/${id}`,
     MACHINE_ATTACHMENT: (id: string, attachmentId: string) => `/org/machines/${id}/attachments/${attachmentId}`,

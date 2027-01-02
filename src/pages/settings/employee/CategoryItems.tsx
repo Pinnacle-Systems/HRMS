@@ -29,7 +29,8 @@ import {
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { categoryService } from "../../../services/modules/category";
 import { masterService } from "../../../services/modules/masters";
-import { matchesMaster } from "../../insurance/vehicle-master/vehicleMasters";
+import { MACHINE_CATEGORY_MASTERS } from "../../insurance/machine-master/useMachineMasters";
+import { MASTER_FIELDS } from "../../insurance/vehicle-master/vehicleMasters";
 import { useUI } from "../../../context/Snackbar";
 import { GlobalPagination } from "../../../components/GlobalPagination";
 import { getRowColor, handleEnterAsTab } from "../../const";
@@ -51,10 +52,16 @@ interface Category {
 
 /** The masters listed from `GET /insurance/masters/{master}`, by their name in that address. */
 const INSURANCE_MASTERS = [
-  { field: "fuelType", master: "fuel-type" },
-  { field: "ownerType", master: "owner-type" },
-  { field: "vehicleCategory", master: "vehicle-category" },
-] as const;
+  { pattern: MASTER_FIELDS.fuelType.pattern, master: "fuel-type" },
+  { pattern: MASTER_FIELDS.ownerType.pattern, master: "owner-type" },
+  { pattern: MASTER_FIELDS.vehicleCategory.pattern, master: "vehicle-category" },
+  { pattern: MACHINE_CATEGORY_MASTERS.machineGroup.pattern, master: "machine-group" },
+  { pattern: MACHINE_CATEGORY_MASTERS.manufacturer.pattern, master: "manufacturer" },
+  { pattern: MACHINE_CATEGORY_MASTERS.supplier.pattern, master: "supplier" },
+  { pattern: MACHINE_CATEGORY_MASTERS.machineCategory.pattern, master: "machine-category" },
+  { pattern: MACHINE_CATEGORY_MASTERS.machineType.pattern, master: "machine-type" },
+  { pattern: MACHINE_CATEGORY_MASTERS.capacityUnit.pattern, master: "capacity-unit" },
+];
 
 /**
  * One page of an insurance master's list. The server may page it itself; when it returns the
@@ -121,9 +128,8 @@ export default function CategoryItems() {
     if (!category?.id) return;
     showSpinner();
     try {
-      const listed = INSURANCE_MASTERS.find(
-        ({ field }) => matchesMaster(field, category.categoryKey) || 
-        matchesMaster(field, category.categoryName),
+      const listed = INSURANCE_MASTERS.find(({ pattern }) =>
+        [category.categoryKey, category.categoryName].some((v) => pattern.test((v ?? "").trim())),
       );
       if (listed) {
         try {

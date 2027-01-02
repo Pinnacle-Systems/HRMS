@@ -128,7 +128,6 @@ const InsuranceListPage = lazy(() => import("../pages/insurance/InsuranceListPag
 const InsuranceFormPage = lazy(() => import("../pages/insurance/InsuranceFormPage.tsx"));
 const InsurancePlaceholderPage = lazy(() => import("../pages/insurance/InsurancePlaceholderPage.tsx"));
 const CoveragePageConfigPage = lazy(() => import("../pages/insurance/CoveragePageConfigPage.tsx"));
-const CoverageMasterPage = lazy(() => import("../pages/insurance/CoverageMasterPage.tsx"));
 const CoverageCategoryMasterPage = lazy(() => import("../pages/insurance/CoverageCategoryMasterPage.tsx"));
 const VehicleMasterPage = lazy(() => import("../pages/insurance/vehicle-master/VehicleMasterPage.tsx"));
 const MachineMasterPage = lazy(() => import("../pages/insurance/machine-master/MachineMasterPage.tsx"));
@@ -726,7 +725,7 @@ const routeConfigs: RouteConfig[] = [
   },
   {
     path: "insurance/coverage",
-    element: <CoverageMasterPage />,
+    element: <ItemMasterRedirect master="coverage" />,
     allowedRoles: ["ADMIN"],
     requiresWorkspace: true,
   },

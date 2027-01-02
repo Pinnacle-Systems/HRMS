@@ -9,7 +9,7 @@ import AttachmentField from "./AttachmentField";
 import { loadConfiguredFields, type ConfiguredField } from "./coverageConfiguration";
 import { fieldGridSx, MULTILINE_SX } from "./fieldGridSx";
 import { AMOUNT_INPUT, coverageSubject, NO_SUBJECT, INSURANCE_STATUSES, RENEWAL_FREQUENCIES, type InsuranceFormErrors, type InsuranceFormValues } from "./insuranceData";
-import { getMachines } from "./machine-master/machineData";
+import { useMachineList } from "./machine-master/useMachineList";
 import { getProperties } from "./property-master/propertyData";
 import { useCoverageOptions } from "./useCoverageOptions";
 import { listVehicles } from "./vehicle-master/vehicleApi";
@@ -19,15 +19,6 @@ import { loadVehicles, type VehicleRecord } from "./vehicle-master/vehicleData";
 function readVehicles() {
   try {
     return { rows: loadVehicles(), error: "" };
-  } catch (err) {
-    return { rows: [], error: (err as Error).message };
-  }
-}
-
-/** Machine Master records, or why they could not be read. */
-function readMachines() {
-  try {
-    return { rows: getMachines(), error: "" };
   } catch (err) {
     return { rows: [], error: (err as Error).message };
   }
@@ -113,7 +104,7 @@ export default function CoverageRecordFields({ form, errors, onChange, recordId 
       })
     : null;
 
-  const [machines] = useState(readMachines);
+  const machines = useMachineList(coverageSubject(form.item) === "machine");
   const machineOptions = machines.rows
     // Inactive machines cannot be newly picked, but a saved one stays visible.
     .filter((m) => m.activeStatus === "Active" || m.machineId === form.machineMasterId)
@@ -362,7 +353,9 @@ export default function CoverageRecordFields({ form, errors, onChange, recordId 
             getOptionKey={(m) => m.id}
             getOptionLabel={(m) => m.number}
             isOptionEqualToValue={(m, selectedMachine) => m.id === selectedMachine.id}
-            noOptionsText="No active machines in Machine Master"
+            loading={machines.loading}
+            loadingText="Loading machines..."
+            noOptionsText={machines.error ? "Machines could not be loaded" : "No active machines in Machine Master"}
             onChange={(_, m) =>
               onChange({ machineMasterId: m?.id ?? "", machineNumber: m?.number ?? "" }, "machineMasterId")
             }
@@ -372,7 +365,14 @@ export default function CoverageRecordFields({ form, errors, onChange, recordId 
                 label="Machine"
                 placeholder="Select machine number"
                 error={Boolean(machines.error)}
-                helperText={machines.error ? `Could not load Machine Master: ${machines.error}` : undefined}
+                helperText={
+                  machines.error && (
+                    <>
+                      Could not load Machine Master: {machines.error}{" "}
+                      <button type="button" className="underline" onClick={machines.retry}>Retry</button>
+                    </>
+                  )
+                }
               />
             )}
           />
@@ -410,13 +410,9 @@ export default function CoverageRecordFields({ form, errors, onChange, recordId 
           />
         )}
 
-        {renderText("insuranceCompany", "Company")}
+        {renderText("insuranceCompany", "Insure Company Name")}
         {renderText("policyNo", "Policy Number")}
         {renderAmount("idv", "Declared Value (IDV)")}
-        {renderAmount("premium", "Premium Amount")}
-        {renderText("previousInsurer", "Previous Insurance Company")}
-        {renderText("previousPolicyNumber", "Previous Policy Number")}
-
         <Autocomplete
           options={RENEWAL_FREQUENCIES}
           value={form.renewalFrequency || null}
@@ -464,6 +460,9 @@ export default function CoverageRecordFields({ form, errors, onChange, recordId 
           helperText={errors.reminderStartDays}
           slotProps={{ htmlInput: { inputMode: "numeric" } }}
         />
+        {renderAmount("premium", "Premium Amount")}
+        {renderText("previousPolicyNumber", "Previous Policy Number")}
+        {renderText("previousInsurer", "Previous Insurance Company")}
 
         {configured.map(renderField)}
 

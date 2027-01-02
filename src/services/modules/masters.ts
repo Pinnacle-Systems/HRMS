@@ -11,6 +11,45 @@ export const masterService = {
     return apiService.get(API_ENDPOINTS.INSURANCE.MASTER_LIST(master), { params });
   },
 
+  async getCoverageConfigurations(params?: Record<string, unknown>) {
+    return apiService.get(API_ENDPOINTS.INSURANCE.COVERAGE_CONFIGURATION, { params });
+  },
+
+  async updateCoverageConfiguration(id: number, data: object) {
+    return apiService.put(API_ENDPOINTS.INSURANCE.COVERAGE_CONFIGURATION_BY_ID(id), data);
+  },
+
+  async saveCoverageConfiguration(data: object) {
+    return apiService.post(API_ENDPOINTS.INSURANCE.COVERAGE_CONFIGURATION, data);
+  },
+
+  async getCoverageCategories(coverageId: string, params?: Record<string, unknown>) {
+    return apiService.get(API_ENDPOINTS.INSURANCE.COVERAGE_CATEGORY_ITEMS(coverageId), { params });
+  },
+
+  async getCoverageCategory(coverageId: string, itemId: string) {
+    return apiService.get(API_ENDPOINTS.INSURANCE.COVERAGE_CATEGORY_ITEM(coverageId, itemId));
+  },
+
+  async updateCoverageCategory(
+    coverageId: string,
+    itemId: string,
+    data: { id: string; name: string; code: string; active: boolean; coverageId: string },
+  ) {
+    return apiService.put(API_ENDPOINTS.INSURANCE.COVERAGE_CATEGORY_ITEM(coverageId, itemId), data);
+  },
+
+  async deleteCoverageCategory(coverageId: string, itemId: string) {
+    return apiService.delete(API_ENDPOINTS.INSURANCE.COVERAGE_CATEGORY_ITEM(coverageId, itemId));
+  },
+
+  async createCoverageCategory(
+    coverageId: string,
+    data: { name: string; code: string; active: boolean; coverageId: string },
+  ) {
+    return apiService.post(API_ENDPOINTS.INSURANCE.COVERAGE_CATEGORY_ITEMS(coverageId), data);
+  },
+
   async getCities(params?: Record<string, unknown>) {
     return apiService.get(API_ENDPOINTS.MASTER.GET_CITY, { params });
   },

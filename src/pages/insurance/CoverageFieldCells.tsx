@@ -37,7 +37,7 @@ export default function CoverageFieldCells({ field, rowName, onChange, onDelete 
         <input
           aria-label={`Field label, ${rowName}`}  
           className={inputClass}
-          placeholder="Enter field label (e.g Warranty No)"
+          placeholder="Enter field label"
           value={field.label}
           onChange={(e) => onChange({ label: e.target.value })}
         />
@@ -46,7 +46,7 @@ export default function CoverageFieldCells({ field, rowName, onChange, onDelete 
         <input
           aria-label={`Field key, ${rowName}`}
           className={inputClass}
-          placeholder="Enter field key (e.g warranty_no)"
+          placeholder="Enter field key"
           value={field.key}
           onChange={(e) => onChange({ key: e.target.value })}
         />

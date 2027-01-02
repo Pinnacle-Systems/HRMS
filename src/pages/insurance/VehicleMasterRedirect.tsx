@@ -17,10 +17,14 @@ export default function VehicleMasterRedirect({ master }: { master: MasterFieldK
   return <CategoryMasterRedirect label={MASTER_FIELDS[master].label} matches={(name) => matchesMaster(master, name)} />;
 }
 
-const ITEM_MASTERS = { ...MACHINE_CATEGORY_MASTERS, ...PROPERTY_CATEGORY_MASTERS };
+const ITEM_MASTERS = {
+  ...MACHINE_CATEGORY_MASTERS,
+  ...PROPERTY_CATEGORY_MASTERS,
+  coverage: { label: "Coverage", pattern: /^coverage$/i },
+};
 
-/** The machine and property masters. */
-export function ItemMasterRedirect({ master }: { master: MachineCategoryMaster | PropertyCategoryMaster }) {
+/** The machine, property and coverage masters. */
+export function ItemMasterRedirect({ master }: { master: keyof typeof ITEM_MASTERS }) {
   const { can } = useAccess();
   const { label, pattern } = ITEM_MASTERS[master];
   return (

@@ -23,7 +23,8 @@ import {
 } from "./insuranceData";
 import { AttachmentPreview } from "./AttachmentField";
 import { coverageSubject, type CoverageSubject } from "./insuranceData";
-import { getMachines } from "./machine-master/machineData";
+import type { MachineRecord } from "./machine-master/machineData";
+import { useMachineList } from "./machine-master/useMachineList";
 import { getProperties } from "./property-master/propertyData";
 import { loadVehicles } from "./vehicle-master/vehicleData";
 import { InfoRow, ItemLabel, NAVY, StatusChip } from "./InsuranceShared";
@@ -56,14 +57,10 @@ function propertyLabel(record: InsuranceRecord) {
 }
 
 /** The machine's current number, or the one saved with the record if it has since been deleted. */
-function machineLabel(record: InsuranceRecord) {
+function machineLabel(record: InsuranceRecord, machines: MachineRecord[]) {
   if (!record.machineMasterId) return "—";
-  try {
-    const current = getMachines().find((m) => m.machineId === record.machineMasterId);
-    return current?.machineCode ?? (record.machineNumber || "—");
-  } catch {
-    return record.machineNumber || "—";
-  }
+  const current = machines.find((m) => m.machineId === record.machineMasterId);
+  return current?.machineCode ?? (record.machineNumber || "—");
 }
 
 interface Props {
@@ -83,6 +80,7 @@ export default function InsuranceViewDialog({ record, onClose, onEdit }: Props) 
     if (record) setShown(record);
   }, [record]);
   const r = record ?? shown;
+  const { rows: machines } = useMachineList(Boolean(record?.machineMasterId));
   const [previewing, setPreviewing] = useState(false);
 
   return (
@@ -147,12 +145,12 @@ export default function InsuranceViewDialog({ record, onClose, onEdit }: Props) 
               <InfoRow label="Coverage" value={<ItemLabel item={r.item} />} />
               <InfoRow label="Coverage Category" value={r.coverageCategory || "—"} />
               {shows(r, "vehicle", r.vehicleMasterId) && <InfoRow label="Vehicle" value={vehicleLabel(r)} />}
-              {shows(r, "machine", r.machineMasterId) && <InfoRow label="Machine" value={machineLabel(r)} />}
+              {shows(r, "machine", r.machineMasterId) && <InfoRow label="Machine" value={machineLabel(r, machines)} />}
               {shows(r, "property", r.propertyMasterId) && <InfoRow label="Property" value={propertyLabel(r)} />}
               {r.fields?.map((f) => <InfoRow key={f.key} label={f.label} value={fieldText(f)} />)}
               {/* Details from the earlier form, on records that have them. */}
               {r.proposerName && <InfoRow label="Proposer" value={r.proposerName} />}
-              {r.insuranceCompany && <InfoRow label="Insurance Company" value={r.insuranceCompany} />}
+              {r.insuranceCompany && <InfoRow label="Insurance Company Name" value={r.insuranceCompany} />}
               {r.policyNo && <InfoRow label="Insurance Policy Number" value={r.policyNo} />}
               {r.insuranceType && <InfoRow label="Insurance Type" value={r.insuranceType} />}
               {r.idv != null && <InfoRow label="IDV" value={r.idv} />}
