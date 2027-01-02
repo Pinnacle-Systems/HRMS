@@ -37,6 +37,7 @@ import {
 } from "./visitorData";
 import { visitorService } from "../../services/modules/visitors";
 import { useAccess } from "../../hooks/useAccess";
+import { formatDateTime } from "../../utils/dateFormatter";
 
 type StatusView = "inside" | "checkedOut" | "all";
 
@@ -406,47 +407,25 @@ export default function VisitorsPage() {
   return (
     <Box>
       {/* Page Header */}
-      <div className="flex justify-between items-center gap-2 mb-4 pr-10">
+      <div className="flex justify-between items-center gap-2 mb-4">
         <div className="min-w-0">
-          <div className="font-semibold text-gray-800">Security</div>
+          <div className="font-semibold text-[12px] text-gray-800">Security</div>
           <div className="text-gray-500 text-[12px]">
             Register visitors at the gate, issue access passes and track who is inside.
           </div>
         </div>
+        {can("visitor-management", "NEW") && (
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={<AddIcon fontSize="small" />}
+            onClick={() => setAddOpen(true)}
+            className="!text-[12px] !bg-primary"
+          >
+            New Visitor
+          </Button>
+        )}
       </div>
-
-      <Paper variant="outlined" className="!rounded-md mb-1.5 px-2 py-1.5 !bg-white">
-        <div className="flex items-center justify-between gap-2">
-          <Stack direction="row" spacing={0.5}>
-            {/* <MiniStat label="Total" value={String(stats.total)} />
-            <MiniStat label="Inside" value={String(stats.inside)} tone="green" />
-            {insideOnly && (
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => {
-                  setInsideOnly(false);
-                  setPage(1);
-                }}
-                className="!text-[10px] !h-[22px] !min-w-0 !px-1.5 !text-gray-800 !border-gray-200"
-              >
-                Showing visitors inside · Show all
-              </Button>
-            )} */}
-          </Stack>
-          {can("visitor-management", "NEW") && (
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<AddIcon fontSize="small" />}
-              onClick={() => setAddOpen(true)}
-              className="!text-[11px] !h-7 !min-w-0 !px-2 !bg-primary"
-            >
-              New Visitor
-            </Button>
-          )}
-        </div>
-      </Paper>
 
       {/* Active Filters Display */}
       {activeFilters && activeFilters.rules.length > 0 && (
@@ -555,7 +534,7 @@ export default function VisitorsPage() {
                 setStatusView(view);
                 setPage(1);
               }}
-              className={statusView === view ? "!bg-primary !text-white" : "!text-gray-600"}
+              className={statusView === view ? "!bg-primary !text-white" : "!text-gray-800"}
               sx={{
                 borderRadius: 0,
                 minWidth: view === "checkedOut" ? 96 : 68,
@@ -575,7 +554,7 @@ export default function VisitorsPage() {
         >
           <div>Filters</div>
           {activeFilterCount > 0 && (
-            <div className="bg-blue-700 text-white font-bold ml-2 rounded-full px-1.5 min-w-[20px] h-5 flex items-center justify-center text-[11px]">
+            <div className="bg-blue-700 text-white font-bold ml-2 rounded-full px-1.5 min-w-[20px] h-5 flex items-center justify-center text-[12px]">
               {activeFilterCount}
             </div>
           )}
@@ -616,44 +595,44 @@ export default function VisitorsPage() {
         <Table
           size="small"
           stickyHeader
-          sx={{
-            minWidth: 1050,
-            "& .MuiTableCell-head": {
-              padding: "10px 8px !important",
-            },
-            "& .MuiTableCell-body": {
-              padding: "4px 8px !important",
-            },
-          }}
+        // sx={{
+        //   minWidth: 1050,
+        //   "& .MuiTableCell-head": {
+        //     padding: "10px 8px !important",
+        //   },
+        //   "& .MuiTableCell-body": {
+        //     padding: "4px 8px !important",
+        //   },
+        // }}
         >
           <TableHead>
             <TableRow>
               <TableCell
                 align="center"
-                className="!font-bold !whitespace-nowrap"
-                sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
+                className="!font-bold !sticky !left-0 !z-30"
+              // sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
               >
                 S.No
               </TableCell>
-              <TableCell className="!font-bold !whitespace-nowrap">Visitor & Ref</TableCell>
-              <TableCell className="!font-bold !whitespace-nowrap">Visitor ID</TableCell>
-              <TableCell className="!font-bold !whitespace-nowrap">Mobile No</TableCell>
-              <TableCell
+              <TableCell className="!font-bold !sticky !left-[58px] !z-30 !bg-inherit ">Visitor ID</TableCell>
+              <TableCell className="!font-bold !sticky !left-[197px] !z-30 !bg-inherit">Visitor & Ref</TableCell>
+              <TableCell className="!font-bold">Mobile No</TableCell>
+              {/* <TableCell
                 align="center"
-                className="!font-bold !whitespace-nowrap"
-                sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
+                className="!font-bold "
+              // sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
               >
                 QR
-              </TableCell>
+              </TableCell> */}
               {[
-                "Company", "Person to Meet", "Purpose & Vehicle", "Checked In (IST)",
+                "Company / QR", "Person to Meet", "Purpose & Vehicle", "Checked In (IST)",
                 "Elapsed", "Staff Status", "Gate Status",
               ].map((h) => (
-                <TableCell key={h} className="!font-bold !whitespace-nowrap">
+                <TableCell key={h} className="!font-bold">
                   {h}
                 </TableCell>
               ))}
-              <TableCell align="center" className="!font-bold !whitespace-nowrap" sx={{ width: 64 }}>
+              <TableCell align="center" className="!font-bold !sticky !right-0 !z-40">
                 Action
               </TableCell>
             </TableRow>
@@ -672,12 +651,14 @@ export default function VisitorsPage() {
                 <TableRow key={r.id} sx={getRowColor(i)}>
                   <TableCell
                     align="center"
-                    className="!text-[11px] !text-gray-600"
-                    sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
+                    className="!sticky !left-0 !z-20 !bg-inherit"
+                  // sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
                   >
                     {(safePage - 1) * limit + i + 1}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="!sticky !left-[58px] !z-20 !bg-inherit" >{r.visitorId}</TableCell>
+
+                  <TableCell className="!sticky !left-[197px] !z-20 !bg-inherit" >
                     <div className="flex items-center gap-1.5">
                       <Avatar
                         src={r.photo}
@@ -689,11 +670,11 @@ export default function VisitorsPage() {
                         onKeyDown={
                           r.photo
                             ? (e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  setPhotoFor(r);
-                                }
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setPhotoFor(r);
                               }
+                            }
                             : undefined
                         }
                         sx={{
@@ -704,35 +685,37 @@ export default function VisitorsPage() {
                       >
                         {getInitials(r.name)}
                       </Avatar>
-                      <span className="text-[11px] font-semibold text-gray-800 uppercase">{r.name}</span>
+                      <span>{r.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="!text-[11px] !text-gray-700 !whitespace-nowrap">{r.visitorId}</TableCell>
-                  <TableCell className="!text-[11px] !text-gray-600">{r.mobile}</TableCell>
+                  <TableCell>{r.mobile}</TableCell>
                   <TableCell
-                    align="center"
-                    sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
+                  className="!bginherit"
+                  // align="center"
+                  // sx={{ width: 44, paddingLeft: "6px !important", paddingRight: "6px !important" }}
                   >
                     <Tooltip title="View QR code">
                       <IconButton
                         size="small"
                         aria-label={`QR code for ${r.visitorId}`}
                         onClick={() => setQrFor(r)}
-                        className="!p-0.5"
+                      // className="!p-0.5"
                       >
-                        <QrCode2Icon sx={{ fontSize: 18 }} className="text-gray-700" />
+                        <QrCode2Icon className="!w-4 text-gray-800 !bg-white" />
                       </IconButton>
                     </Tooltip>
+                    <span>{r.company || "—"}</span>
+
                   </TableCell>
-                  <TableCell className="!text-[11px] !text-gray-600 uppercase">{r.company || "—"}</TableCell>
-                  <TableCell className="!text-[11px] !text-gray-800 !whitespace-nowrap">
-                    <span className="font-semibold uppercase">{r.employeeName || "N/A"}</span>
+                  {/* <TableCell className="!text-[12px] ">{r.company || "—"}</TableCell> */}
+                  <TableCell className="!text-[12px]">
+                    <div className="">{r.employeeName || "N/A"}</div>
                     {r.employeeName && r.department && (
-                      <span className="text-gray-500"> ({r.department})</span>
+                      <div className="text-primary text-[10px]"> ({r.department})</div>
                     )}
                   </TableCell>
-                  <TableCell className="!text-[11px] !text-gray-600">
-                    <div className="uppercase">{r.purpose}</div>
+                  <TableCell className="!text-[12px] ">
+                    <div className="">{r.purpose}</div>
                     {r.hasVehicle && (
                       <div className="inline-flex items-center gap-0.5 text-gray-500">
                         <DirectionsCarFilledOutlinedIcon sx={{ fontSize: 12 }} />
@@ -740,18 +723,18 @@ export default function VisitorsPage() {
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="!text-[11px] !text-gray-600 !whitespace-nowrap">
-                    {formatIstDateTime(r.checkedInAt)}
+                  <TableCell className="!text-[12px]">
+                    {r.checkedInAt ? formatDateTime(r.checkedInAt) : '-'}
                   </TableCell>
-                  <TableCell className="!text-[11px] !font-semibold !text-gray-800 !whitespace-nowrap">
-                    {formatElapsed(r.checkedInAt, r.checkedOutAt ? new Date(r.checkedOutAt).getTime() : now)}
+                  <TableCell >
+                    <div className="!text-blue-600 !font-bold">{formatElapsed(r.checkedInAt, r.checkedOutAt ? new Date(r.checkedOutAt).getTime() : now)}</div>
                   </TableCell>
                   <TableCell><StatusChip label={r.staffStatus} /></TableCell>
                   <TableCell><StatusChip label={r.gateStatus} /></TableCell>
-                  <TableCell align="center">
+                  <TableCell align="center" className="!sticky !right-0 !z-10 !bg-inherit" >
                     {r.checkedOutAt ? (
                       <Tooltip title={`Checked out ${formatIstDateTime(r.checkedOutAt)}`}>
-                        <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
+                        <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
                           Out
                         </span>
                       </Tooltip>
@@ -764,7 +747,7 @@ export default function VisitorsPage() {
                             onClick={() => handleCheckOut(r)}
                             className="!p-0.5 !text-green-700"
                           >
-                            <LogoutIcon sx={{ fontSize: 16 }} />
+                            <LogoutIcon className="!w-4" />
                           </IconButton>
                         </Tooltip>
                       )
@@ -855,18 +838,18 @@ function QrDialog({ record, onClose }: { record: VisitorRecord | null; onClose: 
         <Box className="flex items-center gap-2">
           <span
             className="flex items-center justify-center shrink-0 rounded-lg"
-            style={{ width: 36, height: 36, background: NAVY }}
+            style={{ width: 36, height: 36, background: "var(--color-primary)" }}
           >
             <QrCode2Icon sx={{ fontSize: 20, color: "#fff" }} />
           </span>
           <div className="flex-1 min-w-0">
-            <div className="text-[14px] font-bold leading-tight" style={{ color: NAVY }}>
+            <div className="">
               Visitor QR Pass
             </div>
-            <div className="text-[11px] text-gray-500 truncate">{r?.visitorId}</div>
+            <div className="text-[12px] text-gray-500 truncate">{r?.visitorId}</div>
           </div>
           <IconButton size="small" aria-label="close" onClick={onClose}>
-            <CloseIcon fontSize="small" className="text-gray-500 !w-4" />
+            <CloseIcon fontSize="small" className="text-gray-800 !w-4" />
           </IconButton>
         </Box>
       </DialogTitle>
@@ -882,17 +865,16 @@ function QrDialog({ record, onClose }: { record: VisitorRecord | null; onClose: 
             </div>
 
             <div
-              className="mt-3 text-[14px] font-bold uppercase text-center break-words max-w-full"
-              style={{ color: NAVY }}
+              className="mt-3 text-[14px] font-bold text-center break-words max-w-full"
             >
               {r.name}
             </div>
-            <div className="text-[11px] text-gray-500 text-center">
+            <div className="text-[12px] text-gray-500 text-center">
               Scan with a mobile camera to verify this visitor record
             </div>
 
-            <div className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 flex flex-col gap-1.5">
-              <InfoRow label="Company" value={r.company ? r.company.toUpperCase() : "—"} />
+            <div className="mt-3 w-full rounded-xl border border-gray-200 bg-head px-3 py-2 flex flex-col gap-1.5">
+              <InfoRow label="Company" value={r.company ? r.company : "—"} />
               <InfoRow label="Person to Meet" value={r.employeeName || "N/A"} />
               <InfoRow label="Checked In (IST)" value={checkedIn} />
             </div>
@@ -901,12 +883,11 @@ function QrDialog({ record, onClose }: { record: VisitorRecord | null; onClose: 
       </DialogContent>
 
       {/* Footer */}
-      <DialogActions className="!px-4 !pb-4 !pt-1 !gap-2">
+      <DialogActions className="!border-t !border-gray-200 !p-4">
         <Button
           variant="outlined"
           onClick={onClose}
-          className="!flex-1 !normal-case !font-semibold !text-[12px] !rounded-lg !py-1.5"
-          sx={{ color: NAVY, borderColor: "#cbd5e1", "&:hover": { borderColor: NAVY, bgcolor: "#f8fafc" } }}
+          className="!text-gray-800 !border-gray-200 !flex-1"
         >
           Close
         </Button>
@@ -916,8 +897,8 @@ function QrDialog({ record, onClose }: { record: VisitorRecord | null; onClose: 
           startIcon={<DownloadIcon fontSize="small" />}
           disabled={!url}
           onClick={() => r && url && downloadDataUrl(url, `${r.visitorId}-QR.png`)}
-          className="!flex-1 !normal-case !font-semibold !text-[12px] !rounded-lg !py-1.5 !m-0"
-          sx={{ bgcolor: NAVY, "&:hover": { bgcolor: "#1e293b" } }}
+          className="!bg-primary !flex-1"
+          sx={{ "&:hover": { bgcolor: "#1e293b" } }}
         >
           Download PNG
         </Button>
@@ -957,10 +938,10 @@ function PhotoDialog({ record, onClose }: { record: VisitorRecord | null; onClos
             <CameraAltOutlinedIcon sx={{ fontSize: 20, color: "#2563eb" }} />
           </span>
           <div className="flex-1 min-w-0">
-            <div className="text-[14px] font-bold uppercase leading-tight truncate" style={{ color: NAVY }}>
+            <div className="text-[14px] font-bold">
               {r?.name}
             </div>
-            <div className="text-[11px] text-gray-500 truncate">
+            <div className="text-[12px] text-gray-500 truncate">
               {r?.mobile} • {r?.visitorId}
             </div>
           </div>
@@ -987,7 +968,7 @@ function PhotoDialog({ record, onClose }: { record: VisitorRecord | null; onClos
             </div>
 
             <div className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 flex flex-wrap items-center gap-x-6 gap-y-1.5">
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium uppercase min-w-0" style={{ color: "#334155" }}>
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium min-w-0" style={{ color: "#334155" }}>
                 <ApartmentOutlinedIcon sx={{ fontSize: 15, color: "#94a3b8" }} />
                 <span className="truncate">{r.company || "—"}</span>
               </span>
@@ -1004,8 +985,7 @@ function PhotoDialog({ record, onClose }: { record: VisitorRecord | null; onClos
         <Button
           variant="outlined"
           onClick={onClose}
-          className="!normal-case !font-semibold !text-[12px] !rounded-lg !px-4 !py-1.5"
-          sx={{ color: NAVY, borderColor: "#cbd5e1", "&:hover": { borderColor: NAVY, bgcolor: "#f8fafc" } }}
+          className="!text-gray-800 !border-gray-200"
         >
           Close
         </Button>
@@ -1014,16 +994,14 @@ function PhotoDialog({ record, onClose }: { record: VisitorRecord | null; onClos
   );
 }
 
-const NAVY = "#0f172a";
-
 /** Rendered height (px) of the QR pass dialog at full size; keep the photo dialog identical. */
 const QR_DIALOG_HEIGHT = 519.5;
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-3 text-[12px]">
-      <span className="text-gray-500 whitespace-nowrap">{label}</span>
-      <span className="font-semibold text-right break-words min-w-0" style={{ color: NAVY }}>
+      <span className="text-gray-800 whitespace-nowrap">{label}</span>
+      <span className="font-bold text-right text-gray-500 break-words min-w-0">
         {value}
       </span>
     </div>
@@ -1033,7 +1011,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 function StatusChip({ label }: { label: string }) {
   return (
     <span
-      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase whitespace-nowrap"
+      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold"
       style={{ background: STATUS_STYLE.bg, color: STATUS_STYLE.fg }}
     >
       <span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_STYLE.fg }} />

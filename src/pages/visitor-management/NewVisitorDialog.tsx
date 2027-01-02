@@ -704,7 +704,7 @@ export default function NewVisitorDialog({
             <Button
               size="small"
               variant="outlined"
-              startIcon={<RestartAltIcon fontSize="small" />}
+              startIcon={<RestartAltIcon className="!w-4" />}
               className="!text-gray-800 !border-gray-200 !mr-auto"
               onClick={handleClear}
             >
@@ -786,7 +786,7 @@ export default function NewVisitorDialog({
 
 function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-gray-800 uppercase tracking-wide border-b border-gray-200 pb-1">
+    <div className="flex items-center justify-between gap-2 text-[12px] font-bold text-primary">
       <span>{children}</span>
       {right}
     </div>
