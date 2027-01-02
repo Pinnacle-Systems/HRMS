@@ -36,6 +36,10 @@ type Props = {
 const useStatusData = () =>
   useQuery({ queryKey: ["billing", "status"], queryFn: subscriptionBillingService.getStatus }).data;
 
+const useDetailsData = () =>
+  useQuery({ queryKey: ["billing", "details"], queryFn: subscriptionBillingService.getDetails })
+    .data;
+
 const usePlansQuery = () =>
   useQuery({ queryKey: ["billing", "plans"], queryFn: subscriptionBillingService.getPlans });
 
@@ -181,7 +185,7 @@ function PaymentTypePanel({ busy }: { busy: boolean }) {
   const statusData = useStatusData();
   const status = readStatus(statusData);
   const current = status.billingCycle.toUpperCase();
-  const scheduled = readScheduledCycle(usePlansQuery().data, statusData);
+  const scheduled = readScheduledCycle(usePlansQuery().data, statusData, useDetailsData());
   const effective = scheduled || current;
   const [picked, setPicked] = useState("");
   const selected = picked || effective;
@@ -255,7 +259,11 @@ function PaymentTypePanel({ busy }: { busy: boolean }) {
 
 export default function PlanChangeSection({ checkout, prefill }: Props) {
   const query = usePlansQuery();
-  const { plans, scheduledPlanCode } = readPlans(query.data, useStatusData());
+  const { plans, scheduledPlanCode } = readPlans(
+    query.data,
+    useStatusData(),
+    useDetailsData(),
+  );
   const [selected, setSelected] = useState<Plan | null>(null);
 
   return (

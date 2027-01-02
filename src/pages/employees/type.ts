@@ -78,6 +78,7 @@ export interface Department {
   id: string;
   departmentName: string;
   departmentCode: string;
+  branchId?: string;
   branchName?: string;
   subDepartments: SubDepartment[];
   subDepartmentCount: number;

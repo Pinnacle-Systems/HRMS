@@ -58,6 +58,7 @@ beforeEach(() => {
   };
   vi.spyOn(api, "getStatus").mockResolvedValue(STATUS);
   vi.spyOn(api, "getPlans").mockResolvedValue(PLANS);
+  vi.spyOn(api, "getDetails").mockResolvedValue({});
   vi.spyOn(api, "getDue").mockResolvedValue({ open: false });
   vi.spyOn(api, "getBillingProfile").mockResolvedValue({});
   vi.spyOn(api, "getPlanQuote").mockImplementation(async (code) =>

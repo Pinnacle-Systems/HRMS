@@ -11,7 +11,7 @@ import {
 } from "./billingLogic";
 import { loadRazorpay, type RazorpayResult } from "./razorpay";
 
-export type Purpose = "due" | "branches" | "plan";
+export type Purpose = "due" | "branches" | "plan" | "topup";
 
 export type CheckoutRequest = {
   /** Identifies "the same request", so a retry reuses its Idempotency-Key. */
@@ -70,6 +70,7 @@ export function useCheckout() {
         statusId: "",
         message: {
           due: "Payment confirmed. Thank you.",
+          topup: "Payment confirmed. The extra employees are paid for until the period ends.",
           branches: "Payment confirmed. Your extra branch is ready to set up.",
           plan: "Payment confirmed. The new plan applies once the payment is captured; use Refresh if you still see the old one.",
         }[purpose],

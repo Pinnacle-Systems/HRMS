@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import MaterialModule from "../../materialModule";
 import { employeeService } from "../../services/modules/employees";
 import { useUI } from "../../context/Snackbar";
+import { useEmployeeTopup } from "../subscription/useEmployeeTopup";
 import {
   toTitleCase,
   type Branches,
@@ -2588,6 +2589,7 @@ export default function EmployeeDetails() {
 
   const navigate = useNavigate();
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
+  const topup = useEmployeeTopup();
   const showSnackbarRef = useRef(showSnackbar);
   showSnackbarRef.current = showSnackbar;
   const [employee, setEmployee] = useState<any>();
@@ -3294,6 +3296,31 @@ export default function EmployeeDetails() {
     }
   };
 
+  // Reactivating adds an active employee, so the free allowance applies.
+  const reactivateEmployee = async () => {
+    if (!apiId) return;
+    showSpinner();
+    try {
+      if (!(await topup.beforeAdd(() => void reactivateEmployee()))) return;
+      const updated: any = await employeeService.reactivateEmployee(apiId);
+      await employeeService.updateAdminInfo(apiId, { relievedDate: "" });
+      showSnackbar(
+        `"${updated?.name ?? employee.name}" has been reactivated.`,
+        "success",
+      );
+      await fetchEmployeeDetails();
+      void topup.afterAdd();
+    } catch (error: any) {
+      if (await topup.handleError(error, () => void reactivateEmployee())) return;
+      showSnackbar(
+        error.message || "Failed to reactivate employee.",
+        "error",
+      );
+    } finally {
+      hideSpinner();
+    }
+  };
+
   const handleReactivateEmployee = () => {
     if (!apiId) return;
     showConfirmDialog({
@@ -3301,25 +3328,7 @@ export default function EmployeeDetails() {
       message: `Reactivate "${employee.name}"? The employee will be restored to active status.`,
       confirmText: "Reactivate",
       cancelText: "Cancel",
-      onConfirm: async () => {
-        showSpinner();
-        try {
-          const updated: any = await employeeService.reactivateEmployee(apiId);
-          await employeeService.updateAdminInfo(apiId, { relievedDate: "" });
-          showSnackbar(
-            `"${updated?.name ?? employee.name}" has been reactivated.`,
-            "success",
-          );
-          await fetchEmployeeDetails();
-        } catch (error: any) {
-          showSnackbar(
-            error.message || "Failed to reactivate employee.",
-            "error",
-          );
-        } finally {
-          hideSpinner();
-        }
-      },
+      onConfirm: reactivateEmployee,
     });
   };
 
@@ -5663,6 +5672,7 @@ export default function EmployeeDetails() {
         </MaterialModule.DialogActions>
       </MaterialModule.Dialog>
       </div>
+      {topup.dialog}
     </EmployeeEditAccessContext.Provider>
   );
 }

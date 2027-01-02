@@ -108,7 +108,7 @@ describe("documents and billing details", () => {
       number: "PR/26-27/00003",
       kind: "Payment Request",
       status: "Void",
-      date: "2026-12-30",
+      issuedOn: "2026-12-30",
       periodEnd: "2027-12-06",
       amount: 29852.82,
     });

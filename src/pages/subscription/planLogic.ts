@@ -12,6 +12,7 @@ import {
   unwrap,
   type Breakdown,
 } from "./billingLogic";
+import { readScheduledChanges } from "./detailsLogic";
 
 type Json = Record<string, unknown>;
 
@@ -71,7 +72,7 @@ const readFeatures = (plan: Json) => {
   return [...new Set(entries)];
 };
 
-export const readPlans = (value: unknown, statusValue?: unknown) => {
+export const readPlans = (value: unknown, statusValue?: unknown, detailsValue?: unknown) => {
   const body = unwrap(value);
   const record = asRecord(body);
   const status = payload(statusValue);
@@ -102,6 +103,7 @@ export const readPlans = (value: unknown, statusValue?: unknown) => {
   });
 
   const scheduledPlanCode =
+    readScheduledChanges(detailsValue).planCode ||
     text(record, "scheduledPlanCode") ||
     text(status, "scheduledPlanCode") ||
     text(rows.find((row) => row.scheduledPlanCode) ?? null, "scheduledPlanCode");
@@ -110,11 +112,17 @@ export const readPlans = (value: unknown, statusValue?: unknown) => {
 };
 
 /** The payment type waiting for the next renewal, or "" when none is. */
-export const readScheduledCycle = (plansValue: unknown, statusValue: unknown) => {
+export const readScheduledCycle = (
+  plansValue: unknown,
+  statusValue: unknown,
+  detailsValue?: unknown,
+) => {
   const status = payload(statusValue);
   const keys = ["scheduledBillingCycle", "pendingBillingCycle", "nextBillingCycle"];
   const scheduled = (
-    text(status, ...keys) || text(payload(plansValue), ...keys)
+    readScheduledChanges(detailsValue).billingCycle ||
+    text(status, ...keys) ||
+    text(payload(plansValue), ...keys)
   ).toUpperCase();
   return scheduled === text(status, "billingCycle").toUpperCase() ? "" : scheduled;
 };

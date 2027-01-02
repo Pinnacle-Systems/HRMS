@@ -80,6 +80,7 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
+  createFilterOptions,
   FormControl,
   FormControlLabel,
   FormHelperText,
@@ -106,6 +107,7 @@ import { masterSx, resignationTypes } from "./const.ts";
 import DataState from "../../components/DataState.tsx";
 import { dialogsx } from "../../const.ts";
 import { useAccess } from "../../hooks/useAccess.ts";
+import { useEmployeeTopup } from "../subscription/useEmployeeTopup";
 
 // ---------- Helpers ----------
 const isEmployeeInactive = (employee: EmployeeSummaryResponse): boolean => {
@@ -288,10 +290,26 @@ type FormErrorField =
 
 type FormErrors = Partial<Record<FormErrorField, string>>;
 
+type AddMenuOption = { action: "add"; id: string; label: string };
+type DepartmentMenuOption = Department | AddMenuOption;
+type DesignationMenuOption = Designation | AddMenuOption;
+
+const ADD_DEPARTMENT_OPTION: AddMenuOption = {
+  action: "add",
+  id: "__add_department__",
+  label: "Add department",
+};
+const ADD_DESIGNATION_OPTION: AddMenuOption = {
+  action: "add",
+  id: "__add_designation__",
+  label: "Add designation",
+};
+
 export default function EmployeeManagement() {
   const { showSnackbar, showSpinner, hideSpinner, showConfirmDialog } = useUI();
   const navigate = useNavigate();
   const { session } = useAuth();
+  const topup = useEmployeeTopup();
 
   // ---------- List state ----------
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -314,6 +332,16 @@ export default function EmployeeManagement() {
   const [isEditing, setIsEditing] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [bulkUploadDialogOpen, setBulkUploadDialogOpen] = useState(false);
+  const [addDepartmentDialogOpen, setAddDepartmentDialogOpen] = useState(false);
+  const [newDepartmentName, setNewDepartmentName] = useState("");
+  const [newDepartmentCode, setNewDepartmentCode] = useState("");
+  const [newDepartmentBranchId, setNewDepartmentBranchId] = useState("");
+  const [creatingDepartment, setCreatingDepartment] = useState(false);
+  const [designationCategoryId, setDesignationCategoryId] = useState("");
+  const [addDesignationDialogOpen, setAddDesignationDialogOpen] = useState(false);
+  const [newDesignationName, setNewDesignationName] = useState("");
+  const [newDesignationCode, setNewDesignationCode] = useState("");
+  const [creatingDesignation, setCreatingDesignation] = useState(false);
 
   // ---------- Form ----------
   const [formData, setFormData] = useState<Partial<Employee>>({});
@@ -429,6 +457,147 @@ export default function EmployeeManagement() {
       delete next[field];
       return next;
     });
+  };
+
+  const openAddDepartmentDialog = () => {
+    const branchId =
+      session?.branchId ||
+      formData.branchId ||
+      branches.find((branch) => branch.branchName === formData.branch)?.id ||
+      "";
+    setNewDepartmentName("");
+    setNewDepartmentCode("");
+    setNewDepartmentBranchId(branchId);
+    setAddDepartmentDialogOpen(true);
+  };
+
+  const handleCreateDepartment = async () => {
+    const branchId = session?.branchId || newDepartmentBranchId;
+    if (!newDepartmentName.trim() || !newDepartmentCode.trim() || !branchId) {
+      showSnackbar("Department name, code, and branch are required.", "error");
+      return;
+    }
+
+    setCreatingDepartment(true);
+    showSpinner();
+    try {
+      const response: any = await departmentService.createDepartment({
+        departmentName: newDepartmentName.trim(),
+        departmentCode: newDepartmentCode.trim(),
+        departmentHeadId: "",
+        branchId,
+        active: true,
+      });
+      if (response?.success === false) {
+        throw new Error(response.message || "Failed to create department.");
+      }
+
+      const departmentsResponse: any = await departmentService.getActiveDepartments();
+      const refreshedDepartments =
+        departmentsResponse.data.content || departmentsResponse.data || [];
+      setDepartments(refreshedDepartments);
+
+      const createdDepartment = refreshedDepartments.find(
+        (department: Department) =>
+          department.departmentName?.toLowerCase() === newDepartmentName.trim().toLowerCase() &&
+          String(department.branchId || branches.find((branch) => branch.branchName === department.branchName)?.id) ===
+            String(branchId),
+      );
+      if (createdDepartment) {
+        const selectedBranch = branches.find((branch) => String(branch.id) === String(branchId));
+        setFormData((previous) => ({
+          ...previous,
+          branch: selectedBranch?.branchName || previous.branch,
+          branchId,
+          department: createdDepartment,
+          departmentId: createdDepartment.id,
+          subDepartment: null,
+          subDepartmentId: "",
+        }));
+        clearFieldError("departmentId");
+        clearFieldError("subDepartmentId");
+      }
+
+      setAddDepartmentDialogOpen(false);
+      showSnackbar("Department created successfully.", "success");
+    } catch (error: any) {
+      showSnackbar(error?.message || "Failed to create department.", "error");
+    } finally {
+      hideSpinner();
+      setCreatingDepartment(false);
+    }
+  };
+
+  const openAddDesignationDialog = () => {
+    if (!designationCategoryId) {
+      showSnackbar("Designation category is unavailable.", "error");
+      return;
+    }
+    setNewDesignationName("");
+    setNewDesignationCode("");
+    setAddDesignationDialogOpen(true);
+  };
+
+  const handleCreateDesignation = async () => {
+    if (!designationCategoryId) {
+      showSnackbar("Designation category is unavailable.", "error");
+      return;
+    }
+    if (!newDesignationName.trim() || !newDesignationCode.trim()) {
+      showSnackbar("Designation name and code are required.", "error");
+      return;
+    }
+
+    setCreatingDesignation(true);
+    showSpinner();
+    try {
+      const response: any = await categoryService.createCategoryItem(
+        designationCategoryId,
+        {
+          name: newDesignationName.trim(),
+          code: newDesignationCode.trim(),
+          active: true,
+        },
+      );
+      if (response?.success === false) {
+        throw new Error(response.message || "Failed to create designation.");
+      }
+
+      const categoriesResponse: any = await categoryService.getActiveCategoryItem();
+      const categories = categoriesResponse?.data ?? categoriesResponse;
+      const designationCategory = Array.isArray(categories)
+        ? categories.find((category: any) =>
+            category.categoryName?.toLowerCase().includes("designation"),
+          )
+        : undefined;
+      const refreshedDesignations: Designation[] = designationCategory?.items || [];
+      setDesignations(refreshedDesignations);
+      if (designationCategory?.id) {
+        setDesignationCategoryId(String(designationCategory.id));
+      }
+
+      const createdDesignation = refreshedDesignations.find(
+        (designation) =>
+          designation.name?.toLowerCase() === newDesignationName.trim().toLowerCase() &&
+          designation.code?.toLowerCase() === newDesignationCode.trim().toLowerCase(),
+      );
+      if (createdDesignation) {
+        setFormData((previous) => ({
+          ...previous,
+          designation: createdDesignation,
+          designationId: createdDesignation.id,
+        }));
+        clearFieldError("designationId");
+      }
+
+      setAddDesignationDialogOpen(false);
+      showSnackbar("Designation created successfully.", "success");
+    } catch (error: any) {
+      showSnackbar(error?.message || "Failed to create designation.", "error");
+    } finally {
+      hideSpinner();
+      setCreatingDesignation(false);
+    }
   };
 
   const focusFirstError = (errors: FormErrors) => {
@@ -566,6 +735,7 @@ export default function EmployeeManagement() {
         element.categoryName?.toLowerCase().includes("designation"),
       );
       if (designationCategory) {
+        setDesignationCategoryId(String(designationCategory.id));
         setDesignations(designationCategory.items);
       }
 
@@ -1107,6 +1277,13 @@ export default function EmployeeManagement() {
       return;
     }
 
+    if (!isEditing) {
+      showSpinner();
+      const allowed = await topup.beforeAdd(() => void handleSaveEmployee());
+      hideSpinner();
+      if (!allowed) return;
+    }
+
     showSpinner();
     try {
       if (isEditing) {
@@ -1221,7 +1398,9 @@ export default function EmployeeManagement() {
       setEmployeeDialogOpen(false);
       resetForm();
       getEmployees();
+      void topup.afterAdd();
     } catch (error: any) {
+      if (!isEditing && (await topup.handleError(error, () => void handleSaveEmployee()))) return;
       showSnackbar(error?.message || "Failed to save employee.", "error");
     } finally {
       hideSpinner();
@@ -1455,6 +1634,7 @@ export default function EmployeeManagement() {
     setUploadResult(null);
     showSpinner();
     try {
+      if (!(await topup.beforeAdd(() => void handleBulkUpload()))) return;
       const response: any = await employeeService.bulkUploadEmployees(
         uploadFile,
         excelHasEmployeeIdColumn,
@@ -1474,7 +1654,9 @@ export default function EmployeeManagement() {
         );
       }
       getEmployees();
+      if (result.successCount > 0) void topup.afterAdd();
     } catch (error: any) {
+      if (await topup.handleError(error, () => void handleBulkUpload())) return;
       showSnackbar(error.message || "Failed to upload", "error");
     } finally {
       hideSpinner();
@@ -1666,6 +1848,10 @@ export default function EmployeeManagement() {
     setDetailsReportDialogOpen(false);
     // If preview wasn't generated, do nothing extra.
   };
+
+  const departmentOptions = formData.branch
+    ? departments.filter((item) => item.branchName === formData.branch)
+    : departments;
 
   // =====================================================================
   // RENDER
@@ -2433,6 +2619,7 @@ export default function EmployeeManagement() {
       <Dialog
         open={employeeDialogOpen}
         onClose={() => setEmployeeDialogOpen(false)}
+        disableEnforceFocus={topup.isOpen}
         maxWidth="md"
         sx={dialogsx}
       >
@@ -2582,17 +2769,31 @@ export default function EmployeeManagement() {
               sx={masterSx}
             /> */}
             {/* Department */}
-            <Autocomplete
+            <Autocomplete<DepartmentMenuOption>
               fullWidth
-              options={
-                formData.branch
-                  ? departments.filter((item) => item.branchName === formData.branch)
-                  : departments
+              options={[...departmentOptions, ADD_DEPARTMENT_OPTION]}
+              filterOptions={(options, state) => {
+                return [
+                  ...createFilterOptions<DepartmentMenuOption>()(options, state).filter(
+                    (option) => !("action" in option),
+                  ),
+                  ADD_DEPARTMENT_OPTION,
+                ];
+              }}
+              getOptionLabel={(option) =>
+                "action" in option ? option.label : option.departmentName || ""
               }
-              getOptionLabel={(option) => option.departmentName || ""}
-              isOptionEqualToValue={(option, value) => String(option.id) === String(value.id)}
+              isOptionEqualToValue={(option, value) =>
+                "action" in option || "action" in value
+                  ? "action" in option && "action" in value && option.id === value.id
+                  : String(option.id) === String(value.id)
+              }
               value={formData.department || null}
               onChange={(_, newValue) => {
+                if (newValue && "action" in newValue) {
+                  openAddDepartmentDialog();
+                  return;
+                }
                 setFormData({
                   ...formData,
                   department: newValue,
@@ -2604,6 +2805,27 @@ export default function EmployeeManagement() {
                 clearFieldError("departmentId");
                 clearFieldError("subDepartmentId");
               }}
+              renderOption={(props, option) =>
+                "action" in option ? (
+                  <li
+                    {...props}
+                    style={{
+                      ...props.style,
+                      position: "sticky",
+                      bottom: "-10px",
+                      zIndex: 1,
+                      backgroundColor: "white",
+                      borderTop: "1px solid #e5e7eb",
+                    }}
+                  >
+                    <Button component="span" className="!text-primary" fullWidth size="small">
+                      + Add department
+                    </Button>
+                  </li>
+                ) : (
+                  <li {...props}>{option.departmentName}</li>
+                )
+              }
               renderInput={(params) => (
                 <TextField
                   {...params}
@@ -2667,13 +2889,31 @@ export default function EmployeeManagement() {
                 />
               );
             })()}
-            <Autocomplete
+            <Autocomplete<DesignationMenuOption>
               fullWidth
-              options={designations}
-              getOptionLabel={(option) => option.name || ""}
-              isOptionEqualToValue={(option, value) => option.id === value.id}
+              options={[...designations, ADD_DESIGNATION_OPTION]}
+              filterOptions={(options, state) => {
+                return [
+                  ...createFilterOptions<DesignationMenuOption>()(options, state).filter(
+                    (option) => !("action" in option),
+                  ),
+                  ADD_DESIGNATION_OPTION,
+                ];
+              }}
+              getOptionLabel={(option) =>
+                "action" in option ? option.label : option.name || ""
+              }
+              isOptionEqualToValue={(option, value) =>
+                "action" in option || "action" in value
+                  ? "action" in option && "action" in value && option.id === value.id
+                  : option.id === value.id
+              }
               value={formData.designation || null}
               onChange={(_, newValue) => {
+                if (newValue && "action" in newValue) {
+                  openAddDesignationDialog();
+                  return;
+                }
                 setFormData({
                   ...formData,
                   designation: newValue,
@@ -2681,6 +2921,27 @@ export default function EmployeeManagement() {
                 });
                 clearFieldError("designationId");
               }}
+              renderOption={(props, option) =>
+                "action" in option ? (
+                  <li
+                    {...props}
+                    style={{
+                      ...props.style,
+                      position: "sticky",
+                      bottom: "-10px",
+                      zIndex: 1,
+                      backgroundColor: "white",
+                      borderTop: "1px solid #e5e7eb",
+                    }}
+                  >
+                    <Button component="span" className="!text-primary" fullWidth size="small">
+                      + Add designation
+                    </Button>
+                  </li>
+                ) : (
+                  <li {...props}>{option.name}</li>
+                )
+              }
               renderInput={(params) => (
                 <TextField
                   {...params}
@@ -3439,10 +3700,133 @@ export default function EmployeeManagement() {
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={addDepartmentDialogOpen}
+        onClose={() => !creatingDepartment && setAddDepartmentDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        sx={dialogsx}
+      >
+        <div className="flex items-center justify-between border-b border-gray-300 p-2">
+          <div className="text-gray-800 ml-4 text-[12px]">Add Department</div>
+          <IconButton
+            onClick={() => setAddDepartmentDialogOpen(false)}
+            disabled={creatingDepartment}
+          >
+            <CloseOutlined className="!text-gray-800 !w-4" />
+          </IconButton>
+        </div>
+        <DialogContent>
+          <div className="grid gap-4 mt-2">
+            <TextField
+              fullWidth
+              label="Department Name"
+              value={newDepartmentName}
+              onChange={(event) => setNewDepartmentName(event.target.value)}
+              required
+              autoFocus
+            />
+            <TextField
+              fullWidth
+              label="Department Code"
+              value={newDepartmentCode}
+              onChange={(event) => setNewDepartmentCode(event.target.value)}
+              required
+            />
+            {!session?.branchId && (
+              <FormControl fullWidth required>
+                <InputLabel>Branch</InputLabel>
+                <Select
+                  value={newDepartmentBranchId}
+                  label="Branch"
+                  onChange={(event) => setNewDepartmentBranchId(event.target.value)}
+                >
+                  {branches.map((branch) => (
+                    <MenuItem key={branch.id} value={branch.id}>
+                      {branch.branchName} ({branch.branchCode})
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
+          </div>
+        </DialogContent>
+        <DialogActions className="!p-2 border-t !border-gray-200">
+          <Button
+            onClick={() => setAddDepartmentDialogOpen(false)}
+            disabled={creatingDepartment} variant="outlined"
+            className="!border-gray-200 !text-gray-800"
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleCreateDepartment}
+            disabled={creatingDepartment}
+            className="!bg-primary"
+          >
+            Add Department
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={addDesignationDialogOpen}
+        onClose={() => !creatingDesignation && setAddDesignationDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        sx={dialogsx}
+      >
+        <div className="flex items-center justify-between border-b border-gray-300 p-2">
+          <div className="text-gray-800 ml-4 text-[12px]">Add Designation</div>
+          <IconButton
+            onClick={() => setAddDesignationDialogOpen(false)}
+            disabled={creatingDesignation}
+          >
+            <CloseOutlined className="!text-gray-800" />
+          </IconButton>
+        </div>
+        <DialogContent>
+          <div className="grid gap-4 mt-2">
+            <TextField
+              fullWidth
+              label="Designation Name"
+              value={newDesignationName}
+              onChange={(event) => setNewDesignationName(event.target.value)}
+              required
+              autoFocus
+            />
+            <TextField
+              fullWidth
+              label="Designation Code"
+              value={newDesignationCode}
+              onChange={(event) => setNewDesignationCode(event.target.value)}
+              required
+            />
+          </div>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setAddDesignationDialogOpen(false)}
+            disabled={creatingDesignation}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleCreateDesignation}
+            disabled={creatingDesignation}
+          >
+            Add Designation
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Bulk Upload Dialog */}
       <Dialog
         open={bulkUploadDialogOpen}
         onClose={handleCloseBulkUploadDialog}
+        disableEnforceFocus={topup.isOpen}
         maxWidth="md"
         fullWidth
       >
@@ -3887,6 +4271,8 @@ export default function EmployeeManagement() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {topup.dialog}
     </div>
   );
 }

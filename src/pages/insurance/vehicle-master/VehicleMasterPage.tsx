@@ -27,7 +27,7 @@ import { getRowColor } from "../../const";
 import VehicleFormDialog from "./VehicleFormDialog";
 import VehicleViewDialog from "./VehicleViewDialog";
 import { deleteVehicleDocuments } from "./vehicleAttachments";
-import { apiErrorMessage, getVehicle, listVehicles, vehicleImageSrc, removeVehicle } from "./vehicleApi";
+import { apiErrorMessage, getVehicle, listVehicles, removeVehicle } from "./vehicleApi";
 import {
   ALL_SECTIONS, formatDate, isInsuranceExpired, isInsured,
   type VehicleFieldKey, type VehicleRecord,

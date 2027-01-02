@@ -5,12 +5,14 @@ import { Link, useSearchParams } from "react-router-dom";
 import { subscriptionBillingService } from "../../services/modules/subscriptionBilling";
 import BillingDetailsSection from "./BillingDetailsSection";
 import { readProfile } from "./billingLogic";
+import CurrentPlanSection from "./CurrentPlanSection";
 import DocumentsSection from "./DocumentsSection";
 import { BranchAddonCard, DueCard, PlanCard, UsageCard } from "./OverviewSections";
 import PlanChangeSection from "./PlanChangeSection";
 import { useCheckout, type Checkout } from "./useCheckout";
 
 const TABS = [
+  { id: "current", label: "Current plan & employees" },
   { id: "usage", label: "Usage & branches" },
   { id: "plans", label: "Change plan" },
   { id: "invoices", label: "Invoices" },
@@ -62,7 +64,7 @@ export default function SubscriptionBillingPage() {
   const queryClient = useQueryClient();
   const checkout = useCheckout();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some((t) => t.id === params.get("tab")) ? params.get("tab")! : "usage";
+  const tab = TABS.some((t) => t.id === params.get("tab")) ? params.get("tab")! : "current";
   const profileQuery = useQuery({
     queryKey: ["billing", "profile"],
     queryFn: subscriptionBillingService.getBillingProfile,
@@ -119,6 +121,7 @@ export default function SubscriptionBillingPage() {
         ))}
       </Tabs>
 
+      {tab === "current" && <CurrentPlanSection />}
       {tab === "usage" && (
         <div className="grid gap-3 lg:grid-cols-2 items-start">
           <UsageCard />

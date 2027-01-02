@@ -63,6 +63,13 @@ export const subscriptionBillingService = {
   cancelCycleChange: () =>
     apiService.delete<unknown>(API_ENDPOINTS.SUBSCRIPTION.CHANGE_CYCLE_PENDING),
 
+  getDetails: () => apiService.get<unknown>(API_ENDPOINTS.SUBSCRIPTION.DETAILS),
+
+  getExtraEmployees: (includeAll = false) =>
+    apiService.get<unknown>(API_ENDPOINTS.SUBSCRIPTION.EXTRA_EMPLOYEES, {
+      params: { includeAll },
+    }),
+
   getBillingProfile: () =>
     apiService.get<unknown>(API_ENDPOINTS.BILLING.PROFILE),
 
@@ -93,6 +100,16 @@ export const subscriptionBillingService = {
     apiService.download(
       API_ENDPOINTS.BILLING.DOCUMENT_PDF(id),
       `billing-document-${id}.pdf`,
+    ),
+
+  getEmployeeTopupQuote: () =>
+    apiService.get<unknown>(API_ENDPOINTS.BILLING.EMPLOYEE_TOPUP_QUOTE),
+
+  createEmployeeTopupOrder: (idempotencyKey: string) =>
+    apiService.post<unknown>(
+      API_ENDPOINTS.BILLING.EMPLOYEE_TOPUP,
+      undefined,
+      idempotent(idempotencyKey),
     ),
 
   getBranchQuote: (quantity: number) =>

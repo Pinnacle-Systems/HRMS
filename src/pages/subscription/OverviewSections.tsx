@@ -36,9 +36,13 @@ function ScheduledChanges({ busy }: { busy: boolean }) {
     queryKey: ["billing", "plans"],
     queryFn: subscriptionBillingService.getPlans,
   });
+  const details = useQuery({
+    queryKey: ["billing", "details"],
+    queryFn: subscriptionBillingService.getDetails,
+  }).data;
   const status = readStatus(statusData);
-  const { plans, scheduledPlanCode } = readPlans(plansQuery.data, statusData);
-  const cycle = readScheduledCycle(plansQuery.data, statusData);
+  const { plans, scheduledPlanCode } = readPlans(plansQuery.data, statusData, details);
+  const cycle = readScheduledCycle(plansQuery.data, statusData, details);
   const cancel = useMutation({
     mutationFn: (kind: "plan" | "cycle") =>
       kind === "plan"
@@ -209,7 +213,7 @@ export function DueCard({
   );
 }
 
-function Meter({
+export function Meter({
   label,
   used,
   limit,

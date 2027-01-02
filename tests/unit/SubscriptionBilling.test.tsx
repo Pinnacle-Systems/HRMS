@@ -14,7 +14,7 @@ vi.mock("../../src/services/modules/branch", () => ({
 let checkout: RazorpayOptions;
 const open = vi.fn();
 
-const open_ = (route = "/subscription-billing") =>
+const open_ = (route = "/subscription-billing?tab=usage") =>
   renderWithProviders(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <SubscriptionBillingPage />
@@ -36,6 +36,7 @@ beforeEach(() => {
   });
   vi.spyOn(api, "getBillingProfile").mockResolvedValue({ legalName: "Acme" });
   vi.spyOn(api, "getPlans").mockResolvedValue({ plans: [] });
+  vi.spyOn(api, "getDetails").mockResolvedValue({});
   vi.spyOn(api, "getUsage").mockResolvedValue({ staffSeats: { seatsUsed: 4, seatLimit: 5 } });
   vi.spyOn(api, "getEntitlements").mockResolvedValue({
     features: [{ key: "branches.max", name: "Branches", type: "LIMIT", limit: 3 }],

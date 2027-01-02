@@ -82,6 +82,8 @@ export const API_ENDPOINTS = {
     STATUS: "/subscription/status",
     ENTITLEMENTS: "/subscription/entitlements",
     USAGE: "/subscription/usage",
+    DETAILS: "/subscription/details",
+    EXTRA_EMPLOYEES: "/subscription/extra-employees",
     PLANS: "/subscription/plans",
     CHANGE_PLAN_QUOTE: "/subscription/change-plan/quote",
     CHANGE_PLAN: "/subscription/change-plan",
@@ -100,6 +102,8 @@ export const API_ENDPOINTS = {
     DOCUMENT_PDF: (id: string | number) => `/billing/documents/${id}/pdf`,
     BRANCH_QUOTE: "/billing/addons/branches/quote",
     BRANCH_ADDON: "/billing/addons/branches",
+    EMPLOYEE_TOPUP_QUOTE: "/billing/employee-topup/quote",
+    EMPLOYEE_TOPUP: "/billing/employee-topup",
   },
 
   BRANCH: {
